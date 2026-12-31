@@ -3,6 +3,9 @@
 Bug reports, fixes and drawings are welcome. One person looks after this in spare time, so an answer can take a while.
 For anything big, open an issue first, so you don't build something that won't be merged.
 
+Anyone may send a pull request. For now, Matt ([@mattbaylor](https://github.com/mattbaylor)) reviews, approves and merges all of them.
+Would you like to help more, for example by reviewing? Say so in an issue or in your pull request.
+
 Found a security problem? Don't open an issue. See [SECURITY.md](SECURITY.md).
 
 ## Sending a change
