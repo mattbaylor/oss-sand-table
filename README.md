@@ -28,6 +28,18 @@ npm run dev      # then open http://127.0.0.1:5199
 
 There is a drawing with light to open in `thrl-converter/examples/`.
 
+## Try the table, without a table
+
+The real firmware runs on an emulated table, with a page that shows the ball, the sand and the light. With Docker:
+
+```bash
+docker compose -f oasis-lab/emulated-table/compose.yaml up --build      # then open http://localhost:8480
+```
+
+**Working on the firmware? We suggest you try it here first**, and break something while you're at it: the page can make a motor stick or a sensor fail.
+It has already paid off. The emulated table showed that when a motor sticks during the first setup, the arm can fold past its catch, before that could happen to a real one.
+[More about it](oasis-lab/emulated-table/README.md)
+
 ## What is here
 
 | Folder | What |
@@ -37,6 +49,7 @@ There is a drawing with light to open in `thrl-converter/examples/`.
 | `rfc/` | Why THRL exists, what it is for and the choices behind it: [RFC 0001](rfc/0001-thrl.md), open for comments |
 | `oasis-lab/page/` | The page the table serves. Lit 3 and TypeScript |
 | `thrl-converter/` | The editor: opens SVG, `.thr` and `.thrl`, shows the drawing in sand, adds light, writes `.thrl` |
+| `oasis-lab/emulated-table/` | The emulated table in a container, for anyone to run |
 | `oasis-lab/harness/` | The table in QEMU, and the tests that run the real firmware on it |
 | `oasis-lab/emulator/` | A stand-in for the original table's local commands |
 | `oasis-lab/companion/` | An MCP server for a computer beside the table |

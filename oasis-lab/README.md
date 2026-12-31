@@ -6,9 +6,10 @@ The firmware and everything around it. The [main README](../README.md) says what
 - [BENCH.md](BENCH.md): the first start on a real table, step by step, and what we rely on.
 - [DESIGN.md](DESIGN.md): the parts, how they fit together, and why.
 - [format/THRL-1.md](format/THRL-1.md) and [format/THRL-1.1.md](format/THRL-1.1.md): the file format. [format/LIVE-FEED.md](format/LIVE-FEED.md): the live feed.
-- [harness/README.md](harness/README.md): the emulated table and its tests.
+- [emulated-table/README.md](emulated-table/README.md): our firmware on an emulated table, in a container. The place to try a change first.
+- [harness/README.md](harness/README.md): the emulator underneath, and the tests.
 
-## The virtual table
+## A stand-in for the original table
 
 `emulator/oasis_table.py` answers the original table's local commands, so that a Home Assistant integration or a script can be tried without a table.
 

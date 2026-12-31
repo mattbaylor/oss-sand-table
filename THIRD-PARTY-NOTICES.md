@@ -94,3 +94,13 @@ copyright 2020-2024 their project authors, under the SIL Open Font License 1.1 (
 ## For testing only
 `oasis-lab/harness/qemu/apply.py`, `esp32s3_oasis.c` and `esp32s3_oasis.h` extend [Espressif's QEMU](https://github.com/espressif/qemu) and quote a few lines of it. They are under GPL-2.0-or-later,
 unlike the rest of this repository. QEMU as a whole is under version 2 of the GPL (`licenses/GPL-2.0.txt`). None of it goes into the firmware.
+
+## In the container of the emulated table
+`oasis-lab/emulated-table/Dockerfile` builds an image. Nothing of it is in this repository, but whoever passes the image on must pass these on with it. The image holds its own sources in `/usr/src`.
+
+| Part | License |
+|---|---|
+| [Espressif's QEMU](https://github.com/espressif/qemu), with our board model | GPL-2.0, `licenses/GPL-2.0.txt`; some files under others, listed in its `LICENSE` |
+| The ESP32-S3's start-up code (`esp32s3_rev0_rom.bin`), as it comes with that QEMU | Espressif publishes its [ROM files](https://github.com/espressif/esp-rom-elfs) under Apache-2.0, `licenses/Apache-2.0.txt` |
+| Our firmware and page | As above: what is in the firmware and in the web pages |
+| [Debian](https://www.debian.org/legal/licenses/), with Python, GLib, pixman, libslirp and libgcrypt | Each package's own, in the image under `/usr/share/doc` |

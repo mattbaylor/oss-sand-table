@@ -13,8 +13,10 @@ Found a security problem? Don't open an issue. See [SECURITY.md](SECURITY.md).
 1. Fork the repository and make a branch from `main`.
 2. Make one change per pull request, and say what you tried it on: tests only, the emulated table, or a real one.
 3. Run the tests that touch your change. The "Building" part of the [README](README.md) has the commands.
-4. If you changed the table's page or the editor, build them again and commit `app.html.gz` and `editor.html.gz` too.
-5. Open the pull request. The checks start after the maintainer approves the run, so expect them to wait.
+4. If you changed the firmware, we suggest you run it on the [emulated table](oasis-lab/emulated-table/README.md) before a real one, also with something broken: a stuck motor, a dead sensor.
+   It takes one command, and it has already shown us an arm that folded past its catch when a motor stuck. A real table would have found out the hard way.
+5. If you changed the table's page or the editor, build them again and commit `app.html.gz` and `editor.html.gz` too.
+6. Open the pull request. The checks start after the maintainer approves the run, so expect them to wait.
 
 Never commit a flash backup, a log from a table that was set up, or a `local.env`: they hold keys and passwords.
 A change to motion, homing or current can break an arm. Say so clearly in the pull request, even if you're unsure.
