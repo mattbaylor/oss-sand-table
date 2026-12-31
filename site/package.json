@@ -1,0 +1,24 @@
+{
+  "name": "sand-table-site",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "drawings": "python3 drawings/make.py",
+    "build": "tsc --noEmit && vite build && npm run editor",
+    "editor": "cd ../thrl-converter && vite build --outDir ../site/dist/editor --emptyOutDir",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-mono": "^6.0.1",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.1",
+    "lit": "^3.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
