@@ -1,6 +1,6 @@
 # The website, thrl.ing
 
-One static page, Lit 3 and TypeScript, with the light editor under `editor/`. It sets no cookies and loads nothing from anywhere else.
+One static page, Lit 3 and TypeScript, with the light editor under `editor/`. It sets no cookies. The only thing it loads from elsewhere is a visit counter, [Plausible](https://plausible.io), from the address under `stats` in `site.json`; leave that empty to have none.
 
     npm ci            here, and once in ../thrl-converter: the site uses its sand and its file reader
     npm run dev       http://127.0.0.1:5210 (the editor's link works only after a build)
