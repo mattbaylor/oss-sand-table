@@ -10,7 +10,7 @@ import { forget, keep, keyOf, know, recall } from '@thrl/ui/shelf';
 import { base } from '@thrl/ui/style';
 import { form } from '../../oasis-lab/page/src/table';
 import { SPEED, type Shared } from '../shared/entry';
-import { licenseOf, LICENSES } from '../shared/licenses';
+import { licenseOf, LICENSES } from '@thrl/core/licenses';
 import './player';
 
 const FILES = '../files/', EDITOR = '../editor/index.html';

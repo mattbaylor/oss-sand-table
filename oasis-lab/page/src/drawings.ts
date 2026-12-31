@@ -10,6 +10,8 @@ import { pictureOf } from '@thrl/ui/sand-picture';
 import { forget, keep, keyOf, know, recall, type Item, type Known } from '@thrl/ui/shelf';
 import { fresh, MOST, type List } from './playlist-form';
 import './playlist-form';
+import './picker';
+import './share-form';
 import { ask, call, form, tableName, tell } from './table';
 
 interface Doing { state: string; playing: string; speed: number; list?: { name: string } }
@@ -29,6 +31,9 @@ export class TableDrawings extends LitElement {
   @query('input[type=file]') private pick!: HTMLInputElement;
   @query('#about') private sheet!: HTMLDialogElement;
   @query('#lists') private desk!: HTMLDialogElement;
+  @query('#share') private out!: HTMLDialogElement;
+  /** being shared: no file yet while one is chosen */
+  @state() private sharing?: { file: string; text?: string; error?: string };
   /** for a playlist, in the order they were picked */
   @state() private picked: readonly string[] = [];
   @state() private lists: List[] = [];
@@ -91,6 +96,13 @@ export class TableDrawings extends LitElement {
   }
   private async draw(c: Card) { this.sheet.close(); if (await this.do(() => tell(`/play?file=${c.name}`))) this.dispatchEvent(new Event('drawn')); }
   private async show(c: Card) { this.open = c.name; await this.updateComplete; this.sheet.showModal(); }
+  /** From a card, or from the top of the page: then the drawing is chosen first. */
+  private async share(c?: Card) {
+    this.sheet.close(); this.sharing = { file: c?.name ?? '' }; await this.updateComplete; if (!this.out.open) this.out.showModal();
+    if (!c) { this.out.querySelector<HTMLElement>('drawing-picker')!.focus(); return; }
+    let next: typeof this.sharing; try { next = { file: c.name, text: await (await call('GET', `/files/${c.name}`)).text() }; } catch (e) { next = { file: c.name, error: (e as Error).message }; }
+    if (this.sharing?.file !== c.name) return; this.sharing = next; await this.updateComplete; this.out.querySelector<HTMLElement>('#what')!.focus();
+  }
   private find(tag: string) { this.sheet.close(); this.typed = tag; const f = this.renderRoot.querySelector<HTMLInputElement>('#find')!; f.value = tag; f.focus(); }
 
   private why() { const d = this.doing; return !d ? '' : d.playing || d.list?.name ? `The table is drawing${d.playing ? ` ${nice(d.playing)}` : ' a playlist'}. Stop it on the Table tab to start another.` : d.state === 'homing' ? 'The table is finding its center.' : ''; }
@@ -120,12 +132,17 @@ export class TableDrawings extends LitElement {
     if (!c) return nothing; const w = c.known?.words, row = (k: string, v?: string) => (v ? html`<dt>${k}</dt><dd>${v}</dd>` : nothing);
     return html`${c.url ? html`<div class="big"><img src=${c.url} alt="${this.name(c)}, drawn in sand"></div>` : nothing}<h2 id="sheet" tabindex="-1" autofocus>${this.name(c)}</h2>
       <dl>${row('By', w?.by)}${row('About', w?.about)}${row('Warning', w?.warning)}${row('License', w?.license)}${row('Takes', c.time ? `${runTime(c.time)} at ${this.doing?.speed} mm/s` : '')}${row('File', `${c.name}, ${Math.max(1, Math.round(c.size / 1000))} kB`)}${w?.tags.length ? html`<dt>Tags</dt><dd class="tags">${w.tags.map((t) => this.tag(t))}</dd>` : nothing}</dl>
-      <div class="buttons"><button class="main" ?disabled=${this.busy} @click=${() => this.draw(c)}>Draw</button><button @click=${() => this.sheet.close()}>Close</button><button class="plain" @click=${() => this.discard(c)}>Remove</button></div>`;
+      <div class="buttons"><button class="main" ?disabled=${this.busy} @click=${() => this.draw(c)}>Draw</button><button aria-haspopup="dialog" @click=${() => this.share(c)}>Share</button><button @click=${() => this.sheet.close()}>Close</button><button class="plain" @click=${() => this.discard(c)}>Remove</button></div>`;
+  }
+  private shareSheet() {
+    const s = this.sharing; if (!s) return nothing; const c = this.cards?.find((x) => x.name === s.file), names = titles(this.cards?.map((x) => x.name) ?? [], this.known);
+    return html`<h2 id="what" tabindex="-1">${c ? `Share ${this.name(c)}` : 'Share a drawing'}</h2>${c ? (s.text !== undefined ? html`<share-form .file=${s.file} .text=${s.text} @cancel=${() => this.out.close()}></share-form>` : s.error ? html`<p class="bad" role="alert">${s.error}</p><div class="buttons"><button @click=${() => this.out.close()}>Close</button></div>` : html`<p role="status">Reading it from the table…</p>`)
+      : html`<p>It goes to the directory on thrl.ing, for other people's tables.</p><drawing-picker label="Which one?" .names=${names} .words=${this.known} @choose=${(e: CustomEvent<string>) => { void this.share(this.cards!.find((x) => x.name === e.detail)); }}></drawing-picker><div class="buttons" style="margin-top:min(320px, 40vh)"><button @click=${() => this.out.close()}>Cancel</button></div>`}`;
   }
   override render() {
     const all = this.cards, shown = all?.filter((c) => matches(this.typed, c.name, c.known?.words)) ?? [], why = this.why();
     return html`<h1 class="heard">Drawings</h1><div class="bar"><div><label for="find">Find a drawing</label><input id="find" type="search" autocomplete="off" placeholder="Title, tag or words about it" @input=${(e: Event) => { this.typed = (e.target as HTMLInputElement).value; }}></div>
-        <button @click=${() => this.pick.click()}>Add drawings</button><input type="file" accept=".thr,.thrl" multiple hidden @change=${this.add}></div>
+        <button aria-haspopup="dialog" ?disabled=${!all?.length} @click=${() => this.share()}>Share a drawing</button><button @click=${() => this.pick.click()}>Add drawings</button><input type="file" accept=".thr,.thrl" multiple hidden @change=${this.add}></div>
       <div class="dim" role="status">${this.note || (all?.length ? (this.typed.trim() ? `${shown.length} of ${all.length} drawings` : `${all.length} drawing${all.length > 1 ? 's' : ''}`) : '')}${why ? html`<p>${why}</p>` : nothing}${this.saved ? html`<p>${this.saved}</p>` : nothing}</div>
       ${this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing}${this.warnings.map((w) => html`<p class="warn" role="status">${w}</p>`)}
       ${all?.length === 0 ? html`<p>No drawings yet. Add a .thr or .thrl file.</p>` : nothing}
@@ -133,6 +150,7 @@ export class TableDrawings extends LitElement {
       ${this.picked.length ? html`<section class="tray" aria-label="Picked for a playlist"><strong role="status">${this.picked.length} picked</strong>${this.lists.length ? html`<label>Put them in <select id="into"><option value="">a new playlist</option>${this.lists.map((l) => html`<option value=${l.name}>${nice(l.name)}</option>`)}</select></label>` : nothing}
         <button class="main" @click=${() => this.make(this.lists.find((l) => l.name === this.renderRoot.querySelector<HTMLSelectElement>('#into')?.value))}>${this.lists.length ? 'Continue' : 'Make a playlist'}</button><button class="plain" @click=${() => { this.picked = []; this.renderRoot.querySelector<HTMLElement>('#find')!.focus(); }}>Clear</button></section>` : nothing}
       <dialog id="lists" aria-labelledby="which" @close=${() => { this.making = undefined; }}><h2 id="which">${this.making?.was ? `Add to ${nice(this.making.was)}` : 'New playlist'}</h2>${this.making ? html`<playlist-form .list=${this.making.list} .was=${this.making.was} .names=${titles(all?.map((c) => c.name) ?? [], this.known)} .words=${this.known} .taken=${this.lists.map((l) => l.name)} .playing=${this.doing?.list?.name ?? ''} @saved=${(e: CustomEvent<string>) => this.done(e.detail)} @removed=${() => this.desk.close()} @cancel=${() => this.desk.close()}></playlist-form>` : nothing}</dialog>
+      <dialog id="share" aria-labelledby="what" @close=${() => { this.sharing = undefined; }}>${this.shareSheet()}</dialog>
       <dialog id="about" aria-labelledby="sheet" @close=${() => { this.open = ''; }} @click=${(e: Event) => { if (e.target === this.sheet) this.sheet.close(); }}>${this.about(all?.find((c) => c.name === this.open))}</dialog>`;
   }
 }

@@ -299,7 +299,7 @@ function tagLine(text: string): string[] {
   }
   return [];
 }
-function header(key: string, text: string): string[] {
+export function header(key: string, text: string): string[] {
   if (key === 'tags') return tagLine(text);
   let v = text.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ').trim(); if (!v) return [];
   const plain = /^\p{L}[\p{L}\p{N} _.'()/&+-]*$/u.test(v) && !/^(true|false|null)$/i.test(v);

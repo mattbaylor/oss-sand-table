@@ -3,7 +3,9 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, test, vi } from 'vitest';
 import { compare, look } from '../../site/shared/check';
-import { licenseOf } from '../../site/shared/licenses';
+import { licenseOf } from '../src/core/licenses';
+import { labelled, sharedName, wrong } from '../src/core/share';
+import { read } from '../src/core/thrl1';
 import { takeHanded } from '../src/ui/handed';
 
 const file = (...head: string[]) => new TextEncoder().encode(['#@ thrl: 1', ...head, '0 0', '1 1'].join('\n'));
@@ -32,4 +34,20 @@ test('the editor takes a file only from the page that opened it', () => {
   const data = { name: 'a.thrl', bytes: new ArrayBuffer(2) }, say = (e: object) => heard[0]?.({ source: from, origin: 'https://thrl.ing', data, ...e });
   say({ source: {} }); say({ origin: 'https://example.com' }); say({ data: { name: 'a.thrl', bytes: 'text' } }); say({ data: null }); expect(load).not.toHaveBeenCalled();
   say({}); expect(load).toHaveBeenCalledWith('a.thrl', new Uint8Array(2)); say({}); expect(load).toHaveBeenCalledTimes(1); vi.unstubAllGlobals();
+});
+const said = { title: 'Dawn: "one"', by: 'Ann', about: '', license: 'CC-BY-4.0', tags: 'calm, spiral' };
+test('what the table gets ready passes the directory\'s check, and keeps the drawing as it was', () => {
+  const dir = new URL('../../site/public/drawings/', import.meta.url);
+  for (const n of readdirSync(dir)) {
+    const text = readFileSync(new URL(n, dir), 'utf8').replace(/^#@ (title|by|license|tags):.*\n/gm, ''), out = labelled(text, said), a = read(new TextEncoder().encode(text)), b = read(new TextEncoder().encode(out));
+    expect(wrong(said, out)).toEqual([]); expect(look(n, new TextEncoder().encode(out)).problems).toEqual([]); expect(b.info.title).toBe(said.title); expect([b.points, b.rows, b.ball]).toEqual([a.points, a.rows, a.ball]);
+  }
+});
+test('a .thr file becomes one that can be shared, with its notes', () => {
+  const out = labelled('# by Ann, 2019\n0 0\n1.5 0.25\n3 1\n', said), l = look(sharedName('a-name-with-23-letters-x.thr'), new TextEncoder().encode(out));
+  expect(l.problems).toEqual([]); expect(l.name.length).toBeLessThanOrEqual(27); expect(out).toContain('# by Ann, 2019'); expect(out).toContain('1.5 0.25');
+});
+test('old words go, and what is missing is said', () => {
+  const out = labelled('#@ thrl: 1\n#@ title: Old\n#@ warning: flashes\n#@ license: mine\n0 0\n1 1', said); expect(out).not.toMatch(/Old|mine/); expect(out).toContain('#@ warning: flashes');
+  expect(wrong({ title: ' ', by: '', about: '', license: '', tags: ' , ' }, out)).toHaveLength(4);
 });
