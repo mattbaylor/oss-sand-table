@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { css, html, LitElement, nothing } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
+import { nice } from '@thrl/core/drawing';
 import { base } from '@thrl/ui/style';
 import type { DrawingPicker } from './picker';
 import './picker';
-import type { Words } from './shelf';
-import { call, form, nice } from './table';
+import type { Words } from '@thrl/core/drawing';
+import { call, form } from './table';
 
 export interface List { name: string; drawings: string[]; shuffle: boolean; repeat: boolean; wait_min: number; wipe: string }
 export const MOST = 30;

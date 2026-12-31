@@ -57,6 +57,13 @@ await view.picture(track.size - 1, 480); // the finished drawing in even light, 
 `leds` is the light of each LED, linear, 1 is full, and `angles` where each one sits in degrees. The LEDs themselves are not drawn, because from above you only see their light on the sand.
 Give `chosen`, a set of LED numbers, to show the ring as well, where people choose LEDs. `bx: 9, by: 9` leaves out the ball.
 
+`drawing-card.ts`, `<drawing-card>`: one drawing as a square card, with its picture, title, a small line and tags. It sends `open` and `tag`. A page puts its own buttons in the slots `left`, `right` and `do`, and the cards in a `<ul class="cards">` with the style `cards`.
+
+`sand-picture.ts`, `pictureOf(track)`: the picture for a card, as a webp. Feed it the track that `points(text)` or `know()` gives.
+
+`shelf.ts`: keeps what was read and drawn in the browser (`recall`, `know`, `keep`, `forget`), so each file is fetched once.
+`src/core/drawing.ts` has the rest, and needs no browser: `words` and `points` of a file, `matches` for a search, `nice` and `titles` for names, `secondsLeft` and `runTime` for how long it takes.
+
 ## Live version
 
 `npm run build:live` makes `dist-live/live.html`: the editor plus a page that shows the ball and the ring of a table running

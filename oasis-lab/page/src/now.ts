@@ -6,10 +6,11 @@ import { angles } from '@thrl/core/light';
 import type { RGB } from '@thrl/core/thrl';
 import { colours, stoppedAt, TableLink, type Drawing, type Hello, type Settings, type Wire } from '@thrl/live/feed';
 import type { SandView } from '@thrl/ui/sand-view';
+import { nice, paces, points, secondsLeft, timeLeft, type Pace, type Point } from '@thrl/core/drawing';
 import { base } from '@thrl/ui/style';
 import { Track } from '@thrl/ui/track';
 import '@thrl/ui/sand-view';
-import { ask, call, form, nice, paces, points, secondsLeft, tell, timeLeft, type Pace, type Point } from './table';
+import { ask, call, form, tell } from './table';
 import './playlists';
 
 interface Playing { name: string; doing: '' | 'drawing' | 'wipe' | 'waiting'; at: number; count: number; next: string; wait_s: number }

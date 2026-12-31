@@ -1,7 +1,8 @@
 // Copyright (C) 2026 Matt Baylor
 // SPDX-License-Identifier: GPL-3.0-only
 import { expect, test } from 'vitest';
-import { keyOf, know, matches, titles, words } from '../../oasis-lab/page/src/shelf';
+import { matches, titles, words } from '../src/core/drawing';
+import { keyOf, know } from '../src/ui/shelf';
 
 const file = (...head: string[]) => ['#@ thrl: 1', ...head, '0 0', '1 1'].join('\n');
 test('a file says what it is in its first lines', () => {

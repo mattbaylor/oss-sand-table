@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { css, html, LitElement, nothing } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
+import { matches, type Words } from '@thrl/core/drawing';
 import { base } from '@thrl/ui/style';
-import { matches, type Words } from './shelf';
 import { form } from './table';
 
 /** A field to type in, with the drawings that fit below it: the "editable combobox with list" of the ARIA practices guide.
