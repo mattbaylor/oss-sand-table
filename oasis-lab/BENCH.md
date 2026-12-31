@@ -93,7 +93,7 @@ Smooth the sand, open Settings, Arm, "Set up the arm", and answer what the page 
    | the LEDs run the other way | 45 degrees, the light goes the other way | the same |
 
    From halfway out, none of these takes the elbow to the catch in an eighth of a turn. In a whole turn they could, so that comes after.
-3. **One whole circle.** The sensor must come on once and go off once.
+3. **One whole circle, in two halves.** The same two questions after each half. The sensor must come on once and go off once.
 4. **Smaller circles,** 6 mm at a time, then 3. After each: smaller, bigger, or did the ball stand still? Now and then one is larger on purpose, to see that the answers are real.
 5. **Two small circles, one on either side of the supposed middle.** When they are equal, that is the middle. This is done twice, and then the ball must stand still for a whole turn.
 6. **Past the middle.** The ball goes about 12 mm beyond, until the elbow switches the sensor, and comes back. It never goes more than 475 steps (14 mm) past. If the sensor hasn't let go by
@@ -111,6 +111,10 @@ Smooth the sand, open Settings, Arm, "Set up the arm", and answer what the page 
 ## What the arm protection can't do
 - There is one position sensor and no current sensing. While drawing, only the shoulder's mark is checked, once a turn, which can take most of a minute at full speed and longer in a slow drawing.
   **A jammed elbow may go unnoticed until the next homing.**
+- **If a motor sticks while the shoulder turns, the elbow folds or opens by itself,** because its belt runs over the shoulder: 2,048 steps for each whole turn, so the catch
+  can be reached within a quarter of a turn when the ball is near the middle. The sensor sees it too late. In the first setup's first circle the questions after each half catch it, starting halfway out.
+  In later circles, in homing and in a drawing nothing does. The page asks the person to press Stop if the ball leaves its circle.
+  The motor drivers can't help: the pin map says DRV8833, and [that chip](https://www.ti.com/lit/ds/symlink/drv8833.pdf) reports only too much current and too much heat, on a pin we don't know to be wired.
 - Until noticed, a jammed motor hums at the current its driver allows.
 - The emulated arm has no friction, inertia, or belt stretch, so missed steps at speed only show on the real table.
 

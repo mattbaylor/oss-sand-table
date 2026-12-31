@@ -572,19 +572,35 @@ static answer_t ask(ask_t what)
     return given;
 }
 
-/* The shoulder's first whole turn, with the elbow still: the sensor must come on once and go off once. */
-static const char *learn_mark(void)
+/* Did the ball go where it was sent? `wrong`: the person says no, so the table is at fault. */
+static const char *as_sent(bool *wrong)
+{
+    for (ask_t q = ASK_TOGETHER; q <= ASK_DISTANCE; q++) {
+        answer_t a = ask(q);
+        if (a != SAID_YES) {
+            *wrong = a == SAID_NO;
+            return a == SAID_NO ? "the ball didn't go where it should, so this firmware doesn't suit this table" : STOPPED;
+        }
+    }
+    return NULL;
+}
+
+/* The shoulder's first whole turn, with the elbow still: the sensor must come on once and go off once.
+ * In two halves, with the questions after each, because of this: the elbow's belt runs over the shoulder. If the elbow's motor sticks while the
+ * shoulder turns, the shoulder folds the elbow, by 2048 steps in a whole turn. The sensor can't tell. A whole turn could reach the catch even from
+ * halfway out, half a turn can't, and then a person sees that the ball has come closer. DON'T join the halves. */
+static const char *learn_mark(bool *wrong)
 {
     float v = 0, on = 0, off = 0, from[2] = { pos[0], pos[1] };
     int ons = 0, offs = 0, same = 0;
     bool was = gpio_get_level(PIN_HOME);
-    for (float done = 0; done < STEPS_REV;) {
+    for (float done = 0, end = STEPS_REV / 2; done < STEPS_REV;) {
         tick();
         if (want_stop) {
             return STOPPED;
         }
-        v = fminf(fminf(SEEK, v + SEEK * 4 / HZ), sqrtf(2 * SEEK * 4 * (STEPS_REV - done)) + 2);
-        done = fminf(STEPS_REV, done + v / HZ);
+        v = fminf(fminf(SEEK, v + SEEK * 4 / HZ), sqrtf(2 * SEEK * 4 * (end - done)) + 2);
+        done = fminf(end, done + v / HZ);
         pos[0] = from[0] + done;
         pos[1] = from[1] + COUPLE * done;
         coils(0, pos[0], AMP);
@@ -596,18 +612,27 @@ static const char *learn_mark(void)
             was = !was;
             was ? (on = pos[0], ons++) : (off = pos[0], offs++);
         }
+        if (done == end) {
+            const char *err = as_sent(wrong);
+            if (err) {
+                return err;
+            }
+            end = STEPS_REV;
+            v = 0;
+        }
     }
     win.at = on;
     win.width = off - on + (off < on ? STEPS_REV : 0);
     if (ons != 1 || offs != 1 || win.width < 2 * MARGIN + 20 || win.width > 400) {
         ESP_LOGE(TAG, "in one turn the sensor came on %d times and went off %d times; mark %.0f steps wide", ons, offs, win.width);
+        *wrong = true;
         return "the sensor didn't come on once and go off once in a turn, so this firmware doesn't suit this table";
     }
-    float way = fmodf(win.at + win.width / 2 - pos[0], STEPS_REV);
-    if (jog(0, way < 0 ? way + STEPS_REV : way, CIRCLE, -1)) {
+    if (jog(0, remainderf(win.at + win.width / 2 - pos[0], STEPS_REV), CIRCLE, -1)) {       /* the short way: half a turn at most, as above */
         return STOPPED;
     }
-    return gpio_get_level(PIN_HOME) ? NULL : "the shoulder's mark isn't where it was a turn ago";
+    *wrong = !gpio_get_level(PIN_HOME);
+    return *wrong ? "the shoulder's mark isn't where it was a moment ago, so this firmware doesn't suit this table" : NULL;
 }
 
 /* The elbow to a place counted from where the setup began. The shoulder stands on its mark, so the sensor watches too: it lets go long
@@ -646,7 +671,7 @@ static const char *circle_at(float origin, float at, bool proven)
  * catch. What stands between the two, one behind the other:
  *  - the ball begins at least halfway out, which a person sees;
  *  - an eighth of a turn, and two questions, before anything larger. Crossed or reversed motors show there, and from halfway out an eighth of
- *    a turn can't reach the catch however the motors are connected. A whole turn could;
+ *    a turn can't reach the catch however the motors are connected. A whole turn could, so the first one is made in halves, with the questions again;
  *  - the elbow only moves with the shoulder on its mark, so on a table like ours the sensor ends any mistake at about 460;
  *  - no move is larger than setup.c asks for, and it doesn't ask for more than is safe if someone just taps (test_setup.c);
  *  - the search for the place where the sensor lets go ends LOOK_PAST beyond the middle.
@@ -674,17 +699,12 @@ static const char *look_for_middle(bool *wrong)
     if (jog(0, STEPS_REV / 8, 100, -1)) {
         return STOPPED;
     }
-    for (ask_t q = ASK_TOGETHER; q <= ASK_DISTANCE; q++) {
-        answer_t a = ask(q);
-        if (a != SAID_YES) {
-            *wrong = a == SAID_NO;
-            return a == SAID_NO ? "the ball didn't go where it should, so this firmware doesn't suit this table" : STOPPED;
-        }
+    if ((err = as_sent(wrong))) {
+        return err;
     }
-    doing = "Drawing the first circle";
+    doing = "Drawing the first circle, half at a time";
     circles = 1;
-    if ((err = learn_mark())) {
-        *wrong = err != STOPPED;
+    if ((err = learn_mark(wrong))) {
         return err;
     }
     find_t f;
