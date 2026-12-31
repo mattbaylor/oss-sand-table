@@ -13,6 +13,7 @@ def draw(r):
          "out": r.uniform(1200, 2200),      # how far from folded the elbow stands
          "ring": r.uniform(0, 360),         # the direction LED 1 is in, in degrees from the shoulder's mark
          "arm": 98.4 * r.uniform(.98, 1.02)}   # both links together, in mm
+    m["switch"] -= m["play"]              # people measured the switch at the motor (460 at most), so with the play in it
     return m
 def home(m): return f"{m['at']:.0f}:{m['half']:.0f}:{m['out']:.0f}"          # $OASIS_HOME
 def table(m): return f"{m['switch']:.0f}:{CATCH}:{m['play']:.0f}"            # $OASIS_TABLE
