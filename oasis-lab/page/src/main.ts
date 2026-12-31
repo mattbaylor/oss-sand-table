@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { css, html, LitElement, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
-import '@thrl/ui/theme';
+import { sun } from '@thrl/ui/theme';
 import { base } from '@thrl/ui/style';
 import { ask, call, form, tell } from './table';
 import './drawings';
@@ -21,8 +21,8 @@ export class SandTable extends LitElement {
   @state() private first = false;
   @state() private error = '';
 
-  static override styles = [base, form, css`
-    header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--panel); } header strong { flex: 1; font-size: 17px; }
+  static override styles = [base, form, sun, css`
+    header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--line); } header strong { flex: 1; font-size: 17px; }
     nav { display: flex; gap: 6px; } @media (max-width: 520px) { header { padding: 8px 10px; } nav { width: 100%; gap: 2px; } nav button, nav a { flex: auto; justify-content: center; padding: 6px 8px; } } nav button, nav a { background: none; border: 1px solid transparent; color: var(--dim); } nav button[aria-current=page] { background: var(--button); color: var(--text); border-color: var(--edge); box-shadow: inset 0 -3px var(--sand); } nav a:hover { color: var(--text); } nav a { display: inline-flex; align-items: center; padding: 6px 12px; text-decoration: none; }
     main.card { max-width: 380px; margin: 8vh auto 0; padding: 0 18px; } h1 { font-size: 25px; margin: 0 0 8px; } .card button.main { width: 100%; }`];
 
@@ -47,7 +47,7 @@ export class SandTable extends LitElement {
 
   override render() {
     const inside = this.view === 'table' || this.view === 'drawings' || this.view === 'settings', said = this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing, tab = (v: View, label: string) => html`<button aria-current=${this.view === v ? 'page' : nothing} @click=${() => { this.view = v; }}>${label}</button>`;
-    return html`<header><strong>Sand table</strong>${inside ? html`<nav aria-label="Pages">${tab('table', 'Table')}${tab('drawings', 'Drawings')}${tab('settings', 'Settings')}<a href="/editor">Editor</a></nav>` : nothing}</header>
+    return html`<header class="sun"><strong>Sand table</strong>${inside ? html`<nav aria-label="Pages">${tab('table', 'Table')}${tab('drawings', 'Drawings')}${tab('settings', 'Settings')}<a href="/editor">Editor</a></nav>` : nothing}</header>
       ${this.view === 'wait' ? html`<main class="card">${said}</main>` : nothing}
       ${this.view === 'sign-in' ? html`<main class="card"><h1>Sign in</h1>${this.code ? html`<p>The ring is blinking a code. After the white dot runs round, count the blinks of each color. Four blue, three green, nine red is 4blue3green9red.</p>` : nothing}
         <form @submit=${this.signIn}><label for="pw">${this.code ? 'Code from the ring' : 'Password'}</label><input id="pw" name="password" type=${this.code ? 'text' : 'password'} autocomplete="current-password" required maxlength="64" autocapitalize="none" autocorrect="off" spellcheck="false"><button class="main">Sign in</button></form>${said}

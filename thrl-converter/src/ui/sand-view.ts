@@ -44,7 +44,7 @@ export class SandView extends LitElement {
   private track?: Track; private plan?: HTMLCanvasElement; private joinPlan?: HTMLCanvasElement; private ghost?: HTMLCanvasElement; private lastPick = { x: 9, y: 9, k: 0 };
 
   static override styles = css`
-    /* the table is shown in the dark, whatever the page around it: that is how its light looks */ :host { display: block; position: relative; aspect-ratio: 1; border-radius: 50%; background: var(--night, #17181a); } canvas { position: absolute; inset: 0; width: 100%; height: 100%; } #top { cursor: crosshair; touch-action: manipulation; }
+    /* the table is shown in the dark, whatever the page around it: that is how its light looks */ :host { display: block; position: relative; aspect-ratio: 1; border-radius: 50%; background: var(--night, #140b2e); } canvas { position: absolute; inset: 0; width: 100%; height: 100%; } #top { cursor: crosshair; touch-action: manipulation; }
     p { position: absolute; inset: 40% 10%; text-align: center; color: #ece7dd; }`;
   override render() {
     return html`<canvas id="gl" width=${N} height=${N} aria-hidden="true"></canvas>
