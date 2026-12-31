@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "paths": { "@thrl/*": ["./src/*"], "lit": ["./node_modules/lit"] },
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "strict": true, "noUncheckedIndexedAccess": false, "noUnusedLocals": true, "noImplicitOverride": true,
+    "experimentalDecorators": true, "useDefineForClassFields": false, "skipLibCheck": true, "noEmit": true,
+    "types": ["vite/client", "node"]
+  },
+  "include": ["src", "test", "vite.config.ts", "vitest.config.ts"]
+}

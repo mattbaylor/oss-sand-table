@@ -1,0 +1,110 @@
+# Copyright (C) 2026 Matt Baylor
+# SPDX-License-Identifier: GPL-3.0-only
+"""The first setup from start to end on an emulated table whose measures are drawn by lot, done by an emulated person who sees only the ball and the ring.
+setup_test.py <port> <case> [seed]     A run prints its seed; the same seed gives the same table and the same eyes.
+  sound        a random table inside what the firmware should take: it must find the middle, unlock, and home by itself afterwards
+  good         a table like the one we measured, with sharp eyes, from locked.bin (auth_test.py). Leaves ready.bin for the other tests
+  blind        the elbow never switches the sensor      early | late   it does so where the firmware shouldn't accept it
+  swap rev0 rev1   motors crossed or backwards          sensor0 sensor1  sensor dead or stuck      ring   the LEDs run the other way
+  jam0:N jam1:N    a motor stops turning after N steps  taps   someone who always takes the first answer     stop   Stop, then on from there
+A sound run takes about half an hour, most faults a minute or two. test_setup.c tries the decisions on many more tables and people."""
+import math, os, random, shutil, sys, time
+from table import *
+PORT, CASE = int(sys.argv[1]), sys.argv[2]; SEED = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(10**6); R = random.Random(SEED); NAME = "s-" + CASE.replace(":", "-") + (f"-{SEED}" if CASE in ("sound", "blind") else "")
+GOOD = CASE == "good"; ONE = 360 / 43; CATCH = 494
+switch, play, at, half, out, ring, arm = (460, 0, 1500, 89, 1300, 308.0, 98.4) if GOOD else (R.uniform(380, 460), R.uniform(0, 35), R.uniform(0, 10240), R.uniform(75, 105), R.uniform(1200, 2200), R.uniform(0, 360), 98.4 * R.uniform(.98, 1.02))
+eye = 0 if GOOD else .3
+if CASE == "early": switch = R.uniform(150, 270)
+if CASE == "late": switch = R.uniform(500, 520)
+turned = 1 if CASE == "ring" else -1              # LEDs run clockwise, theta doesn't
+fault = "elbowblind" if CASE == "blind" else CASE if CASE.startswith(("swap", "rev", "sensor", "jam")) else ""
+print(f"seed {SEED}: sensor lets go at {switch:.0f}, play {play:.0f}, mark at {at:.0f} and {2 * half:.0f} wide, ball starts {arm * math.sin(out / 10240 * math.pi):.0f} mm out, LED 1 at {ring:.0f} degrees, arm {arm:.1f} mm", flush=True)
+
+def events(t, what='"ledc"'): return (json.loads(l) for l in open(OUT + t.name + "trace.jsonl").read().split("\n")[:-1] if what in l)
+def last(t):
+    """The newest motor event, read from the end: the trace grows to gigabytes."""
+    with open(OUT + t.name + "trace.jsonl", "rb") as f:
+        f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 3000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"ledc"' in x and b'"e"' in x]
+    return json.loads(l[-1]) if l else {"p0": 0, "e": out}
+def ball(t):
+    """What the eye sees: how far out the ball is, in mm, and in which direction, in degrees."""
+    m = last(t); s, e = (m["p0"] - at) / 10240 * 360, m["e"] / 10240 * 360; r = arm * math.sin(math.radians(e / 2)); return abs(r), (s - 90 + e / 2 + (180 if r < 0 else 0)) % 360
+def off(a, b): return abs((a - b + 180) % 360 - 180)
+def led_angle(i): return ring + turned * i * ONE
+def lit(t):
+    """The direction the one light is in, from what the ring was sent."""
+    with open(OUT + t.name + "trace.jsonl", "rb") as f:
+        f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x]
+    b = bytes.fromhex(json.loads(l[-1])["bytes"]); p = [sum(b[i:i + 3]) for i in range(0, 129, 3)]; return led_angle(max(range(43), key=lambda i: p[i])), sum(x > 30 for x in p)
+class Watch:
+    """The deepest the elbow has been, kept up while the run goes on."""
+    def __init__(s, t): s.t, s.at, s.low = t, 0, out
+    def look(s):
+        with open(OUT + s.t.name + "trace.jsonl", "rb") as f:
+            f.seek(s.at); d = f.read(); k = d.rfind(b"\n") + 1; s.at += k
+        for l in d[:k].split(b"\n"):
+            i = l.find(b'"e":')
+            if i > 0 and b'"ledc"' in l: s.low = min(s.low, float(l[i + 4:-1]))
+        return s.low
+
+def person(t, stop_at=None):
+    """Answers what the page asks, until the setup ends."""
+    seen = [None, None]; no = 0; asked = []; w = Watch(t); light = False
+    while True:
+        b = t.wait("/bench", lambda b: not b["busy"] or b["ask"] and b["no"] != no, 420); w.look()
+        if b is None: t.check("it goes on", False, t.call("GET", "/bench")); return None, asked, w.low
+        if not b["busy"]: return b, asked, w.low
+        q, no = b["ask"], b["no"]; asked.append(q); time.sleep(.3); r, a = ball(t)
+        if stop_at and len(asked) >= stop_at: t.call("POST", "/bench/stop"); stop_at = None; continue
+        if q == "light":
+            i = min(range(43), key=lambda i: off(led_angle(i), a)); t.call("POST", "/bench/light?led=43"); t.check("one light, where the person puts it", t.call("POST", f"/bench/light?led={i}")[0] == 200); end = time.time() + 8; d, n = lit(t)
+            while time.time() < end and (off(d, a) > ONE / 2 + .1 or n != 1): time.sleep(.3); d, n = lit(t)
+            t.check("next to the ball", off(d, a) <= ONE / 2 + .1 and n == 1, (round(off(d, a), 1), n)); say = "yes"
+        elif q == "together": d, _ = lit(t); say = "yes" if off(d, a) < 1.6 * ONE else "no"; print(f"  light {off(d, a):.0f} degrees from the ball")
+        elif q == "distance": say = "yes" if abs(r - seen[0]) < 3 else "no"; print(f"  {r - seen[0]:+.1f} mm")
+        elif q == "size": d = r - seen[1] + R.gauss(0, eye); say = "still" if r < .7 else "smaller" if d < 0 else "bigger"
+        elif q == "pair": d = r - first(t) + R.gauss(0, eye); say = "same" if abs(d) < (.45 if eye else .25) else "first" if d < 0 else "second"
+        else: say = "yes" if r < 1 else "no"
+        if CASE == "taps": say = {"size": "smaller", "pair": "first"}.get(q, "yes")
+        if q not in ("light", "together"): print(f"  {len(asked):2} {q}: ball {r:.1f} mm out, '{say}'", flush=True)
+        seen = [seen[1], r]; n = t.call("POST", f"/bench/answer?no={no}&is={say}")[0]
+        if n != 200: t.check("the answer is taken", False, (q, say, n))
+        if len(asked) == 3: t.check("a second tap isn't taken for the next answer", t.call("POST", f"/bench/answer?no={no}&is={say}")[0] == 409)
+def first(t):
+    """The first of two circles: the distance the ball kept for most of a turn before the last one."""
+    seg, prev = [], None
+    with open(OUT + t.name + "trace.jsonl", "rb") as f:
+        f.seek(0, 2); n = f.tell(); f.seek(max(0, n - TURNS)); f.readline()
+        for l in f:
+            if b'"ledc"' not in l: continue
+            try: e = json.loads(l)
+            except ValueError: continue
+            if prev is None or abs(e["p0"] - prev) >= 256: seg.append((e["p0"], e["e"])); prev = e["p0"]
+    end = seg[-1][0]; m = [x[1] for x in seg if 14000 < end - x[0] < 16500]
+    return abs(arm * math.sin(math.radians(sorted(m)[len(m) // 2] / 10240 * 180)))
+TURNS = 8_000_000
+def mine(b): return b and b["result"]
+env = {"OASIS_HOME": f"{at:.0f}:{half:.0f}:{out:.0f}", "OASIS_THIN": "1", "OASIS_TABLE": f"{switch:.0f}:{CATCH}:{play:.0f}", **({"OASIS_FAULT": fault} if fault else {})}
+img = f"setup-{NAME}.tmp"; shutil.copy(OUT + "locked.bin", OUT + img)
+with Table(PORT, NAME, 3500, IMG=img, KEEP="1", **env) as t:
+    ck = t.check; t.up(); t.login(); b = t.call("GET", "/bench")[1]; ck("a new table is locked and knows nothing", not b["unlocked"] and not b["ready"] and not b["known"], b)
+    ck("so it can't unlock, home, or begin with the ball just anywhere", [t.call("POST", p)[0] for p in ("/bench/unlock", "/home", "/bench/setup?ball=left", "/bench/setup?ball=", "/bench/answer?no=0&is=yes", "/bench/light?led=1")] == [409, 409, 409, 400, 409, 409])
+    T = time.time(); ck("starts", t.call("POST", "/bench/setup?ball=out")[0] == 200); b, asked, low = person(t, stop_at=7 if CASE == "stop" else None); print(f"'{mine(b)}' after {(time.time() - T) / 60:.0f} minutes, {b and b['circles']} circles; elbow at most {-low:.0f} steps past the middle")
+    ck("never as far as the catch", low > -CATCH and not t.catch(), round(low))
+    if CASE == "stop":
+        ck("Stop ends it, and nothing is wrong", b["result"] == "stopped" and t.call("GET", "/status")[1]["fault"] == "" and not b["unlocked"], b); ck("it knows the way back out", b["known"]); now = last(t)["e"]; time.sleep(1)
+        t.q.terminate(); t.q.wait(); t.c = None; time.sleep(.5); env["OASIS_HOME"] = f"{at:.0f}:{half:.0f}:{now:.0f}"; u = Table(PORT, NAME, 400, IMG=img, KEEP="1", **env); t.q = u.q; t.up(); t.login()
+        ck("also after a power cut", t.call("GET", "/bench")[1]["known"]); t.call("POST", "/bench/setup?ball=left"); t.wait("/bench", lambda b: b["ask"] == "light", 60); ck("and goes back to where it began", abs(last(t)["e"] - out) < 45, (round(now), round(last(t)["e"]), round(out))); t.call("POST", "/bench/stop")
+    elif CASE in ("sound", "good"):
+        e = last(t)["e"]; ck("it is done, and unlocked", b["result"] == "done" and b["unlocked"] and b["ready"], b["result"]); ck("the ball is in the middle", abs(e) <= 25, round(e, 1)); ck("it learned where this elbow switches the sensor", abs(b["let_go"] - switch) <= 45, (b["let_go"], round(switch)))
+        ck("all lights as before", t.call("GET", "/status")[1]["state"] == "idle"); time.sleep(4); n = time.time(); ck("homes by itself afterwards", t.call("POST", "/home")[0] == 200 and t.wait("/status", lambda s: s["state"] == "homing", 5) and t.wait("/status", lambda s: s["state"] != "homing", 120)["state"] == "idle"); ck("to the same middle", abs(last(t)["e"] - e) <= 6, round(last(t)["e"], 1))
+        t.call("PUT", "/files/x.thr", b"0 0\n0 0.8\n"); t.call("POST", "/led?mode=follow&width=20&bright=1&color=ffffff"); t.call("POST", "/play?file=x.thr"); time.sleep(3); t.wait("/status", lambda s: not s["playing"], 200); time.sleep(1.5); r, a = ball(t); d, _ = lit(t); ck("the ring knows where the ball is", off(d, a) <= ONE + 1, (round(d), round(a)))
+        ck("the owner may lock and unlock", [t.call("POST", "/bench/" + p)[0] for p in ("lock", "unlock")] == [200, 200]); t.call("DELETE", "/files/x.thr"); ck("never as far as the catch, in all of it", not t.catch())
+        if GOOD: t.call("POST", "/home"); time.sleep(3)         # cut off while it moves, so that the image holds no resting place: the other tests start the arm elsewhere
+    elif CASE == "taps": ck("tapping gets nowhere", b["result"] != "done" and not b["unlocked"] and t.call("GET", "/status")[1]["fault"] == "", b["result"])
+    else:
+        s = t.call("GET", "/status")[1]; ck("it refuses this table, and says so", "this table" in b["result"] and not b["unlocked"] and s["fault"] == b["result"], b["result"]); ck("and stays locked", [t.call("POST", p)[0] for p in ("/bench/unlock", "/home")] == [409, 409])
+if GOOD and not t.bad: os.replace(OUT + img, OUT + "ready.bin")
+else: os.remove(OUT + img)
+if not t.bad and not os.environ.get("KEEP_TRACE"): os.remove(OUT + t.name + "trace.jsonl")
+t.name = "setup " + NAME; t.result(); sys.exit(bool(t.bad))

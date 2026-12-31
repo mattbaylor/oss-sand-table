@@ -1,0 +1,1170 @@
+/* Copyright (C) 2026 Matt Baylor
+ * SPDX-License-Identifier: GPL-3.0-only
+ * With the additional permission in LICENSE-EXCEPTION.md. */
+/* Coil drive, homing and path following. One task owns the motors, woken at 1 kHz.
+ *
+ * READ THIS BEFORE CHANGING ANYTHING HERE. This file can break the table, and it is written so that it doesn't.
+ *
+ * What can break: the elbow has a one-way catch a little past folded (past the point where the ball sits in the middle).
+ * Another Oasis Mini was found to have it 494 to 547 steps past; forcing the elbow through it made a loud snap. oasis.h has
+ * the source. Nothing in the arm reports a collision: there is no current sensing and no encoder, and the motors pull at full
+ * strength. So the firmware has to know where the elbow is, or stop when it doesn't. The hardware is solid. What it can't do
+ * is protect itself from firmware that drives it the wrong way.
+ *
+ * What keeps the elbow off the catch, in order:
+ *  1. Drawing never folds past the middle at all: kin_inverse() gives no such angle, and segment() can't overshoot into one.
+ *  2. Every other move goes through jog(), and jog() won't take the elbow beyond lowest(). Any new move must use jog().
+ *  3. Homing folds past the middle on purpose, because that is where the sensor lets go. It has the sensor AND lowest().
+ *  4. If the sensor hasn't let go by then, this firmware doesn't suit the table, or the arm isn't where we think. Either way
+ *     we stop, lock the arm, and stay locked until the first setup has been done again (refuse()).
+ *  5. The first setup knows nothing yet about where the elbow is. What keeps it off the catch there is written at look_for_middle().
+ * What this can't cover is written at lowest(). */
+#include "oasis.h"
+#include "setup.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "driver/gpio.h"
+#include "driver/gptimer.h"
+#include "driver/ledc.h"
+#include "esp_attr.h"
+#include "esp_log.h"
+#include "esp_ota_ops.h"
+#include "esp_private/crosscore_int.h"
+#include "esp_timer.h"
+#include "esp_system.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
+#include "nvs.h"
+
+#define HZ 1000
+#define AMP 1000                /* of 1023; the drivers limit coil current. Full strength: whatever the arm runs into, it pushes hard */
+#define JOINT_MAX 200.0f        /* full steps/s */
+/* The most we try. DON'T raise it: 500 slipped on the real table. A slip breaks nothing by itself, but afterwards the elbow isn't where we count it,
+ * and the count is what keeps it off the catch. 300 (15 mm/s) runs smoothly; 400 (20 mm/s) held, though a drawing may not come out right.
+ * Each mm/s over 10 raises the limit by 20 steps/s. */
+#define JOINT_FAST 400.0f
+#define ACCEL 3.0f              /* fraction of full speed gained per second */
+#define SEEK 180.0f
+#define SEEK_SLOW 20.0f
+#define CIRCLE 300.0f           /* the shoulder alone, for whole turns: its mark tells after each turn whether it slipped */
+#define WATCHDOG_MS 1000        /* the motors powered and nobody steering: restart rather than wait longer */
+#define MARGIN 40.0f            /* full steps the index may be off before it counts as lost */
+#define LOST_MS 30              /* and for how long. A jammed motor pushes until this is noticed, so keep both small */
+#define COIL_OFF_TICKS (2 * HZ) /* at rest the coils go off, or motors and drivers stay hot for nothing */
+
+static const char *TAG = "motion";
+static QueueHandle_t q;
+static TaskHandle_t task;
+static volatile mstate_t state = M_UNHOMED;
+static volatile bool want_home, want_stop, want_pause, busy;
+static volatile float want_reach;       /* 0 = as it is */
+static volatile float mm_s = 6;       /* the motors allow 5 to 12 */
+static float joint_max = JOINT_MAX;     /* where it stands now; follows mm_s gently */
+static const char *volatile fault;
+static volatile bool doubt;
+static struct { float at, width; } win;         /* where the shoulder's mark shows */
+static volatile bool unlocked;
+static volatile bool ready;             /* set up once, and nothing wrong seen since: the owner may lock and unlock as they like */
+static volatile int job;                /* 2 first setup, 4 scan */
+#define PAST_MAX 480.0f         /* another Mini has its catch at 494 to 547 */
+#define PAST_MORE 20.0f         /* once this table has homed: how far beyond the place where its own sensor let go */
+#define PAST_END 490.0f         /* and never further than this, wherever its sensor lets go */
+#define LOOK_PAST 475.0f        /* the first setup looks for that place no further than this past the middle that a person saw */
+static float fold = 460;        /* from where the elbow lets the sensor come on to folded. The first setup measures it. It was built in before that */
+static bool searching;          /* the first setup, before the middle is known: then only this limit holds, set anew for every move */
+static float search_low;
+static float went;              /* how far in a first setup that was broken off had taken the elbow, below 0. 0 = nothing to go back from */
+static bool limited;
+static char result[160] = "";
+/* True while elbow() really is the angle from folded. Homing makes it true. It survives a power cut through the flash (settle()).
+ * It becomes false whenever a motor may have slipped or jammed, because then we count steps the arm never made. */
+static bool sure;
+static float edge;              /* the elbow angle where the sensor let go at the last good homing, below 0. 0 = never homed */
+static bool noted;                      /* the flash holds the elbow's resting place, so it must be wiped before the arm moves */
+static float pos[2];            /* commanded, full steps; zero = folded, once homed */
+static float zero[2];           /* coil phase at position zero */
+static float cur_theta, cur_rho, cur_turn, scale, pace = 1;
+static double place;                /* point number with its fraction, as THRL counts */
+static uint32_t arrived;
+static double played, played_from;  /* ms played, over all drawings, and where this one's first point was */
+static volatile bool resting;
+static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;      /* what is read together changes together */
+static volatile uint32_t epoch;     /* raised by stop: points queued before it are void */
+
+static float elbow(void) { return pos[1] - COUPLE * pos[0]; }
+
+/* THE LIMIT. The furthest in the elbow may fold, as an elbow() angle. Folding is downwards: 0 is folded, the catch may be as near as -494.
+ *
+ * The sensor lets go at about -460. The limit is 20 steps beyond where it did so on this table, or PAST_MAX when that isn't known, and never
+ * beyond PAST_END. A sound table doesn't get here. DON'T raise these to make a table pass: one that needs more is one this firmware can break.
+ *
+ * With nothing to count from there is no limit, and homing has only the sensor to stop it, for up to half a turn. That is so
+ *  - after a power cut while the arm was moving;
+ *  - after a fault, or a run fast enough to slip (motion_doubt()).
+ * And if someone turns the arm by hand while the power is off, the count is wrong and nothing here can tell. */
+static float lowest(void)
+{
+    if (searching) {
+        return search_low;
+    }
+    return !sure || doubt ? -INFINITY : edge < 0 ? -fminf(PAST_END, PAST_MORE - edge) : -PAST_MAX;
+}
+
+/* The elbow's place, kept through a power cut, so that the first homing afterwards has a limit too.
+ * It is only true while the arm stands still. So: written once the arm has come to rest and the coils are off, and wiped BEFORE
+ * the coils come on again. A power cut in between finds nothing here, which is right: then we don't know. */
+#define NOWHERE INT16_MIN
+static void note(int16_t at, int16_t in)          /* in: the same for a first setup that hasn't found the middle yet (went) */
+{
+    nvs_handle_t h;
+    bool ok = nvs_open("oasis", NVS_READWRITE, &h) == ESP_OK;
+    if (ok) {
+        ok = nvs_set_i16(h, "elbow", at) == ESP_OK && (at == NOWHERE || nvs_set_i16(h, "edge", lroundf(edge)) == ESP_OK) && nvs_set_i16(h, "in", in) == ESP_OK && nvs_commit(h) == ESP_OK;
+        nvs_close(h);
+    }
+    if (!ok) {
+        ESP_LOGE(TAG, "the elbow's place could not be saved");
+    }
+    noted = at != NOWHERE || in;              /* also when it failed: the next move then tries to wipe it again */
+}
+
+static void settle(void)
+{
+    if (sure && !doubt && !noted) {
+        note(lroundf(elbow()), 0);
+    }
+}
+
+static void coils(int m, float p, float strength)
+{
+    float a = fmodf(p + zero[m], 4) * (float)M_PI_2, v[2] = { cosf(a) * strength, sinf(a) * strength };
+    for (int c = 0; c < 2; c++) {
+        int d = lroundf(v[c]);
+        for (int k = 0; k < 2; k++) {
+            ledc_channel_t ch = m * 4 + c * 2 + k;
+            ledc_set_duty(LEDC_LOW_SPEED_MODE, ch, k == (d < 0) ? abs(d) : 0);
+            ledc_update_duty(LEDC_LOW_SPEED_MODE, ch);
+        }
+    }
+}
+
+static void energize(bool on)
+{
+    static bool is_on;
+    if (on == is_on) {
+        return;
+    }
+    is_on = on;
+    if (on) {
+        if (noted) {
+            note(NOWHERE, 0);              /* first this, then power: from here on the saved place is no longer true */
+        }
+        gpio_set_level(PIN_NSLEEP0, 1);
+        gpio_set_level(PIN_NSLEEP1, 1);
+        /* Build current at the held phase rather than in one jolt. */
+        for (int i = 0; i <= 50; i++) {
+            coils(0, pos[0], AMP * i / 50.0f);
+            coils(1, pos[1], AMP * i / 50.0f);
+            vTaskDelay(1);
+        }
+    } else {
+        coils(0, 0, 0);
+        coils(1, 0, 0);
+        gpio_set_level(PIN_NSLEEP0, 0);
+        gpio_set_level(PIN_NSLEEP1, 0);
+    }
+}
+
+/* The one position check there is while drawing: the shoulder's mark must show where homing found it, and
+ * nowhere else. A jammed, slipping, swapped or reversed motor breaks that within a turn. The elbow has no such
+ * check: the sensor only tells about it past the centre, where a drawing never goes. */
+static bool lost(void)
+{
+    static int bad;
+    float d = fabsf(remainderf(pos[0] - win.at - win.width / 2, STEPS_REV)) - win.width / 2;
+    bool high = gpio_get_level(PIN_HOME);
+    bad = (high && d >= MARGIN) || (!high && d < -MARGIN) ? bad + 1 : 0;
+    if (bad < LOST_MS * HZ / 1000) {
+        return false;
+    }
+    bad = 0;
+    return true;
+}
+
+/* During the first setup one light goes round with the ball. The person puts it there once; from then on it follows the count. */
+static float lit, lit_at[2];            /* its angle when it was put there, and the joints then */
+static void follow(void)
+{
+    if (searching) {
+        cur_theta = lit + (pos[0] - lit_at[0] + (elbow() - lit_at[1]) / 2) / STEPS_REV * 2 * (float)M_PI;
+    }
+}
+
+static volatile uint32_t beats;
+
+/* Everything here moves on this tick. If it ever stops, the arm would stand powered and deaf to Stop: start afresh. */
+static void tick(void)
+{
+    static int64_t last;
+    static uint32_t last_beats;
+    uint32_t n = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(WATCHDOG_MS));
+    int64_t now = esp_timer_get_time();
+    if (state != M_PAUSED) {
+        portENTER_CRITICAL(&mux);
+        played += n * 1000.0 / HZ;
+        portEXIT_CRITICAL(&mux);
+    }
+    if (last && now - last > 100000) {
+        ESP_LOGW(TAG, "late by %lld ms: %lu wake-ups waiting, %lu beats of the clock", (now - last) / 1000, (unsigned long)n, (unsigned long)(beats - last_beats));
+    }
+    last = now;
+    last_beats = beats;
+    if (!n) {
+        ESP_LOGE(TAG, "the motor clock stopped: restarting");
+        gpio_set_level(PIN_NSLEEP0, 0);
+        gpio_set_level(PIN_NSLEEP1, 0);
+        esp_restart();
+    }
+}
+
+/* Move one joint by dist, stopping early when the home pin reads `until` (-1 = never). Turning the shoulder
+ * takes the elbow motor along, so that the elbow keeps its angle.
+ * Every move that isn't a drawing comes through here, because here is where the elbow is kept off its catch.
+ * 1 = pin seen, 0 = distance done, -1 = stop requested. */
+static int jog(int m, float dist, float speed, int until)
+{
+    float done = 0, v = 0, len = fabsf(dist), dir = dist < 0 ? -1 : 1, from[2] = { pos[0], pos[1] };
+    int seen = 0;
+    while (done < len) {
+        tick();
+        if (want_stop) {
+            return -1;
+        }
+        if (until >= 0) {
+            seen = gpio_get_level(PIN_HOME) == until ? seen + 1 : 0;
+            if (seen >= 3) {
+                return 1;
+            }
+        }
+        v = fminf(fminf(speed, v + speed * 4 / HZ), sqrtf(2 * speed * 4 * (len - done)) + 2);
+        bool in = m == 1 && dir < 0;
+        float low = lowest();
+        if (in) {                       /* slower towards the limit: time to press Stop or pull the plug, and no momentum at the end */
+            v = fminf(v, fmaxf(30, 30 + 0.6f * (elbow() - low - 250)));
+        }
+        float d = fminf(v / HZ, len - done);
+        if (in && elbow() - d < low) {     /* the step that would go too far is never made */
+            limited = true;
+            return -1;
+        }
+        done += d;
+        pos[m] = from[m] + dir * done;      /* from the start, not bit by bit: far from zero a float would lose a little of every step */
+        coils(m, pos[m], AMP);
+        if (m == 0) {
+            pos[1] = from[1] + COUPLE * dir * done;
+            coils(1, pos[1], AMP);
+        }
+        follow();
+    }
+    return 0;
+}
+
+static const char STOPPED[] = "stopped";     /* by a person: nothing is wrong. Compared by its address */
+
+/* Turn the shoulder once round with the sensor watched all the way. */
+static const char *whole_turn(float speed)
+{
+    float from[2] = { pos[0], pos[1] }, v = 0;
+    for (float done = 0; done < STEPS_REV;) {
+        tick();
+        if (want_stop) {
+            return STOPPED;
+        }
+        v = fminf(fminf(speed, v + speed * 2 / HZ), sqrtf(2 * speed * 2 * (STEPS_REV - done)) + 2);
+        done = fminf(STEPS_REV, done + v / HZ);
+        pos[0] = from[0] + done;
+        pos[1] = from[1] + COUPLE * done;
+        coils(0, pos[0], AMP);
+        coils(1, pos[1], AMP);
+        follow();
+        if (lost()) {
+            return "sensor in the wrong place while the shoulder turned";
+        }
+    }
+    return NULL;
+}
+
+/* With the shoulder on its mark: open the elbow and close it again, then find the place where the sensor
+ * goes off. It must be where homing met it. Never goes further than that. */
+static const char *elbow_returns(void)
+{
+    if (jog(1, STEPS_REV / 8, SEEK, -1) || jog(1, -STEPS_REV / 8, SEEK, -1)) {
+        return STOPPED;
+    }
+    float from = pos[1];
+    int r = jog(1, -(fold - MARGIN), SEEK, 0);
+    if (!r) {
+        r = jog(1, -2 * MARGIN, SEEK_SLOW, 0) == 1 ? 0 : -2;
+    }
+    return want_stop ? STOPPED : r || jog(1, from - pos[1], SEEK, -1) ? "the elbow is not where it should be" : NULL;
+}
+
+/* The sensor is on only with the shoulder on its mark and the elbow not folded too far past the centre. So:
+ * shoulder to its mark, elbow in until the sensor goes off, back out until it comes on, and
+ * `fold` more is folded, with the ball at the centre.
+ *
+ * The order matters. Before the elbow goes in, the shoulder steps have seen the sensor go off, on, off and on again. So a sensor
+ * that is dead or stuck is found while nothing can break yet. Keep those checks in front of the elbow move. */
+static float let_go;            /* where that was, in the count of the moment */
+static const char *find_marks(void)
+{
+    if (jog(1, 160, SEEK, -1)) {
+        return "stopped";
+    }
+    if (gpio_get_level(PIN_HOME) && jog(0, -700, SEEK, 0) != 1) {
+        return "home sensor stuck on";
+    }
+    if (jog(0, STEPS_REV * 1.1f, SEEK, 1) != 1) {
+        return "home sensor never seen";
+    }
+    if (jog(0, -100, SEEK, -1) != 0 || gpio_get_level(PIN_HOME)) {
+        return "home sensor did not clear";
+    }
+    if (jog(0, 160, SEEK_SLOW * 2, 1) != 1) {
+        return "home sensor lost on slow approach";
+    }
+    win.at = pos[0];
+    if (jog(0, 400, SEEK_SLOW * 3, 0) != 1) {
+        return "home sensor mark too wide";
+    }
+    win.width = pos[0] - win.at;
+    if (win.width < 2 * MARGIN + 20) {
+        return "home sensor mark too narrow";
+    }
+    if (jog(0, -win.width / 2, SEEK, -1) != 0 || !gpio_get_level(PIN_HOME)) {
+        return "home sensor lost";
+    }
+    /* THE DANGEROUS MOVE: inwards, past the middle, towards the catch. The sensor should end it where it did in the first setup. If the elbow doesn't
+     * switch the sensor on this table, only lowest() ends it. Half a turn is no protection: from the middle it is nine catches deep. */
+    if (jog(1, -STEPS_REV * 0.5f, SEEK, 0) != 1) {
+        return "the elbow never reached its mark";
+    }
+    let_go = elbow();
+    if (jog(1, 100, SEEK_SLOW, 1) != 1) {
+        return "the elbow lost its mark";
+    }
+    return jog(1, fold, SEEK, -1) ? "stopped" : NULL;
+}
+
+/* The sensor didn't end the elbow's move where it has to. This table isn't built the way we think, or its sensor has failed, or
+ * the arm is not where we left it. To try again would be to drive at the catch again, now without knowing where the elbow is. So the arm is
+ * locked, for good: through restarts too, until a person has gone through the first setup again. */
+#define REFUSED "the sensor did not stop the elbow, so this firmware may not suit this table. The arm is locked"
+#define LOCKED_REFUSED 2                /* "arm_ok" in the flash: 1 unlocked, anything else locked, this one for that reason */
+static void refuse(const char *why)
+{
+    nvs_handle_t h;
+    unlocked = ready = sure = false;
+    bool ok = nvs_open("oasis", NVS_READWRITE, &h) == ESP_OK;
+    if (ok) {
+        ok = nvs_set_u8(h, "arm_ok", LOCKED_REFUSED) == ESP_OK && nvs_commit(h) == ESP_OK;
+        nvs_close(h);
+    }
+    ESP_LOGE(TAG, "locked: %s%s", why, ok ? "" : ", but only until the next restart: saving failed");
+}
+
+/* Folded: call this zero without moving, so remember the coil phase here. The shoulder stands in the middle of its mark. */
+static void folded_here(void)
+{
+    edge = let_go - elbow();
+    win.at -= pos[0];
+    for (int m = 0; m < 2; m++) {
+        zero[m] = fmodf(zero[m] + pos[m], 4);
+        pos[m] = 0;
+    }
+    joints_t j = { pos[0], pos[1] };
+    kin_forward(j, &cur_theta, &cur_rho);
+    cur_rho = cur_turn = 0;
+    doubt = false;
+    sure = true;                        /* from here elbow() is the angle from folded, and lowest() has something to count from */
+    went = 0;
+}
+
+static void home(void)
+{
+    state = M_HOMING;
+    fault = NULL;
+    limited = false;
+    xQueueReset(q);
+    energize(true);
+    const char *err = find_marks();
+    if (err) {
+        fault = limited ? REFUSED : want_stop ? "stopped while homing" : err;
+        ESP_LOGE(TAG, "homing: %s", fault);
+        energize(false);
+        if (limited) {
+            refuse(REFUSED);
+        } else if (!want_stop) {
+            sure = false;               /* something jammed or slipped, or the sensor failed: the count can't be trusted any more */
+        }
+        state = want_stop && !limited ? M_UNHOMED : M_FAULT;
+        want_stop = false;
+        return;
+    }
+    folded_here();
+    state = M_IDLE;
+    ESP_LOGI(TAG, "homed; the sensor let go %.0f steps past folded", -edge);
+}
+
+static void reached(double at, uint32_t n)
+{
+    portENTER_CRITICAL(&mux);
+    place = at;
+    arrived = n ? n : arrived;
+    portEXIT_CRITICAL(&mux);
+}
+
+/* The file wants the ball to stand still here. Pausing also pauses that. False when stopped. */
+static bool stand(uint32_t ms)
+{
+    double left = ms;
+    scale = 0;                          /* it sets off gently again */
+    resting = true;
+    while (left > 0 && !want_stop) {
+        double before = played;
+        state = want_pause ? M_PAUSED : M_MOVING;
+        tick();
+        left -= played - before;
+        if (ms - left > COIL_OFF_TICKS * 1000.0 / HZ) {
+            energize(false);            /* as when idle: the coils needn't be warm for ten minutes */
+        }
+    }
+    resting = false;
+    if (want_stop) {
+        return false;
+    }
+    energize(true);
+    return true;
+}
+
+/* Follow one straight-in-(theta,rho) segment, as .thr defines them. */
+static bool segment(pt_t to)
+{
+    if (to.wind) {                      /* the same spot, counted from fewer turns: long spirals would lose precision */
+        cur_theta -= to.wind * 2 * (float)M_PI;
+    }
+    portENTER_CRITICAL(&mux);           /* so motion_ball() never sees half of it */
+    pos[0] -= to.wind * STEPS_REV;
+    pos[1] -= to.wind * STEPS_REV * COUPLE;
+    cur_turn = to.turn;
+    portEXIT_CRITICAL(&mux);
+    float t0 = cur_theta, r0 = cur_rho, dt = to.theta - t0, dr = to.rho - r0;
+    double u = 0;                       /* a very slow ball would stand still in a float */
+    reached(to.from, 0);
+    while (u < 1) {
+        tick();
+        if (want_stop) {
+            return false;
+        }
+        bool hold = want_pause;
+        scale += (hold ? -1 : 1) * ACCEL / HZ;
+        scale = scale > 1 ? 1 : scale < 0 ? 0 : scale;
+        if (hold && scale == 0) {
+            state = M_PAUSED;
+            continue;
+        }
+        state = M_MOVING;
+        pace += fminf(ACCEL / HZ, fmaxf(-ACCEL / HZ, to.pace + (to.pace_to - to.pace) * u - pace));
+        /* Advance by ball travel, then slow down if a joint would go too fast. */
+        float rho = r0 + dr * u, len = ARM_MM * kin_reach * hypotf(rho * dt, dr);
+        float du = len > 1e-4f ? mm_s * pace * scale / HZ / len : 1;
+        float cap = fminf(JOINT_FAST, fmaxf(JOINT_MAX, mm_s * 20));
+        joint_max += fmaxf(-0.3f, fminf(0.3f, cap - joint_max));       /* 300 steps/s more or less in a second */
+        doubt |= joint_max > 310;
+        float lim = joint_max * scale / HZ;
+        joints_t j = { 0 };
+        for (int k = 0; k < 6; k++) {
+            float un = fminf(1, u + du);
+            j = kin_inverse(t0 + dt * un, r0 + dr * un);
+            float worst = fmaxf(fabsf(j.m0 - pos[0]), fabsf(j.m1 - pos[1]));
+            if (worst <= lim * 1.02f) {
+                break;
+            }
+            du *= lim / worst;
+        }
+        /* Never jump, even if the search above did not settle (a turn at the centre). Slow both motors ALIKE: the
+         * elbow angle then stays between where it is and where it should go, so it can't swing past the centre.
+         * Limit each motor by itself and that is lost: the elbow is the difference of the two, and it would fold towards the catch. */
+        float want[2] = { j.m0, j.m1 };
+        float far = fmaxf(fabsf(want[0] - pos[0]), fabsf(want[1] - pos[1]));
+        bool there = far <= lim * 1.05f;
+        for (int m = 0; m < 2; m++) {
+            pos[m] += there ? want[m] - pos[m] : (want[m] - pos[m]) * lim / far;
+            coils(m, pos[m], AMP);
+        }
+        if (lost()) {
+            fault = "the arm is not where it should be: jammed or knocked";
+            ESP_LOGE(TAG, "%s", fault);
+            energize(false);
+            xQueueReset(q);
+            state = M_FAULT;
+            sure = false;               /* it has made fewer steps than we counted */
+            busy = false;
+            return false;
+        }
+        if (there) {
+            u = fmin(1, u + du);
+            cur_theta = t0 + dt * u;
+            cur_rho = r0 + dr * u;
+            if (u < 1) {
+                reached(to.from + (to.to - to.from) * u, 0);
+            }
+        }
+    }
+    portENTER_CRITICAL(&mux);
+    played_from = to.first ? played : played_from;
+    portEXIT_CRITICAL(&mux);
+    reached(to.to, to.n);
+    return !to.rest || stand(to.rest);
+}
+
+/* ---- The first setup. A person looks, setup.c decides, this moves. */
+
+static volatile ask_t asking;           /* the question on the page. Nothing moves until it is answered */
+static volatile int ask_no;             /* its number, so that a second tap doesn't answer the next one */
+static volatile answer_t given;
+static volatile int pick;               /* the light the person chose */
+static const char *volatile doing = "";
+static volatile int circles;
+static volatile bool as_left;           /* nothing was taken apart, so the ball may be anywhere: we know the way out */
+
+static void light_at(int led)
+{
+    lit = (led_placed() - led * 360.0f / NUM_LEDS) / 180 * (float)M_PI;
+    lit_at[0] = pos[0];
+    lit_at[1] = elbow();
+    follow();
+}
+
+static answer_t ask(ask_t what)
+{
+    energize(false);
+    if (went) {
+        note(NOWHERE, lroundf(went));
+    }
+    given = SAID_NONE;
+    ask_no++;
+    asking = what;
+    for (int led = -1; !given && !want_stop;) {
+        tick();
+        if (what == ASK_LIGHT && pick != led) {
+            light_at(led = pick);
+        }
+    }
+    asking = ASK_NOTHING;
+    if (want_stop) {
+        return SAID_NONE;
+    }
+    energize(true);
+    return given;
+}
+
+/* The shoulder's first whole turn, with the elbow still: the sensor must come on once and go off once. */
+static const char *learn_mark(void)
+{
+    float v = 0, on = 0, off = 0, from[2] = { pos[0], pos[1] };
+    int ons = 0, offs = 0, same = 0;
+    bool was = gpio_get_level(PIN_HOME);
+    for (float done = 0; done < STEPS_REV;) {
+        tick();
+        if (want_stop) {
+            return STOPPED;
+        }
+        v = fminf(fminf(SEEK, v + SEEK * 4 / HZ), sqrtf(2 * SEEK * 4 * (STEPS_REV - done)) + 2);
+        done = fminf(STEPS_REV, done + v / HZ);
+        pos[0] = from[0] + done;
+        pos[1] = from[1] + COUPLE * done;
+        coils(0, pos[0], AMP);
+        coils(1, pos[1], AMP);
+        follow();
+        same = gpio_get_level(PIN_HOME) == was ? 0 : same + 1;
+        if (same >= 3) {
+            same = 0;
+            was = !was;
+            was ? (on = pos[0], ons++) : (off = pos[0], offs++);
+        }
+    }
+    win.at = on;
+    win.width = off - on + (off < on ? STEPS_REV : 0);
+    if (ons != 1 || offs != 1 || win.width < 2 * MARGIN + 20 || win.width > 400) {
+        ESP_LOGE(TAG, "in one turn the sensor came on %d times and went off %d times; mark %.0f steps wide", ons, offs, win.width);
+        return "the sensor didn't come on once and go off once in a turn, so this firmware doesn't suit this table";
+    }
+    float way = fmodf(win.at + win.width / 2 - pos[0], STEPS_REV);
+    if (jog(0, way < 0 ? way + STEPS_REV : way, CIRCLE, -1)) {
+        return STOPPED;
+    }
+    return gpio_get_level(PIN_HOME) ? NULL : "the shoulder's mark isn't where it was a turn ago";
+}
+
+/* The elbow to a place counted from where the setup began. The shoulder stands on its mark, so the sensor watches too: it lets go long
+ * before the catch, unless this table's elbow doesn't switch it. And search_low ends the move where it was meant to end.
+ * The last bit is always outwards, as in homing: belts and gears have play, and the middle would differ with the side we came from. */
+#define PLAY 40.0f
+static const char *elbow_to(float origin, float at)
+{
+    float to[2] = { at - PLAY, at };
+    for (int i = elbow() - origin > to[0] ? 0 : 1; i < 2; i++) {
+        search_low = origin + to[i] - 1;
+        int r = jog(1, origin + to[i] - elbow(), SEEK, 0);
+        if (r < 0) {
+            limited = false;
+            return want_stop ? STOPPED : "the elbow is not where it should be";
+        }
+        if (r > 0 || !gpio_get_level(PIN_HOME)) {
+            return "the sensor let go before the middle was found, so an answer was wrong or this firmware doesn't suit this table";
+        }
+    }
+    return NULL;
+}
+
+static const char *circle_at(float origin, float at, bool proven)
+{
+    const char *err = elbow_to(origin, at);
+    went = proven ? elbow() - origin : 0;
+    if (!err) {
+        circles++;
+        err = whole_turn(CIRCLE);
+    }
+    return err;
+}
+
+/* THE OTHER DANGEROUS PART. Nobody knows yet where the elbow is, so there is no limit to hold on to, and a mistake here folds the arm into its
+ * catch. What stands between the two, one behind the other:
+ *  - the ball begins at least halfway out, which a person sees;
+ *  - an eighth of a turn, and two questions, before anything larger. Crossed or reversed motors show there, and from halfway out an eighth of
+ *    a turn can't reach the catch however the motors are connected. A whole turn could;
+ *  - the elbow only moves with the shoulder on its mark, so on a table like ours the sensor ends any mistake at about 460;
+ *  - no move is larger than setup.c asks for, and it doesn't ask for more than is safe if someone just taps (test_setup.c);
+ *  - the search for the place where the sensor lets go ends LOOK_PAST beyond the middle.
+ * `wrong` is set when the table is at fault. When the person stopped it, or the answers don't fit together, nothing is known to be broken. */
+static const char *look_for_middle(bool *wrong)
+{
+    const char *err;
+    doing = "Moving the ball out";
+    if (as_left) {                      /* the way out is known: from the middle, or back the way a broken-off setup came in */
+        float way = sure && !doubt ? STEPS_REV / 6 - elbow() : -went;
+        if (way > 0 && jog(1, way, SEEK, -1)) {
+            return STOPPED;
+        }
+    }
+    float origin = elbow();
+    went = 0;
+    sure = false;
+    searching = true;
+    search_low = origin - 1;
+    if (ask(ASK_LIGHT) != SAID_YES) {
+        return STOPPED;
+    }
+    light_at(pick);
+    doing = "Moving the ball an eighth of the way round";
+    if (jog(0, STEPS_REV / 8, 100, -1)) {
+        return STOPPED;
+    }
+    for (ask_t q = ASK_TOGETHER; q <= ASK_DISTANCE; q++) {
+        answer_t a = ask(q);
+        if (a != SAID_YES) {
+            *wrong = a == SAID_NO;
+            return a == SAID_NO ? "the ball didn't go where it should, so this firmware doesn't suit this table" : STOPPED;
+        }
+    }
+    doing = "Drawing the first circle";
+    circles = 1;
+    if ((err = learn_mark())) {
+        *wrong = err != STOPPED;
+        return err;
+    }
+    find_t f;
+    for (find_do_t next = find_begin(&f); next != F_FOUND;) {
+        if (next == F_FAILED) {
+            *wrong = f.wrong;
+            return f.why;
+        }
+        answer_t a;
+        do {
+            doing = next == F_PAIR ? "Drawing the first of two circles" : next == F_STILL ? "Turning once around the middle" : "Drawing the next circle";
+            err = next == F_PAIR ? circle_at(origin, f.at + FIND_PAIR, f.proven) : NULL;
+            if (!err && next == F_PAIR) {
+                doing = "Drawing the second of two circles";
+            }
+            err = err ? err : circle_at(origin, next == F_PAIR ? f.at - FIND_PAIR : f.at, f.proven);
+            if (err) {
+                *wrong = err != STOPPED;
+                return err;
+            }
+            a = ask(next == F_PAIR ? ASK_PAIR : next == F_STILL ? ASK_STILL : ASK_SIZE);
+        } while (a == SAID_AGAIN);
+        if (!a) {
+            return STOPPED;
+        }
+        next = find_next(&f, a);
+    }
+    /* From the middle: where does the elbow switch the sensor? This is homing's dangerous move, with the middle seen by a person. */
+    doing = "Looking for the sensor's place past the middle";
+    if ((err = elbow_to(origin, f.at))) {
+        *wrong = err != STOPPED;
+        return err;
+    }
+    float middle = elbow();
+    search_low = middle - LOOK_PAST;
+    int r = jog(1, -STEPS_REV, SEEK, 0);
+    if (r != 1 || elbow() > middle - 300) {
+        bool stop = r < 0 && !limited;
+        limited = false;
+        if (!stop && jog(1, middle - elbow(), SEEK, -1)) {
+            stop = true;
+        }
+        went = elbow() - origin;
+        *wrong = !stop;
+        return stop ? STOPPED : r == 1 ? "the elbow switched the sensor off too early, so this firmware doesn't suit this table"
+                                       : "the elbow never switched the sensor off, so this firmware doesn't suit this table";
+    }
+    let_go = elbow();
+    if (jog(1, 100, SEEK_SLOW, 1) != 1) {
+        *wrong = !want_stop;
+        return want_stop ? STOPPED : "the elbow lost its mark";
+    }
+    fold = middle - elbow();
+    if (jog(1, fold, SEEK, -1)) {
+        return STOPPED;
+    }
+    /* All is known now: this is folded, and the light's angle here tells where the ring begins. */
+    float was = cur_theta;
+    searching = false;
+    folded_here();
+    float ring = fmodf(led_placed() + (cur_theta - was) * 180 / (float)M_PI, 360);
+    led_place(ring < 0 ? (ring + 360 >= 359.95f ? 0 : ring + 360) : ring >= 359.95f ? 0 : ring);
+    doing = "Turning once around the middle";
+    if ((err = whole_turn(CIRCLE))) {
+        *wrong = want_stop ? false : true;
+        return err;
+    }
+    answer_t a = ask(ASK_MIDDLE);
+    if (a != SAID_YES) {
+        *wrong = a == SAID_NO;
+        return a == SAID_NO ? "the ball doesn't stay in the middle. The arm may be loose, or this firmware doesn't suit this table" : STOPPED;
+    }
+    doing = "Testing the outer arm";
+    err = elbow_returns();
+    *wrong = err && !want_stop;
+    return err;
+}
+
+static bool keep(void)
+{
+    nvs_handle_t h;
+    if (nvs_open("oasis", NVS_READWRITE, &h) != ESP_OK) {
+        return false;
+    }
+    bool ok = nvs_set_i16(h, "fold", lroundf(fold)) == ESP_OK && nvs_set_u8(h, "arm_ok", 1) == ESP_OK && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    return ok;
+}
+
+static void setup(void)
+{
+    float old_fold = fold, old_ring = led_placed();
+    bool wrong = false, dark = !led_lit(), was = sure && !doubt;
+    led_t old = led_get(), dot = { .mode = L_FOLLOW, .width = 360.0f / NUM_LEDS, .bright = 1, .r = 255, .g = 255, .b = 255 };
+    limited = false;
+    fault = NULL;
+    circles = 0;
+    strcpy(result, "");
+    state = M_HOMING;
+    xQueueReset(q);
+    led_set(&dot);
+    energize(true);
+    const char *err = look_for_middle(&wrong);
+    energize(false);
+    searching = false;
+    if (err) {
+        bool stopped = err == STOPPED || want_stop;
+        err = stopped ? STOPPED : err;
+        fold = old_fold;
+        if (led_placed() != old_ring) {
+            led_place(old_ring);
+        }
+        if (wrong && !stopped) {
+            refuse(err);
+            fault = err;
+        } else {
+            sure = sure || was;             /* nothing slipped, so what we knew before still holds */
+            if (!sure && went) {
+                note(NOWHERE, lroundf(went));   /* so that the next try can go back out */
+            }
+        }
+        state = M_UNHOMED;
+    } else if (!keep()) {
+        err = "it went well, but saving failed. Start over";
+        state = M_UNHOMED;
+    } else {
+        unlocked = ready = true;
+        state = M_IDLE;
+    }
+    dark ? led_power(false) : led_set(&old);
+    want_stop = limited = false;
+    doing = "";
+    snprintf(result, sizeof result, "%s", err ? err : "done");
+    ESP_LOGI(TAG, "first setup: %s; %d circles, folded %.0f steps from the sensor, mark %.0f steps wide", result, circles, fold, win.width);
+}
+
+/* Where the home sensor is on, over both joints, so the true middle can be looked for in its shape instead of by eye. First, for elbow angles
+ * on both sides of folded, where the shoulder's mark begins and ends; then, across that mark, where the elbow switches it off. Homes first
+ * and stays inside what homing does. About seven minutes. */
+#define ROWS 32
+#define NONE 9999
+static struct { short elbow, shoulder, on, off; } map[ROWS];
+static volatile int rows;
+
+static const char *look_round(void)
+{
+    for (int e = 440; e >= -440 && e > lowest() + 5; e -= 40) {
+        int on = NONE, off = NONE, r = jog(1, e - elbow(), SEEK, -1) || jog(0, -260 - pos[0], SEEK, -1) ? -1 : jog(0, 520, 60, 1);
+        if (r > 0) {
+            on = lroundf(pos[0]);
+            r = jog(0, 260 - pos[0], 60, 0);
+            off = r > 0 ? lroundf(pos[0]) : NONE;
+        }
+        if (r < 0) return STOPPED;
+        map[rows].elbow = e;
+        map[rows].shoulder = NONE;
+        map[rows].on = on;
+        map[rows++].off = off;
+    }
+    for (int s = -80; s <= 80; s += 20) {
+        if (jog(1, -elbow(), SEEK, -1) || jog(0, s - pos[0], SEEK, -1)) return STOPPED;
+        int r = gpio_get_level(PIN_HOME) ? jog(1, -480, 60, 0) : 0;
+        if (r < 0) return STOPPED;
+        map[rows].elbow = NONE;
+        map[rows].shoulder = s;
+        map[rows].on = NONE;
+        map[rows++].off = r ? lroundf(elbow()) : NONE;
+    }
+    return jog(1, -elbow(), SEEK, -1) || jog(0, -pos[0], SEEK, -1) ? STOPPED : NULL;
+}
+
+static void scan(void)
+{
+    rows = 0;
+    strcpy(result, "running");
+    home();
+    const char *err = fault;
+    if (state == M_IDLE) {
+        state = M_HOMING;
+        err = look_round();
+        state = err ? M_UNHOMED : M_IDLE;
+    }
+    if (err) {
+        energize(false);
+    }
+    want_stop = false;
+    snprintf(result, sizeof result, "%s", err ? err : "scanned");
+}
+
+static bool IRAM_ATTR on_tick(gptimer_handle_t t, const gptimer_alarm_event_data_t *e, void *c)
+{
+    BaseType_t woke = pdFALSE;
+    beats++;
+    vTaskNotifyGiveFromISR(task, &woke);
+    return woke;
+}
+
+/* Called by the motor task, so that the clock interrupts the task's own core. With the clock on the other core, waking the task took a
+ * signal between the cores, and in the emulator that sometimes got lost: the arm stood still for up to a second. */
+static void start_clock(void)
+{
+    gptimer_handle_t g;
+    gptimer_config_t gc = { .clk_src = GPTIMER_CLK_SRC_DEFAULT, .direction = GPTIMER_COUNT_UP, .resolution_hz = 1000000 };
+    ESP_ERROR_CHECK(gptimer_new_timer(&gc, &g));
+    gptimer_event_callbacks_t cb = { .on_alarm = on_tick };
+    ESP_ERROR_CHECK(gptimer_register_event_callbacks(g, &cb, NULL));
+    gptimer_alarm_config_t al = { .alarm_count = 1000000 / HZ, .flags.auto_reload_on_alarm = true };
+    ESP_ERROR_CHECK(gptimer_set_alarm_action(g, &al));
+    ESP_ERROR_CHECK(gptimer_enable(g));
+    ESP_ERROR_CHECK(gptimer_start(g));
+}
+
+static void run(void *arg)
+{
+    task = xTaskGetCurrentTaskHandle();
+    start_clock();
+    int idle = 0;
+    for (;;) {
+        tick();
+        if (job) {
+            want_stop = want_pause = want_home = false;
+            job == 2 ? setup() : scan();
+            job = 0;
+            continue;
+        }
+        if (want_home) {
+            want_home = false;
+            if (!unlocked) {
+                fault = "the arm is locked until it is set up";
+                continue;
+            }
+            want_stop = want_pause = false;
+            home();
+            continue;
+        }
+        if (want_stop) {
+            want_stop = false;
+            xQueueReset(q);
+            busy = false;
+            scale = 0;
+            if (state == M_MOVING || state == M_PAUSED) {
+                state = M_IDLE;
+            }
+        }
+        if (want_reach) {               /* the ball stays where it is; only its rho is another number now */
+            float theta;
+            kin_reach = want_reach;
+            want_reach = 0;
+            kin_forward((joints_t){ pos[0], pos[1] }, &theta, &cur_rho);
+            cur_rho = fminf(1, fmaxf(0, cur_rho));
+        }
+        pt_t p;
+        if ((state == M_IDLE || state == M_MOVING || state == M_PAUSED) && xQueueReceive(q, &p, 0)) {
+            if (p.epoch != epoch) {
+                continue;
+            }
+            idle = 0;
+            busy = true;
+            energize(true);
+            if (!segment(p)) {
+                continue;           /* want_stop is handled above */
+            }
+            busy = false;
+        } else {
+            if (++idle == 100 && state == M_MOVING) {   /* not just a gap between points */
+                state = M_IDLE;
+                scale = 0;
+            }
+            if (idle > COIL_OFF_TICKS) {
+                energize(false);
+                settle();               /* at rest: write down where the elbow is */
+            }
+        }
+    }
+}
+
+
+void motion_init(void)
+{
+    ledc_timer_config_t t = { .speed_mode = LEDC_LOW_SPEED_MODE, .duty_resolution = LEDC_TIMER_10_BIT,
+                              .timer_num = LEDC_TIMER_0, .freq_hz = 20000, .clk_cfg = LEDC_USE_APB_CLK };
+    ESP_ERROR_CHECK(ledc_timer_config(&t));
+    const int pins[8] = { 7, 8, 9, 10, 1, 2, 3, 4 };
+    for (int i = 0; i < 8; i++) {
+        ledc_channel_config_t c = { .gpio_num = pins[i], .speed_mode = LEDC_LOW_SPEED_MODE,
+                                    .channel = i, .timer_sel = LEDC_TIMER_0, .duty = 0 };
+        ESP_ERROR_CHECK(ledc_channel_config(&c));
+    }
+    gpio_config_t out = { .pin_bit_mask = BIT64(PIN_NSLEEP0) | BIT64(PIN_NSLEEP1), .mode = GPIO_MODE_OUTPUT };
+    gpio_config_t in = { .pin_bit_mask = BIT64(PIN_HOME), .mode = GPIO_MODE_INPUT };
+    ESP_ERROR_CHECK(gpio_config(&out));
+    ESP_ERROR_CHECK(gpio_config(&in));
+    nvs_handle_t h;
+    uint8_t ok = 0;
+    if (nvs_open("oasis", NVS_READONLY, &h) == ESP_OK) {
+        int16_t at, in;
+        esp_ota_img_states_t age;
+        bool fresh = esp_ota_get_state_partition(esp_ota_get_running_partition(), &age) == ESP_OK && age == ESP_OTA_IMG_PENDING_VERIFY;
+        if (nvs_get_i16(h, "in", &in) == ESP_OK && in < 0) {
+            noted = true;
+            went = fresh ? 0 : in;
+        }
+        if (nvs_get_i16(h, "elbow", &at) == ESP_OK && at != NOWHERE) {
+            noted = true;
+            if (!fresh) {               /* just updated: the version before may have moved the arm without wiping this */
+                int16_t was = 0;
+                nvs_get_i16(h, "edge", &was);
+                edge = was;
+                pos[1] = at;            /* the shoulder counts from 0, so elbow() is this */
+                sure = true;
+            }
+        }
+        nvs_get_u8(h, "arm_ok", &ok);
+        /* Unlocked by an older version, which had no first setup but a check of its own: its built-in `fold` holds. */
+        ready = (nvs_get_i16(h, "fold", &in) == ESP_OK ? (fold = in, true) : ok == 1) && ok != LOCKED_REFUSED;
+        uint16_t v;
+        if (nvs_get_u16(h, "speed", &v) == ESP_OK && v >= 10 && v <= 200) {
+            mm_s = v / 10.0f;
+        }
+        if (nvs_get_u16(h, "reach", &v) == ESP_OK && v >= lroundf(REACH_MIN * 1000) && v <= lroundf(REACH_MAX * 1000)) {
+            kin_reach = v / 1000.0f;
+        }
+        nvs_close(h);
+    }
+    unlocked = ok == 1;
+    fault = ok == LOCKED_REFUSED ? REFUSED : NULL;
+    q = xQueueCreate(64, sizeof(pt_t));
+    xTaskCreatePinnedToCore(run, "motion", 6144, NULL, configMAX_PRIORITIES - 3, &task, 1);
+    /* Core 1 starts it on a signal from this core. In the emulator that signal was once lost, and nothing repeats it. */
+    for (int i = 0; !beats; i++) {
+        vTaskDelay(20);
+        if (!beats) {
+            ESP_LOGW(TAG, "not started yet: signalling again (%d)", i + 1);
+            esp_crosscore_int_send_yield(1);
+        }
+    }
+}
+
+bench_t motion_bench(void)
+{
+    bench_t b = { .unlocked = unlocked, .ready = ready, .busy = job != 0, .sensor = gpio_get_level(PIN_HOME), .button = !gpio_get_level(PIN_BUTTON), .known = motion_known(),
+                  .let_go = lroundf(-edge), .fold = lroundf(fold), .ask = asking, .no = ask_no, .circles = circles, .doing = doing };
+    strlcpy(b.result, result, sizeof b.result);
+    return b;
+}
+
+static bool start_job(int j)
+{
+    if (job || busy || state == M_HOMING || state == M_MOVING || state == M_PAUSED) {
+        return false;
+    }
+    job = j;
+    return true;
+}
+
+int motion_map(int i, short out[4])
+{
+    if (i < rows) memcpy(out, &map[i], sizeof map[i]);
+    return rows;
+}
+bool motion_scan(void) { return unlocked && start_job(4); }
+
+bool motion_known(void) { return (sure && !doubt) || went < 0; }
+
+bool motion_setup(bool left)
+{
+    if (left && !motion_known()) {
+        return false;
+    }
+    as_left = left;
+    pick = 0;
+    return start_job(2);
+}
+
+bool motion_light(int led)
+{
+    if (asking != ASK_LIGHT || led < 0 || led >= NUM_LEDS) {
+        return false;
+    }
+    pick = led;
+    return true;
+}
+
+bool motion_answer(int no, answer_t a)
+{
+    ask_t w = asking;
+    bool fits = w == ASK_SIZE ? a == SAID_SMALLER || a == SAID_STILL || a == SAID_BIGGER || a == SAID_AGAIN
+              : w == ASK_PAIR ? a == SAID_FIRST || a == SAID_SECOND || a == SAID_SAME || a == SAID_AGAIN
+              : w == ASK_LIGHT ? a == SAID_YES
+              : w == ASK_STILL ? a == SAID_YES || a == SAID_NO || a == SAID_AGAIN : a == SAID_YES || a == SAID_NO;
+    if (w == ASK_NOTHING || no != ask_no || !fits) {
+        return false;
+    }
+    given = a;
+    return true;
+}
+
+bool motion_unlock(bool on)
+{
+    nvs_handle_t h;
+    if ((on && !ready) || job || nvs_open("oasis", NVS_READWRITE, &h) != ESP_OK) {
+        return false;
+    }
+    bool saved = (!ready || nvs_set_i16(h, "fold", lroundf(fold)) == ESP_OK) && (!ready || nvs_set_u8(h, "arm_ok", on) == ESP_OK) && nvs_commit(h) == ESP_OK;
+    nvs_close(h);
+    if (saved || !on) {
+        unlocked = on;
+    }
+    return saved;
+}
+
+void motion_home(void) { want_stop = state == M_MOVING || state == M_PAUSED; want_home = true; }
+void motion_pause(bool on) { want_pause = on; }
+uint32_t motion_epoch(void) { return epoch; }
+void motion_stop(void) { epoch++; want_pause = false; want_stop = true; }
+/* Remembered, so that a power cut doesn't bring back the slow start value. */
+void motion_speed(float v)
+{
+    nvs_handle_t h;
+    mm_s = v < 1 ? 1 : v > 20 ? 20 : v;
+    if (nvs_open("oasis", NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_u16(h, "speed", lroundf(mm_s * 10));    /* writes nothing when it is the same */
+        nvs_commit(h);
+        nvs_close(h);
+    }
+}
+/* How far out rho 1 is. Drawings grow with it. */
+bool motion_reach(float v)
+{
+    nvs_handle_t h;
+    if (!(v >= REACH_MIN - 1e-4f && v <= REACH_MAX + 1e-4f) || job || !motion_drained() || state == M_HOMING || state == M_MOVING || state == M_PAUSED) {
+        return false;
+    }
+    v = lroundf(v * 1000) / 1000.0f;
+    want_reach = v;
+    for (int i = 0; i < 50 && want_reach; i++) {
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+    if (nvs_open("oasis", NVS_READWRITE, &h) == ESP_OK) {
+        nvs_set_u16(h, "reach", lroundf(v * 1000));
+        nvs_commit(h);
+        nvs_close(h);
+    }
+    return true;
+}
+/* A joint has been turned faster than 15 mm/s asks for. The elbow has no sensor to tell a slip, so find the marks again
+ * before the next drawing: a slip there would show most near the middle. */
+bool motion_doubt(void) { return doubt; }
+bool motion_drained(void) { return !busy && uxQueueMessagesWaiting(q) == 0; }
+
+int motion_push(pt_t p)
+{
+    if (p.epoch != epoch || state == M_UNHOMED || state == M_FAULT || want_stop) {
+        return -1;
+    }
+    return xQueueSend(q, &p, pdMS_TO_TICKS(20)) == pdTRUE;
+}
+
+bool motion_ball(float *theta, float *rho)
+{
+    portENTER_CRITICAL(&mux);
+    joints_t j = { pos[0], pos[1] };
+    float turn = cur_turn;
+    bool known = state == M_IDLE || state == M_MOVING || state == M_PAUSED;
+    portEXIT_CRITICAL(&mux);
+    kin_forward(j, theta, rho);
+    *theta += turn;
+    *rho = fmaxf(*rho, 0);
+    return known;
+}
+
+mstatus_t motion_status(void)
+{
+    mstatus_t m = { .state = state, .theta = cur_theta + cur_turn, .rho = cur_rho, .speed = mm_s, .arm_theta = cur_theta,
+                    .fault = fault };
+    portENTER_CRITICAL(&mux);
+    m.place = place;
+    m.arrived = arrived;
+    m.played = played - played_from;
+    m.resting = resting;
+    portEXIT_CRITICAL(&mux);
+    return m;
+}

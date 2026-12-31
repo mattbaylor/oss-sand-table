@@ -1,0 +1,1238 @@
+{
+ "about": "THRL 1.1 test files. light values are linear red, green, blue from 0 to 1; a reader passes within 0.005. A light test gives the ball's journey as [play clock in ms, place] pairs and expects the light at the last pair. speed is the percent of the table's own speed setting the file asks for at a place. rests are [place, ms]. info gives the text of header lines and tags the list of tags; only a reader that uses them needs those.",
+ "tests": [
+  {
+   "file": "good-ms-fade.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ]
+     ],
+     "leds": {
+      "0": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       3000,
+       2
+      ]
+     ],
+     "leds": {
+      "0": [
+       0.531,
+       0.531,
+       0.531
+      ]
+     }
+    },
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       4000,
+       2
+      ]
+     ],
+     "leds": {
+      "0": [
+       0.2176,
+       0.2176,
+       0.2176
+      ]
+     }
+    },
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       2500,
+       9
+      ]
+     ],
+     "leds": {
+      "0": [
+       0.7454,
+       0.7454,
+       0.7454
+      ]
+     }
+    },
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       6000,
+       6
+      ]
+     ],
+     "leds": {
+      "0": [
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ],
+   "speed": []
+  },
+  {
+   "file": "good-ms-wins-over-fade.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       3000,
+       3
+      ]
+     ],
+     "leds": {
+      "0": [
+       0.2176,
+       0.2176,
+       0.2176
+      ]
+     }
+    },
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       4000,
+       3
+      ]
+     ],
+     "leds": {
+      "0": [
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ],
+   "speed": []
+  },
+  {
+   "file": "good-ms-zero-is-a-jump.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ]
+     ],
+     "leds": {
+      "0": [
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ],
+   "speed": []
+  },
+  {
+   "file": "good-tags.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       1000,
+       1
+      ]
+     ],
+     "leds": {
+      "3": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ],
+   "speed": [],
+   "rests": [],
+   "tags": [
+    "spiral",
+    "calm",
+    "wipe"
+   ]
+  },
+  {
+   "file": "good-tags-untidy.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       1000,
+       1
+      ]
+     ],
+     "leds": {
+      "3": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ],
+   "speed": [],
+   "rests": [],
+   "tags": [
+    "Two Suns",
+    "calm",
+    "été",
+    "Été"
+   ]
+  },
+  {
+   "file": "good-tags-quoted.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       1000,
+       1
+      ]
+     ],
+     "leds": {
+      "3": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ],
+   "speed": [],
+   "rests": [],
+   "tags": [
+    "spiral",
+    "\"slow\"",
+    "calm"
+   ]
+  },
+  {
+   "file": "good-warning.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       1000,
+       1
+      ]
+     ],
+     "leds": {
+      "3": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ],
+   "speed": [],
+   "rests": [],
+   "info": {
+    "warning": "fast flashing light"
+   }
+  },
+  {
+   "file": "warn-ms-after-the-end.thrl",
+   "light_used": true,
+   "problems": true,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       10000,
+       10
+      ]
+     ],
+     "leds": {
+      "0": [
+       1,
+       1,
+       1
+      ],
+      "1": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       10000,
+       10
+      ],
+      [
+       12000,
+       10
+      ]
+     ],
+     "leds": {
+      "0": [
+       0.2176,
+       0.2176,
+       0.2176
+      ],
+      "1": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       10000,
+       10
+      ],
+      [
+       14000,
+       10
+      ]
+     ],
+     "leds": {
+      "0": [
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ],
+   "speed": []
+  },
+  {
+   "file": "good-ms-arrival-between-samples.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       3000,
+       3
+      ],
+      [
+       3250,
+       3.25
+      ]
+     ],
+     "leds": {
+      "0": [
+       0.0474,
+       0.0474,
+       0.0474
+      ]
+     }
+    },
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       2400,
+       2.4
+      ]
+     ],
+     "leds": {
+      "0": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ],
+   "speed": []
+  },
+  {
+   "file": "good-ms-dark-jump.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       4000,
+       5
+      ]
+     ],
+     "leds": {
+      "0": [
+       0,
+       0,
+       0.2176
+      ],
+      "1": [
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ],
+   "speed": []
+  },
+  {
+   "file": "good-ms-color.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       3000,
+       2
+      ]
+     ],
+     "leds": {
+      "0": [
+       0.5,
+       0,
+       0.5
+      ]
+     }
+    },
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       4000,
+       2.1
+      ]
+     ],
+     "leds": {
+      "0": [
+       0,
+       0,
+       1
+      ]
+     }
+    }
+   ],
+   "speed": []
+  },
+  {
+   "file": "good-ms-new-row-mid-change.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       4000,
+       3
+      ]
+     ],
+     "leds": {
+      "3": [
+       0.2176,
+       0.2176,
+       0.2176
+      ]
+     }
+    },
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       4000,
+       3
+      ],
+      [
+       4500,
+       3.5
+      ]
+     ],
+     "leds": {
+      "3": [
+       0.531,
+       0.531,
+       0.531
+      ]
+     }
+    }
+   ],
+   "speed": []
+  },
+  {
+   "file": "good-ms-then-point-fade.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       4000,
+       3
+      ],
+      [
+       4100,
+       4
+      ]
+     ],
+     "leds": {
+      "3": [
+       0.531,
+       0.531,
+       0.531
+      ]
+     }
+    },
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       4000,
+       3
+      ],
+      [
+       4100,
+       5
+      ]
+     ],
+     "leds": {
+      "3": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ],
+   "speed": []
+  },
+  {
+   "file": "good-ms-only-column.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       2500,
+       2
+      ]
+     ],
+     "leds": {
+      "5": [
+       1,
+       0.5,
+       0.5
+      ],
+      "4": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ],
+   "speed": []
+  },
+  {
+   "file": "good-ball.thrl",
+   "light_used": false,
+   "problems": false,
+   "points": 11,
+   "light": [],
+   "speed": [
+    {
+     "at": 0,
+     "is": 100
+    },
+    {
+     "at": 4,
+     "is": 100
+    },
+    {
+     "at": 5,
+     "is": 85
+    },
+    {
+     "at": 6,
+     "is": 70
+    },
+    {
+     "at": 8,
+     "is": 40
+    },
+    {
+     "at": 8.5,
+     "is": 40
+    },
+    {
+     "at": 9,
+     "is": 40
+    },
+    {
+     "at": 9.5,
+     "is": 70
+    },
+    {
+     "at": 10,
+     "is": 100
+    }
+   ],
+   "rests": [
+    [
+     8,
+     8000
+    ]
+   ]
+  },
+  {
+   "file": "good-ball-new-row-mid-change.thrl",
+   "light_used": false,
+   "problems": false,
+   "points": 11,
+   "light": [],
+   "speed": [
+    {
+     "at": 0,
+     "is": 50
+    },
+    {
+     "at": 1,
+     "is": 50
+    },
+    {
+     "at": 3,
+     "is": 62.5
+    },
+    {
+     "at": 4,
+     "is": 75
+    },
+    {
+     "at": 5,
+     "is": 47.5
+    },
+    {
+     "at": 6,
+     "is": 20
+    },
+    {
+     "at": 10,
+     "is": 20
+    }
+   ],
+   "rests": []
+  },
+  {
+   "file": "good-ball-rests.thrl",
+   "light_used": false,
+   "problems": false,
+   "points": 11,
+   "light": [],
+   "speed": [
+    {
+     "at": 0,
+     "is": 100
+    },
+    {
+     "at": 10,
+     "is": 100
+    }
+   ],
+   "rests": [
+    [
+     0,
+     1000
+    ],
+    [
+     2.5,
+     500
+    ],
+    [
+     10,
+     3000
+    ]
+   ]
+  },
+  {
+   "file": "good-ball-rest-then-speed-at-one-place.thrl",
+   "light_used": false,
+   "problems": false,
+   "points": 11,
+   "light": [],
+   "speed": [
+    {
+     "at": 2,
+     "is": 100
+    },
+    {
+     "at": 3,
+     "is": 30
+    }
+   ],
+   "rests": [
+    [
+     2.5,
+     500
+    ]
+   ]
+  },
+  {
+   "file": "warn-ball-null-speed.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": [],
+   "speed": [
+    {
+     "at": 4,
+     "is": 100
+    },
+    {
+     "at": 7,
+     "is": 100
+    }
+   ],
+   "rests": [
+    [
+     2,
+     1000
+    ]
+   ]
+  },
+  {
+   "file": "good-ball-no-leds-line.thrl",
+   "light_used": false,
+   "problems": false,
+   "points": 11,
+   "light": [],
+   "speed": [
+    {
+     "at": 1,
+     "is": 100
+    },
+    {
+     "at": 2,
+     "is": 50
+    }
+   ],
+   "rests": []
+  },
+  {
+   "file": "good-ball-and-light.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       4000,
+       2
+      ]
+     ],
+     "leds": {
+      "0": [
+       0.2176,
+       0.2176,
+       0.2176
+      ],
+      "5": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       2000,
+       2
+      ],
+      [
+       6000,
+       2
+      ]
+     ],
+     "leds": {
+      "0": [
+       0,
+       0,
+       0
+      ],
+      "5": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ],
+   "speed": [
+    {
+     "at": 2,
+     "is": 100
+    }
+   ],
+   "rests": [
+    [
+     2,
+     4000
+    ]
+   ]
+  },
+  {
+   "file": "good-ball-before-light.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ]
+     ],
+     "leds": {
+      "0": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ],
+   "speed": [
+    {
+     "at": 3,
+     "is": 25
+    }
+   ],
+   "rests": []
+  },
+  {
+   "file": "good-ball-unknown-column.thrl",
+   "light_used": false,
+   "problems": false,
+   "points": 11,
+   "light": [],
+   "speed": [
+    {
+     "at": 1,
+     "is": 50
+    }
+   ],
+   "rests": []
+  },
+  {
+   "file": "bad-ball-rows.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": [],
+   "speed": [
+    {
+     "at": 3,
+     "is": 100
+    },
+    {
+     "at": 10,
+     "is": 50
+    }
+   ],
+   "rests": []
+  },
+  {
+   "file": "bad-ball-two-rests-at-one-place.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": [],
+   "speed": [
+    {
+     "at": 2,
+     "is": 100
+    },
+    {
+     "at": 3,
+     "is": 30
+    },
+    {
+     "at": 10,
+     "is": 30
+    }
+   ],
+   "rests": [
+    [
+     2.5,
+     500
+    ],
+    [
+     6,
+     100
+    ]
+   ]
+  },
+  {
+   "file": "bad-ball-points-mismatch.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": [],
+   "speed": [
+    {
+     "at": 5,
+     "is": 100
+    }
+   ],
+   "rests": []
+  },
+  {
+   "file": "bad-ball-heading.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": [],
+   "speed": [
+    {
+     "at": 5,
+     "is": 100
+    }
+   ],
+   "rests": []
+  },
+  {
+   "file": "bad-ball-second-table.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": [],
+   "speed": [
+    {
+     "at": 5,
+     "is": 50
+    }
+   ],
+   "rests": []
+  },
+  {
+   "file": "bad-ms-rows.thrl",
+   "light_used": true,
+   "problems": true,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       3000,
+       3
+      ],
+      [
+       9000,
+       9
+      ]
+     ],
+     "leds": {
+      "0": [
+       1,
+       1,
+       1
+      ],
+      "5": [
+       1,
+       0,
+       0
+      ]
+     }
+    }
+   ],
+   "speed": []
+  },
+  {
+   "file": "warn-ball-out-of-order.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": [],
+   "speed": [
+    {
+     "at": 4,
+     "is": 100
+    },
+    {
+     "at": 5,
+     "is": 20
+    }
+   ],
+   "rests": [
+    [
+     5,
+     1000
+    ]
+   ]
+  },
+  {
+   "file": "warn-ball-row-count.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": [],
+   "speed": [
+    {
+     "at": 2,
+     "is": 50
+    }
+   ],
+   "rests": []
+  },
+  {
+   "file": "warn-tags-twice.thrl",
+   "light_used": true,
+   "problems": true,
+   "points": 11,
+   "light": [
+    {
+     "journey": [
+      [
+       0,
+       0
+      ],
+      [
+       1000,
+       1
+      ]
+     ],
+     "leds": {
+      "3": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ],
+   "speed": [],
+   "rests": [],
+   "tags": [
+    "spiral"
+   ]
+  }
+ ]
+}

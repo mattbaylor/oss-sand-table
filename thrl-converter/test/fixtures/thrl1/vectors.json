@@ -1,0 +1,1105 @@
+{
+ "about": "THRL 1 test files. light values are linear red, green, blue from 0 to 1; a reader passes within 0.005. 'table' maps the file's LEDs onto a ring with that count, zero (degrees of theta at its LED 0) and direction.",
+ "tests": [
+  {
+   "file": "good-basic.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 1,
+     "leds": {
+      "0": [
+       1,
+       1,
+       1
+      ],
+      "5": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "at": 2,
+     "leds": {
+      "5": [
+       1,
+       0,
+       0
+      ],
+      "4": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "at": 4.5,
+     "leds": {
+      "0": [
+       0.8676,
+       0.8676,
+       0.8676
+      ]
+     }
+    },
+    {
+     "at": 6,
+     "leds": {
+      "0": [
+       0.531,
+       0.531,
+       0.531
+      ],
+      "42": [
+       0.531,
+       0.531,
+       0.531
+      ],
+      "2": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "at": 8,
+     "leds": {
+      "1": [
+       0.2176,
+       0.2176,
+       0.2176
+      ]
+     }
+    },
+    {
+     "at": 10,
+     "leds": {
+      "1": [
+       0.2176,
+       0.2176,
+       0.2176
+      ],
+      "5": [
+       1,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-minimal.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 0,
+     "leds": {
+      "0": [
+       0.0052,
+       0.0144,
+       0.0513
+      ]
+     }
+    },
+    {
+     "at": 1.999,
+     "leds": {
+      "5": [
+       0.0052,
+       0.0144,
+       0.0513
+      ]
+     }
+    },
+    {
+     "at": 3,
+     "leds": {
+      "5": [
+       1,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-no-light.thrl",
+   "light_used": false,
+   "problems": false,
+   "points": 11,
+   "light": []
+  },
+  {
+   "file": "good-color-fade.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 2,
+     "leds": {
+      "0": [
+       1,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "at": 4,
+     "leds": {
+      "0": [
+       0.5,
+       0,
+       0.5
+      ]
+     }
+    },
+    {
+     "at": 5,
+     "leds": {
+      "7": [
+       0.25,
+       0,
+       0.75
+      ]
+     }
+    },
+    {
+     "at": 10,
+     "leds": {
+      "0": [
+       0,
+       0,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-mid-fade.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 3,
+     "leds": {
+      "3": [
+       0.531,
+       0.531,
+       0.531
+      ]
+     }
+    },
+    {
+     "at": 4,
+     "leds": {
+      "3": [
+       0.2176,
+       0.2176,
+       0.2176
+      ]
+     }
+    },
+    {
+     "at": 5,
+     "leds": {
+      "3": [
+       0.531,
+       0.531,
+       0.531
+      ]
+     }
+    },
+    {
+     "at": 6,
+     "leds": {
+      "3": [
+       1,
+       1,
+       1
+      ],
+      "4": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-null-keeps-fade.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 4,
+     "leds": {
+      "3": [
+       0.2176,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "at": 6,
+     "leds": {
+      "3": [
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-dark-jump.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 1,
+     "leds": {
+      "0": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "at": 4,
+     "leds": {
+      "0": [
+       0,
+       0,
+       0.2176
+      ]
+     }
+    },
+    {
+     "at": 6,
+     "leds": {
+      "0": [
+       0,
+       0,
+       1
+      ],
+      "1": [
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-fade-in-from-start.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 0,
+     "leds": {
+      "0": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "at": 2,
+     "leds": {
+      "0": [
+       0.5,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "at": 4,
+     "leds": {
+      "0": [
+       1,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-fade-ends-on-fraction.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 8.122,
+     "leds": {
+      "0": [
+       0.0,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "at": 8.123,
+     "leds": {
+      "0": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "at": 8.623,
+     "leds": {
+      "0": [
+       0,
+       0,
+       0.2176
+      ]
+     }
+    },
+    {
+     "at": 9.123,
+     "leds": {
+      "0": [
+       0,
+       0,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-fraction.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 2.4,
+     "leds": {
+      "1": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "at": 2.5,
+     "leds": {
+      "1": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "at": 3.25,
+     "leds": {
+      "2": [
+       0.5,
+       0.5,
+       0.5
+      ]
+     }
+    },
+    {
+     "at": 3.5,
+     "leds": {
+      "2": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-wrap.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 0,
+     "leds": {
+      "41": [
+       1,
+       1,
+       1
+      ],
+      "42": [
+       1,
+       1,
+       1
+      ],
+      "0": [
+       1,
+       1,
+       1
+      ],
+      "1": [
+       1,
+       1,
+       1
+      ],
+      "2": [
+       0,
+       0,
+       0
+      ],
+      "40": [
+       0,
+       0,
+       0
+      ],
+      "10": [
+       1,
+       0,
+       0
+      ],
+      "11": [
+       1,
+       0,
+       0
+      ],
+      "12": [
+       1,
+       0,
+       0
+      ],
+      "20": [
+       1,
+       0,
+       0
+      ],
+      "13": [
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-same-point.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 2.9,
+     "leds": {
+      "5": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "at": 3,
+     "leds": {
+      "5": [
+       0,
+       1,
+       0
+      ],
+      "4": [
+       1,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-unknown-things.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 0,
+     "leds": {
+      "0": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "at": 2,
+     "leds": {
+      "5": [
+       1,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-quoted-cells.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 2,
+     "leds": {
+      "5": [
+       1,
+       0,
+       0
+      ],
+      "7": [
+       1,
+       0,
+       0
+      ],
+      "6": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-null-fade-and-spaces.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 0,
+     "leds": {
+      "0": [
+       1,
+       1,
+       1
+      ]
+     }
+    },
+    {
+     "at": 2,
+     "leds": {
+      "5": [
+       1,
+       0,
+       0
+      ],
+      "7": [
+       1,
+       0,
+       0
+      ],
+      "9": [
+       1,
+       0,
+       0
+      ],
+      "6": [
+       1,
+       1,
+       1
+      ],
+      "8": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-crlf.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 0,
+     "leds": {
+      "0": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-comments-in-table.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 2,
+     "leds": {
+      "5": [
+       1,
+       0,
+       0
+      ],
+      "4": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-map-4-leds.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 0,
+     "leds": {
+      "0": [
+       1,
+       1,
+       1
+      ],
+      "1": [
+       0.5,
+       0.5,
+       0.5
+      ],
+      "2": [
+       0,
+       0,
+       0
+      ],
+      "7": [
+       0.5,
+       0.5,
+       0.5
+      ]
+     },
+     "table": {
+      "count": 8
+     }
+    },
+    {
+     "at": 0,
+     "leds": {
+      "0": [
+       0.5,
+       0.5,
+       0.5
+      ],
+      "1": [
+       0,
+       0,
+       0
+      ]
+     },
+     "table": {
+      "count": 2
+     }
+    },
+    {
+     "at": 0,
+     "leds": {
+      "0": [
+       1,
+       1,
+       1
+      ],
+      "1": [
+       0,
+       0,
+       0
+      ],
+      "2": [
+       0,
+       0,
+       0
+      ],
+      "3": [
+       0,
+       0,
+       0
+      ]
+     },
+     "table": {
+      "count": 4
+     }
+    }
+   ]
+  },
+  {
+   "file": "good-map-same-count.thrl",
+   "light_used": true,
+   "problems": false,
+   "points": 11,
+   "light": [
+    {
+     "at": 0,
+     "leds": {
+      "0": [
+       1,
+       1,
+       1
+      ],
+      "1": [
+       1,
+       0,
+       0
+      ],
+      "2": [
+       0,
+       0,
+       0
+      ],
+      "42": [
+       0,
+       0,
+       0
+      ]
+     },
+     "table": {
+      "count": 43,
+      "zero": 102,
+      "clockwise": true
+     }
+    },
+    {
+     "at": 0,
+     "leds": {
+      "12": [
+       1,
+       1,
+       1
+      ],
+      "11": [
+       1,
+       0,
+       0
+      ]
+     },
+     "table": {
+      "count": 43
+     }
+    }
+   ]
+  },
+  {
+   "file": "warn-fade-past-end.thrl",
+   "light_used": true,
+   "problems": true,
+   "points": 11,
+   "light": [
+    {
+     "at": 9,
+     "leds": {
+      "0": [
+       0.7931,
+       0.7931,
+       0.7931
+      ]
+     }
+    },
+    {
+     "at": 10,
+     "leds": {
+      "0": [
+       0,
+       0,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "warn-row-count.thrl",
+   "light_used": true,
+   "problems": true,
+   "points": 11,
+   "light": [
+    {
+     "at": 2,
+     "leds": {
+      "5": [
+       1,
+       0,
+       0
+      ],
+      "4": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "warn-out-of-order.thrl",
+   "light_used": true,
+   "problems": true,
+   "points": 11,
+   "light": [
+    {
+     "at": 4,
+     "leds": {
+      "5": [
+       0,
+       0,
+       0
+      ]
+     }
+    },
+    {
+     "at": 5,
+     "leds": {
+      "5": [
+       1,
+       0,
+       0
+      ],
+      "4": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "warn-no-points-line.thrl",
+   "light_used": true,
+   "problems": true,
+   "points": 11,
+   "light": [
+    {
+     "at": 0,
+     "leds": {
+      "0": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "bad-rows.thrl",
+   "light_used": true,
+   "problems": true,
+   "points": 11,
+   "light": [
+    {
+     "at": 10,
+     "leds": {
+      "5": [
+       1,
+       1,
+       1
+      ],
+      "6": [
+       0,
+       1,
+       0
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "bad-version-2.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": []
+  },
+  {
+   "file": "bad-old-draft.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": []
+  },
+  {
+   "file": "bad-plain-thr.thr",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": []
+  },
+  {
+   "file": "bad-bom.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": []
+  },
+  {
+   "file": "bad-points-mismatch.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": []
+  },
+  {
+   "file": "bad-cut-off.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 6,
+   "light": []
+  },
+  {
+   "file": "bad-no-leds.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": []
+  },
+  {
+   "file": "bad-leds-value.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": []
+  },
+  {
+   "file": "bad-shape.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": []
+  },
+  {
+   "file": "bad-heading.thrl",
+   "light_used": false,
+   "problems": true,
+   "points": 11,
+   "light": []
+  },
+  {
+   "file": "bad-second-table.thrl",
+   "light_used": true,
+   "problems": true,
+   "points": 11,
+   "light": [
+    {
+     "at": 0,
+     "leds": {
+      "0": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "bad-light-after-track.thrl",
+   "light_used": true,
+   "problems": true,
+   "points": 11,
+   "light": [
+    {
+     "at": 10,
+     "leds": {
+      "5": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "bad-track-lines.thrl",
+   "light_used": true,
+   "problems": true,
+   "points": 11,
+   "light": [
+    {
+     "at": 0,
+     "leds": {
+      "0": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "file": "bad-indent.thrl",
+   "light_used": true,
+   "problems": true,
+   "points": 11,
+   "light": [
+    {
+     "at": 10,
+     "leds": {
+      "5": [
+       1,
+       1,
+       1
+      ],
+      "6": [
+       1,
+       1,
+       1
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

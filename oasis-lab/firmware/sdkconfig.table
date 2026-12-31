@@ -1,0 +1,2 @@
+# On top of sdkconfig.defaults, for the real table: WiFi instead of QEMU's network card.
+CONFIG_ETH_USE_OPENETH=n

@@ -1,0 +1,11 @@
+services:
+  table:
+    build: .
+    container_name: oasis-virtual-table
+    ports:
+      - "8714:8714"
+    environment:
+      # - OASIS_REALTIME=1          # uncomment for lifelike (slow) timing
+      - OASIS_SERIAL=ON000000000     # made up
+      - OASIS_FW=3.74
+    restart: unless-stopped

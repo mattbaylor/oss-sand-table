@@ -1,0 +1,87 @@
+# Open sand table
+
+A sand table draws pictures by rolling a ball through sand. This project has three parts:
+
+- **Firmware** for the Oasis Mini sand table (ESP32-S3, 43 LEDs), which replaces what the maker put on it.
+- **THRL**, a file format that ties the light to the drawing. It is meant for any sand table, not only this one.
+  It has nothing to do with the `.thrl` files of Throughline, a screenwriting app.
+- **An editor** that opens a drawing, shows it in sand and adds the light.
+
+Everything runs on the table and in the browser. Nothing talks to the maker's servers.
+
+> **Work in progress: please don't put this firmware on your table yet.** It has run on one table. Finding the arm's middle is new and has only been tried on an
+> emulated table, and a mistake there can damage the arm. There are no firmware downloads until it has worked on a real one.
+> The editor and the file format need no table, and can be used now.
+
+This is not made or endorsed by Grounded, the maker of the Oasis Mini. Much of what we know about the table comes from
+[WillyGarage's work](https://github.com/WillyGarage/oasis-sand-table): see [CREDITS.md](CREDITS.md).
+
+## Try the editor
+
+With Node 20 or newer:
+
+```bash
+cd thrl-converter
+npm ci
+npm run dev      # then open http://127.0.0.1:5199
+```
+
+There is a drawing with light to open in `thrl-converter/examples/`.
+
+## What is here
+
+| Folder | What |
+|---|---|
+| `oasis-lab/firmware/` | The firmware: arm, light, playlists, web page, live feed, MCP, optional Matter. C, ESP-IDF 5.5 |
+| `oasis-lab/format/` | **THRL**: a normal `.thr` track plus light, ball speed and rests. `THRL-1.md` is the locked format, `THRL-1.1.md` adds speed, rests and timed fades. With reference reader and test files |
+| `rfc/` | Why THRL exists, what it is for and the choices behind it: [RFC 0001](rfc/0001-thrl.md), open for comments |
+| `oasis-lab/page/` | The page the table serves. Lit 3 and TypeScript |
+| `thrl-converter/` | The editor: opens SVG, `.thr` and `.thrl`, shows the drawing in sand, adds light, writes `.thrl` |
+| `oasis-lab/harness/` | The table in QEMU, and the tests that run the real firmware on it |
+| `oasis-lab/emulator/` | A stand-in for the original table's local commands |
+| `oasis-lab/companion/` | An MCP server for a computer beside the table |
+| `oasis-lab/tools/` | Backup, flashing, going back |
+
+## Before you flash a table
+
+Not yet, please: see the top of this page. This is for when it's ready, and for people who know what they risk. It can damage the arm.
+Read [BACKOUT.md](oasis-lab/BACKOUT.md) and [BENCH.md](oasis-lab/BENCH.md) first.
+
+- Make the backup first, twice. It is the only way back, and it holds your table's private key: keep it private and out of git.
+- The arm starts locked. The first setup measures your table with you watching, because no two are alike, and unlocks it only when everything fits.
+- The ball goes to the middle, never through it. Past it the elbow meets a one-way catch.
+- There is no warranty: if it breaks your table, that is your loss. Sections 15 and 16 of the [license](LICENSE) say so in full.
+
+## Building
+
+One script builds everything, on Linux or a Mac. `oasis-lab/build.sh` without a word lists what it can do.
+
+| What | Command | Needs |
+|---|---|---|
+| Firmware for a real table | `oasis-lab/build.sh table` | [ESP-IDF 5.5.7](https://docs.espressif.com/projects/esp-idf/en/v5.5.7/esp32s3/get-started/), in `~/esp-idf` or where `IDF_PATH` says |
+| The same with Matter | `oasis-lab/build.sh matter` | the same, and a few GB of disk |
+| The web pages, into the firmware | `oasis-lab/build.sh pages` | Node 20 or newer |
+
+With Docker, nothing needs installing: `docker run --rm -v "$PWD":/w -w /w espressif/idf:v5.5.7 oasis-lab/build.sh table`
+
+The results are in `oasis-lab/out/`: `table.bin` is the whole flash, for the first time over USB. `table-update.bin` is what a table that already runs this takes under Settings.
+
+Versions are fixed: ESP-IDF above, its components in `oasis-lab/firmware/dependencies.lock` and `dependencies.matter.lock`, the web packages in `thrl-converter/package-lock.json`.
+
+**Tests** that need no table and no emulator: `npm test` in `thrl-converter`, and `python3 oasis-lab/format/compare1.py`.
+The rest run the real firmware on an emulated table, on Linux: `oasis-lab/harness/README.md`.
+
+`app.html.gz` and `editor.html.gz` in `oasis-lab/firmware/main/` are built from the sources here.
+
+## License
+
+Copyright (C) 2026 Matt Baylor. GNU General Public License, version 3 only: [LICENSE](LICENSE), with [a permission](LICENSE-EXCEPTION.md) to link Espressif's compiled radio libraries.
+The three QEMU files in `oasis-lab/harness/qemu/` (`apply.py`, `esp32s3_oasis.c`, `esp32s3_oasis.h`) are under GPL-2.0-or-later. Files without a header, such as documents and examples, are under the same license as the rest, with two exceptions:
+
+- The text of the THRL format (`THRL-1.md` and `THRL-1.1.md` in `oasis-lab/format/`, and the copy in `thrl-converter/test/fixtures/thrl1/`) and everything in `rfc/` are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- The THRL test files (`oasis-lab/format/tests/` and `tests-1.1/`, and the copies in `thrl-converter/test/fixtures/thrl1/`) are under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Python programs stay under GPLv3.
+
+Anyone may implement THRL. The author will not assert any patent claim against anyone for implementing it.
+
+To send a change, read [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, read [SECURITY.md](SECURITY.md).
+See also [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) and [CREDITS.md](CREDITS.md).

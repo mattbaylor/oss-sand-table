@@ -1,0 +1,36 @@
+# Never commit a firmware dump, or an image or log of a table that was set up: they hold keys and passwords.
+*.bin
+*.bin.md5
+oasis-mini-STOCK*
+*.ram
+*.log
+*.pem
+*.key
+*.tar
+*.tar.gz
+*.zip
+trace*.jsonl
+*trace.jsonl
+
+# Private to one home
+/private/
+local.env
+.env*
+first-try*/
+table-files/
+HANDOVER*
+sand-table-handover*
+
+# Built or fetched
+node_modules
+dist/
+dist-*/
+__pycache__/
+*.pyc
+build/
+build-*/
+managed_components/
+sdkconfig
+sdkconfig.old
+out/
+.DS_Store

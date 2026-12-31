@@ -1,0 +1,127 @@
+# Before our firmware goes on the table
+
+Every line needs a yes, in order. "Done" in part A is about the one table this has run on: do A1, A3, A4 and A7 again for yours.
+**The first setup in part C has only been tried on an emulated table.**
+Times, from a rehearsal against an emulated chip at real USB speed (`harness/qemu/usb.py`) and one real backup: backup 27 minutes, flash 3 to 5, B and C about an hour. Back to stock: 13 to 16 minutes.
+
+## A. Before flashing
+| | Gate | How | State |
+|---|---|---|---|
+| A1 | Backup is whole | 16 MB, its MD5 written down; partition table, bootloader and both programs pass their own checksums | done |
+| A2 | Restore works on the emulated table | `harness/qemu/restore.sh`: our firmware in, Espressif's own flashing tool writes the backup over it, bytes compared | done: every byte matches |
+| A3 | A second copy of the backup exists | It holds the table's private key, so the copy is encrypted, on another computer, with its key kept somewhere else | done: fetched back and decrypted, every byte matches |
+| A4 | Power supply can feed it | Ours came with a 5 V, 2 A adapter. See B0 | the LED cap stays at 0.5 A |
+| A5 | Our firmware never goes through the centre | See "The elbow catch". `fw_test.py` checks it on the emulated arm | done |
+| A6 | Fault tests pass | `harness/qemu/fault_test.py` | done, all 12; run again on the final image |
+| A7 | A backup from the same day | Our firmware uses the whole flash, so stock's patterns go too, and an older backup lacks the ones added since. First step at the table, below | on the day |
+
+**A7, the fresh backup.** Plug the table into the computer FIRST: moving the plug cuts the power, and stock may move the ball when it starts. Then let stock stop where C wants the ball, and run `STAY=1 tools/dump_flash_chunked.sh`. It only reads, takes about half an hour, and
+must end with "VERIFY OK". The chip then waits, so stock doesn't start and move the ball. Next comes `tools/flash_ours.sh /dev/cu.XXXX table.bin`
+(keep that image, its MD5 and the source it was built from together), which refuses to run without that backup. Going back uses the newest
+verified backup by itself. `STAY=1` on the flash tool too leaves our firmware waiting, for a flash with nobody there; `tools/listen.sh /dev/cu.XXXX` starts it.
+**Interrupted:** during the backup nothing has changed. During the flash neither firmware starts (rehearsed: ring and motors get nothing); run the same command again. Afterwards make a second copy, like A3.
+
+**B0, the sum.** The LEDs may take 0.5 A at most (`LED_MAX_MA`), by the usual 20 mA per colour. The board, WiFi and motors come on top, and the
+motor current is not known. A USB meter in the cable while stock draws gives it. Go only if the label is at least 0.5 A above what stock
+draws with its lights off. Raise `LED_MAX_MA` only from those two readings.
+
+## The elbow catch
+The author of [WillyGarage's firmware](https://github.com/WillyGarage/oasis-sand-table) measured this on **another** Oasis Mini: 0.336 rad (19 degrees, 547 steps) past
+folded, the elbow meets a one-way catch ([the figure](https://github.com/WillyGarage/oasis-sand-table/blob/2c2469caaf32003b62f67f8464b51cbd60289a96/firmware/our-fw/our-fw.ino#L13),
+[the story](https://github.com/WillyGarage/oasis-sand-table#the-snap-in-the-middle-of-the-night)). The calibration file published with that firmware puts the same catch at
+[0.303 rad, 494 steps](https://github.com/WillyGarage/oasis-sand-table/blob/2c2469caaf32003b62f67f8464b51cbd60289a96/firmware-notes/calibration.json),
+so we keep clear of the nearer one. It was once forced through with a loud snap. Nobody has measured it on our table, and we won't:
+measuring it means driving into it. Their rule is ours now: **to the middle, never through it.**
+
+In a whole drawing the elbow stays between 0 and 152 degrees from folded, and at the centre the shoulder turns half round instead.
+
+Only homing goes past folded, on purpose: 460 steps (16 degrees), because that is where the sensor lets go. It leaves 34 to 87 steps (1 to 3 degrees) before the catch.
+
+**The sensor is not trusted alone.** Whenever the firmware knows where the elbow is, no move takes it more than
+20 steps beyond where the sensor let go at the last homing, and never more than 490 past folded, sensor or not. `GET /bench` shows this table's own figure as `let_go`.
+It goes slowly near there. If homing reaches the limit, this firmware may not suit the table: it stops, locks the arm and keeps it locked, through restarts too,
+until the first setup has been done again. `lowest()` and `refuse()` in `motion.c` do this; `harness/qemu/home_test.py` tests it. The first setup has its own guards: see C.
+
+| The firmware knows where the elbow is | It doesn't, so homing has only the sensor |
+|---|---|
+| After any homing since the power came on | The first homing after this version is installed |
+| At the end of the first setup, when a person has found the middle | After a power cut while the arm was moving |
+| After a power cut at rest: the place is saved two seconds after the arm stops, and wiped before it moves again | After a fault, or a run faster than 15 mm/s, because the elbow may have slipped |
+
+If someone turns the arm by hand while the power is off, the saved place is wrong. Turned outwards, homing stops early and locks the arm for nothing: do the first setup again.
+Turned inwards, the limit comes later than it should, and the sensor has to do its work.
+
+## What we rely on, and who else says so
+Our firmware, the emulator and its tests share these numbers, so a passing test proves none of them. A mistake in the first one went unnoticed that way.
+
+| Fact | Source outside our own code | Sure? |
+|---|---|---|
+| A joint turn is 10,240 full steps | WillyGarage measured 10,237. A real run took the time it predicts | yes; the first two questions in C show another |
+| Turning the shoulder drags the elbow by 1/5 | How the belt runs; the second question in C would show another figure | yes |
+| Two equal links; full reach is 98.4 mm, and drawings use 97% | None for the millimetres | shape yes, size unmeasured |
+| Motor 0 is the shoulder, motor 1 the elbow | WillyGarage's pin map | yes; C shows it |
+| Which way each motor turns | **None** | **not before C, whose first two questions prove it** |
+| Drawings keep the elbow on one side of folded | WillyGarage's rule | yes |
+| The catch, 494 to 547 steps past folded | WillyGarage, on another Mini (links above) | not checked here, on purpose |
+| The shoulder's mark is about 178 steps wide, once a turn | WillyGarage | the first setup measures it |
+| The elbow can switch the same sensor off, 460 steps past folded | Measured on our table. **WillyGarage believes the elbow has no sensor** | yes; the first setup measures it on each table |
+| Where LED 0 is, and that the numbers run clockwise | Our table | the first setup asks, on each table |
+| 20 mA per LED colour | The usual figure for this LED type | not measured |
+
+## B. First power-up, arm locked
+Our firmware starts with the arm locked and the motors unpowered. It can't draw or home until C passes. Leave the ball in: the arm can't be seen,
+only the ball. Keep a hand near the plug.
+1. The ring blinks a sign-in code. If the colours are wrong or the ring stays dark, stop here: LED pin or colour order.
+2. Join the "Sand table XXXX" WiFi (`tools/listen.sh /dev/cu.XXXX` restarts the table and shows its password; the network and the code last ten minutes, and a restart brings both back), open `https://192.168.4.1`, sign in, choose a password.
+3. After ten minutes the table's underside must be no more than warm.
+
+## C. The first setup, judged from the ball
+**Before flashing**, let stock draw something and stop it when the ball is **about halfway out, or further**.
+Then make the fresh backup (A7) and flash without cutting the power, because stock may home when it starts. If the ball is nearer to the middle, don't begin.
+
+Smooth the sand, open Settings, Arm, "Set up the arm", and answer what the page asks. Nothing moves until you answer. Allow half an hour, and stay with the table.
+
+1. **Light.** Move the one white light to the ball. This tells the firmware where the ring begins.
+2. **An eighth of a turn.** The light must stay with the ball, and the ball must keep its distance. If either is wrong, the arm stays locked:
+
+   | What is wrong | The ball goes round | Its distance from the middle, starting 72 mm out |
+   |---|---|---|
+   | nothing | 45 degrees, with the light | the same |
+   | the motors are crossed | 31 degrees | 20 mm further out, or 30 mm closer |
+   | one motor runs backwards | 36 degrees, or the other way | 10 to 15 mm different |
+   | the scale is wrong by 4 | 180 or 11 degrees | the same |
+   | the LEDs run the other way | 45 degrees, the light goes the other way | the same |
+
+   From halfway out, none of these takes the elbow to the catch in an eighth of a turn. In a whole turn they could, so that comes after.
+3. **One whole circle.** The sensor must come on once and go off once.
+4. **Smaller circles,** 6 mm at a time, then 3. After each: smaller, bigger, or did the ball stand still? Now and then one is larger on purpose, to see that the answers are real.
+5. **Two small circles, one on either side of the supposed middle.** When they are equal, that is the middle. This is done twice, and then the ball must stand still for a whole turn.
+6. **Past the middle.** The ball goes about 12 mm beyond, until the elbow switches the sensor, and comes back. It never goes more than 475 steps (14 mm) past. If the sensor hasn't let go by
+   then, this firmware doesn't suit the table, and the arm stays locked.
+7. **Once more round, standing still,** then a short test of the outer arm. The table keeps what it learned (`fold`, `let_go`, where the ring begins) and unlocks. Later homings use that.
+
+**How sure is it?** `firmware/test_setup.c` tries the questions on 440,000 made-up tables and people. Someone who looks carefully gets through in about 94% of runs, with the middle within 8 steps
+(0.25 mm) in 95% of those. The rest are told to start over. On a table like ours the sensor ends any wrong move. Where the elbow doesn't switch the sensor, a careful person doesn't reach the catch
+(at most 1 in 10,000 runs), a careless one in fewer than 1 in 1,000. **How well a real eye tells two small circles in sand apart is a guess** (0.4 mm) until someone has done it.
+
+**If it is stopped,** the table remembers the way back out, also through a power cut, and can start over from there. After opening the arm, tick the box that says so.
+
+**What the ball can't show:** where the arm itself is while the ball sits in the middle, and how close the elbow came to the catch. The 12 mm in step 6 is the only sign of that.
+
+## What the arm protection can't do
+- There is one position sensor and no current sensing. While drawing, only the shoulder's mark is checked, once a turn, which can take most of a minute at full speed and longer in a slow drawing.
+  **A jammed elbow may go unnoticed until the next homing.**
+- Until noticed, a jammed motor hums at the current its driver allows.
+- The emulated arm has no friction, inertia, or belt stretch, so missed steps at speed only show on the real table.
+
+## D. Going back to stock
+`tools/restore_stock.sh /dev/cu.XXXX` writes the whole backup, compares it, and restarts. Allow about 15 minutes at 115200 baud (12 in the rehearsal, plus the real chip's erasing). The chip's loader is in ROM, so
+an interrupted write can be started again. **The restore has never been tried on a real chip.**
+
+## E. Only the real board can tell
+WiFi joining and range; LED timing and motor smoothness while WiFi and HTTPS are busy (HTTPS runs on the core the motors don't use);
+memory left with WiFi and three browsers; whether the program runs from the chip's extra memory as it does in the emulator (the USB log says so within a second of starting); setting the clock from the internet; motor heat.
+- Page flaw: loading an update while a drawing runs is refused ("stop the drawing first"), but Safari shows "The string did not match the expected pattern". Later: stop the drawing first automatically, and show the reason.
+- LED position on our table: the LED at the USB plug is the ring's own number 37, and sits at theta 0. LED0_DEG 308, clockwise. So THRL file LED 0 = the plug LED, rising counterclockwise.
+- Speed on our table (smooth spiral on the outer half): 300 steps/s fine, 400 steps/s one whole turn with the shoulder still right (elbow can't be checked), 500 steps/s slipped and the shoulder check stopped it. **15 mm/s (300 steps/s) runs smoothly. 20 mm/s (400 steps/s) is possible and the firmware accepts it, but a drawing may not come out right:** the elbow can slip without anyone knowing.
+  After a run faster than 15 the arm finds its center again before the next drawing.

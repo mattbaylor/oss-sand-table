@@ -1,0 +1,7 @@
+{
+  "_comment": "Track ids the virtual table treats as already stored (so they don't 'download'), and known point counts (which set draw time). Edit to match your real table. Anything not listed here downloads first, like an uploaded custom pattern.",
+  "cached": [117, 123, 124, 125, 126, 127, 128, 129, 131, 133, 135, 136, 137, 139, 140, 142, 144, 145, 146, 149, 370],
+  "points": {
+    "117": 6628
+  }
+}

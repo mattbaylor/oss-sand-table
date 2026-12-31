@@ -1,0 +1,103 @@
+// Copyright (C) 2026 Matt Baylor
+// SPDX-License-Identifier: GPL-3.0-only
+import { css, html, LitElement, nothing, type TemplateResult } from 'lit';
+import { customElement, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
+import { base } from '@thrl/ui/style';
+import type { Bench } from './setup';
+import './setup';
+import { ask, call, form, tell } from './table';
+
+interface Status { state: string; fault: string; playing: string; reach?: number }
+interface Wifi { joined: boolean; ssid: string; ip: string; trying: boolean; failed: boolean; setup: boolean }
+interface Hook { name: string; url: string; last: string; seconds_ago: number }
+interface Matter { homes: number; code?: string; open_seconds: number }
+interface All { status: Status; wifi: Wifi; bench: Bench; keys: string[]; mayHook: string[]; hooks: Hook[]; matter?: Matter }
+const NAME = '[A-Za-z0-9_\\-]+';
+
+/** What is set once and rarely looked at again. */
+@customElement('table-settings')
+export class TableSettings extends LitElement {
+  @state() private all?: All;
+  @state() private said = '';
+  @state() private bad = false;
+  @state() private nets: string[] = [];
+  /** shown once, never again */
+  @state() private newKey?: { key: string; fingerprint: string };
+  @state() private newSecret?: string;
+  private timer = 0;
+
+  static override styles = [base, form, css`
+    :host { display: block; max-width: 720px; margin: 0 auto; padding: 18px; } details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; } summary { padding: 13px 16px; cursor: pointer; font-weight: 600; } summary small { color: var(--dim); font-weight: 400; margin-left: 8px; font-size: 14px; }
+    details > div { padding: 0 16px 16px; } details details { background: none; margin: 16px 0 0; } summary > * { display: inline; margin: 0; font-size: 16px; font-weight: 600; } h4 { font-size: 16px; margin: 20px 0 4px; }
+    .tell { position: sticky; top: 0; z-index: 1; } .said { margin: 0 0 12px; padding: 11px 16px; border-radius: 10px; background: var(--button); border: 1px solid var(--edge); }`];
+
+  override connectedCallback() { super.connectedCallback(); void this.load(); }
+  override disconnectedCallback() { super.disconnectedCallback(); clearTimeout(this.timer); }
+  private async load() {
+    clearTimeout(this.timer);
+    try {
+      const status = await ask<Status>('/status'), wifi = await ask<Wifi>('/wifi'), bench = await ask<Bench>('/bench'), { keys, webhooks: mayHook } = await ask<{ keys: string[]; webhooks: string[] }>('/keys'), { hooks } = await ask<{ hooks: Hook[] }>('/hooks'), matter = await ask<Matter>('/matter').catch(() => undefined);
+      this.all = { status, wifi, bench, keys, mayHook, hooks, matter };
+    } catch (e) { this.say((e as Error).message, true); }
+    if (this.isConnected) this.timer = window.setTimeout(() => this.load(), 3000);
+  }
+  private say(text: string, bad = false) { this.said = text; this.bad = bad; }
+  private async do(f: () => Promise<unknown>, done = '') { this.say('Working…'); try { await f(); this.say(done); } catch (e) { this.say((e as Error).message, true); } void this.load(); }
+  private sent = (f: (d: Record<string, string>) => Promise<unknown>, done = '') => (e: Event) => { e.preventDefault(); const el = e.target as HTMLFormElement, d = Object.fromEntries([...new FormData(el)].map(([k, v]) => [k, String(v)])); void this.do(async () => { await f(d); el.reset(); }, done); };
+  private scan = () => { if (!this.nets.length) void ask<string[]>('/wifi/scan').then((l) => { this.nets = l; }, () => {}); };
+  private install = (e: Event) => {
+    e.preventDefault(); const file = (e.target as HTMLFormElement).querySelector('input')!.files![0];
+    void this.do(async () => {
+      if ((await ask<Status>('/status')).playing) { if (!confirm('This stops the drawing. Go on?')) throw new Error('Nothing was changed.'); await tell('/stop'); }
+      this.say("Sending the new version. Don't turn the table off."); await call('PUT', '/update', file); setTimeout(() => location.reload(), 9000);
+    }, 'The table is restarting. This page comes back in ten seconds.');
+  };
+
+  private group(title: string, note: string, body: TemplateResult, open = false) { return html`<details ?open=${open}><summary><h2>${title}</h2> <small>${note}</small></summary><div>${body}</div></details>`; }
+  private wifi(w: Wifi) {
+    return this.group('WiFi', w.joined ? w.ssid : w.trying ? `joining ${w.ssid}` : 'not joined', html`
+      <p>${w.trying ? `Joining ${w.ssid}…` : w.failed ? 'Could not join. Check the name and password.' : w.joined ? `The table is at https://sandtable.local or https://${w.ip}.` : 'The table is not on a network.'}</p>
+      ${w.setup ? html`<form @submit=${this.sent((d) => tell('/wifi', { ssid: d.ssid, pass: d.pass }))}><label for="ssid">Network name</label><input id="ssid" name="ssid" list="nets" maxlength="32" required autocapitalize="none" autocorrect="off" @focus=${this.scan}><datalist id="nets">${this.nets.map((n) => html`<option value=${n}></option>`)}</datalist>
+        <label for="pass">WiFi password</label><input id="pass" name="pass" type="password" maxlength="63" autocomplete="off"><button class="main">Join</button></form>` : html`<p class="dim">To change it, hold the table's button for 5 seconds, until the ring turns blue.</p>`}`, w.setup);
+  }
+  private arm(b: Bench, s: Status) {
+    return this.group('Arm', s.fault ? 'stopped' : b.unlocked ? 'ready' : 'locked', html`
+      ${s.fault ? html`<p class="bad">${s.fault}</p>` : nothing}<p>${b.unlocked ? 'The arm is unlocked, so the table can draw.' : "The arm is locked, so the table won't draw."}</p>
+      <div class="buttons"><button id="halt" @click=${() => this.do(() => tell('/bench/stop'), 'Stop sent.')}>Stop the arm</button><button id="lock" ?disabled=${b.busy} @click=${() => this.do(() => tell(`/bench/${b.unlocked ? 'lock' : 'unlock'}`))}>${b.unlocked ? 'Lock the arm' : 'Unlock the arm'}</button></div>
+      ${s.reach ? html`<label for="reach">How far out drawings go</label><select id="reach" ?disabled=${!!s.playing} @change=${(e: Event) => this.do(() => tell(`/reach?percent=${(e.target as HTMLSelectElement).value}`), 'Saved.')}>
+        ${[97, 98, 98.5, 99].map((p) => html`<option value=${p} ?selected=${s.reach === p}>${p}% of the arm's length</option>`)}</select><p class="dim">97% is the maker's own. Go up one step at a time, and watch the ball go once around the edge before the next.</p>` : nothing}
+      <details id="setup" ?open=${!b.ready}><summary><h3>Set up the arm</h3></summary><div><arm-setup></arm-setup></div></details>`);
+  }
+  /** The tick shows at once. What the table answers next puts it right if it refused. */
+  private allow(name: string, on: boolean) {
+    this.all = { ...this.all!, mayHook: [...this.all!.mayHook.filter((n) => n !== name), ...(on ? [name] : [])] };
+    void this.do(() => tell('/keys/allow', { name, webhooks: on }), 'Saved.');
+  }
+  private keys(l: string[], may: string[]) {
+    return this.group('Keys for programs', l.length ? String(l.length) : 'none', html`<p>A key lets one program, such as an AI companion, run the table. It can't change the password, WiFi, keys, version or arm lock.</p>
+      <p>You can also let a key change the messages to other programs, further down this page. Its program can then have the table tell any address what it is drawing.</p>
+      <p>An AI program that speaks MCP can use the table directly: address <code>https://sandtable.local/mcp</code>, with the key as its "Bearer" token. If it refuses the certificate, give it <a href="/sandtable.pem" download>this file</a> to trust.</p>
+      ${l.map((name) => html`<div class="row"><span>${name}<br><label class="check"><input type="checkbox" aria-label="${name} may change messages" .checked=${live(may.includes(name))} @change=${(e: Event) => this.allow(name, (e.target as HTMLInputElement).checked)}> May change messages</label></span><button aria-label="Cancel key ${name}" @click=${() => { if (confirm(`Cancel the key ${name}? Its program loses the table.`)) void this.do(() => tell('/keys/remove', { name })); }}>Cancel key</button></div>`)}
+      <form @submit=${this.sent(async (d) => { this.newKey = await tell('/keys/add', { name: d.name, webhooks: !!d.webhooks }); })}><label for="key">Name for a new key</label><input id="key" name="name" maxlength="16" pattern=${NAME} required autocapitalize="none"><label class="check"><input type="checkbox" name="webhooks"> May change messages to other programs</label><button>Make a key</button></form>
+      ${this.newKey ? html`<p>Shown only once. Key: <code>${this.newKey.key}</code> Certificate fingerprint: <code>${this.newKey.fingerprint}</code></p>` : nothing}`);
+  }
+  private home(m: Matter) {
+    return this.group('Smart home', m.homes ? 'paired' : 'not paired', html`<p>The ring can join Home Assistant, Google Home or Alexa as a color light, through Matter.</p>${m.code ? html`<p>In the home's app, add a Matter device and type this code: <strong>${m.code}</strong>. It works for ${Math.ceil(m.open_seconds / 60)} more minutes.</p>` : nothing}
+      <div class="buttons"><button @click=${() => this.do(() => tell(m.code ? '/matter/close' : '/matter/open'))}>${m.code ? 'Stop pairing' : 'Pair with a home'}</button>${m.homes ? html`<button @click=${() => { if (confirm('Every smart home will lose the light.')) void this.do(() => tell('/matter/forget')); }}>Leave every home</button>` : nothing}</div>`);
+  }
+  private hooks(l: Hook[]) {
+    const ago = (h: Hook) => (h.last ? `Last message: ${h.last}, ${h.seconds_ago < 90 ? `${h.seconds_ago} seconds` : `${Math.round(h.seconds_ago / 60)} minutes`} ago.` : 'Nothing sent yet.');
+    return this.group('Messages to other programs', l.length ? String(l.length) : 'none', html`<p>The table can tell a program, such as Home Assistant, when a drawing starts, finishes, pauses or stops, and when something is wrong. These messages are also called webhooks.</p>
+      ${l.map((h) => html`<div class="row"><span>${h.name}: ${h.url}<br><small class="dim">${ago(h)}</small></span><button aria-label="Test ${h.name}" @click=${() => this.do(() => tell('/hooks/test', { name: h.name }), 'Test sent.')}>Test</button><button aria-label="Remove ${h.name}" @click=${() => this.do(() => tell('/hooks/remove', { name: h.name }))}>Remove</button></div>`)}
+      <form @submit=${this.sent(async (d) => { this.newSecret = (await tell<{ secret: string }>('/hooks/add', { name: d.name, url: d.url })).secret; })}><label for="hook">Name</label><input id="hook" name="name" maxlength="16" pattern=${NAME} required autocapitalize="none"><label for="url">Address, starting with http:// or https://</label><input id="url" name="url" maxlength="159" pattern="https?://.+" required autocapitalize="none" autocorrect="off" inputmode="url"><button>Add</button></form>
+      ${this.newSecret ? html`<p>Shown only once. The program can check that a message came from this table with the secret <code>${this.newSecret}</code></p>` : nothing}`);
+  }
+  override render() {
+    const a = this.all;
+    return html`<h1 class="heard">Settings</h1><div class="tell" role="status">${this.said ? html`<p class="said ${this.bad ? 'bad' : ''}">${this.said}</p>` : nothing}</div>
+      ${a ? html`${this.wifi(a.wifi)}${this.arm(a.bench, a.status)}${this.keys(a.keys, a.mayHook)}${a.matter ? this.home(a.matter) : nothing}${this.hooks(a.hooks)}` : html`<p class="dim">Asking the table…</p>`}
+      ${this.group('Version', '', html`<p>If a new version doesn't stay up for half a minute, the table goes back to the one before.</p><form @submit=${this.install}><label for="bin">Program file</label><input id="bin" type="file" accept=".bin" required><button>Update the table</button></form>`)}
+      ${this.group('Sign-in', '', html`<div class="buttons"><button @click=${() => this.dispatchEvent(new Event('password'))}>Change password</button><button @click=${() => this.do(async () => { await tell('/logout'); window.dispatchEvent(new Event('signed-out')); })}>Sign out</button></div>`)}`;
+  }
+}

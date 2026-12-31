@@ -1,0 +1,19 @@
+# Oasis lab
+
+The firmware and everything around it. The [main README](../README.md) says what each folder is.
+
+- [BACKOUT.md](BACKOUT.md): the backup, and the way back to the original firmware. First of all.
+- [BENCH.md](BENCH.md): the first start on a real table, step by step, and what we rely on.
+- [DESIGN.md](DESIGN.md): the parts, how they fit together, and why.
+- [format/THRL-1.md](format/THRL-1.md) and [format/THRL-1.1.md](format/THRL-1.1.md): the file format. [format/LIVE-FEED.md](format/LIVE-FEED.md): the live feed.
+- [harness/README.md](harness/README.md): the emulated table and its tests.
+
+## The virtual table
+
+`emulator/oasis_table.py` answers the original table's local commands, so that a Home Assistant integration or a script can be tried without a table.
+
+```bash
+python3 emulator/oasis_table.py      # http://localhost:8714/ui        or: docker compose up --build
+```
+
+The top of that file lists the commands and settings. `?LEDSTATE=`, `?DUMPSTATE=` and `/ui` are ours, not the table's.

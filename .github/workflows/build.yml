@@ -1,0 +1,118 @@
+# Builds everything in public view, from a clean computer, with the same script anyone can run: oasis-lab/build.sh.
+# While the repository is private every minute counts, and Matter takes 30 of the 42 a full run needs. So a pull request builds only
+# what it changes: the table's firmware, and Matter's when its own files change. A merge into main builds all three if the firmware
+# changed, and "Run workflow" builds all three on any branch. In a public repository minutes are free, and everything is always built.
+# Each run keeps its results for 90 days. A tag such as v1.0 also makes a draft release with them, which a person then publishes.
+name: Build
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}      # only the newest push counts, but a release is never cut off
+
+jobs:
+  pages:
+    name: Web pages and file format
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      firmware: ${{ steps.what.outputs.firmware }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2      # a pull request is checked out merged; the commit before that is what it goes on
+      - name: What has to be built
+        id: what
+        env:
+          EVENT: ${{ github.event_name }}
+          PRIVATE: ${{ github.event.repository.private }}
+          GH_TOKEN: ${{ github.token }}
+        run: .github/what-to-build.sh >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+        if: steps.what.outputs.pages == 'yes'
+      - name: Test the editor
+        if: steps.what.outputs.pages == 'yes'
+        working-directory: thrl-converter
+        run: npm ci && npm run check && npm test
+      - name: Test the file format, the arm's geometry and the first setup's questions
+        run: |
+          python3 oasis-lab/format/compare1.py
+          cd oasis-lab/firmware && mkdir -p build && cc -Imain -o build/test_kin test_kin.c main/kin.c -lm && build/test_kin
+          cc -O2 -o build/test_setup test_setup.c main/setup.c -lm && build/test_setup
+      - name: The pages in the firmware are the ones this source makes
+        if: steps.what.outputs.pages == 'yes'
+        run: |
+          cd oasis-lab/firmware/main
+          for f in app editor; do gzip -dc $f.html.gz > /tmp/$f.committed; done
+          ../../build.sh pages
+          for f in app editor; do gzip -dc $f.html.gz | cmp - /tmp/$f.committed || { echo "::error::$f.html.gz is out of date: run oasis-lab/build.sh pages and commit it"; exit 1; }; done
+
+  firmware:
+    name: Firmware (${{ matrix.what }})
+    needs: pages
+    if: needs.pages.outputs.firmware != '[]'
+    runs-on: ubuntu-24.04
+    container: espressif/idf:v5.5.7@sha256:aa17bee083eb2dddc80b9e42303da1b37c2339cec539fcb38ebf32c5c3e5cafe      # the digest, because a tag can be moved
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ${{ fromJSON(needs.pages.outputs.firmware) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build
+        shell: bash
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          oasis-lab/build.sh ${{ matrix.what }}
+      - name: The component versions are the ones in git
+        shell: bash
+        run: git diff --exit-code -- oasis-lab/firmware
+      - name: Checksums and licenses, to go with the files
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p oasis-lab/out/licenses
+          cp LICENSE LICENSE-EXCEPTION.md THIRD-PARTY-NOTICES.md licenses/Apache-2.0.txt oasis-lab/out/licenses/
+          cp oasis-lab/firmware/dependencies*.lock oasis-lab/out/licenses/
+          cd oasis-lab/out && sha256sum *.bin | tee SHA256SUMS-${{ matrix.what }}.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: firmware-${{ matrix.what }}
+          path: oasis-lab/out/
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [pages, firmware]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Attach the files of this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh run download ${{ github.run_id }} --name firmware-table --dir table
+          gh run download ${{ github.run_id }} --name firmware-matter --dir matter
+          (cd table/licenses && zip -q ../../licenses.zip *)
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" \
+            --notes "Built from this tag by [this run]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/${{ github.run_id }}). Read oasis-lab/BACKOUT.md and oasis-lab/BENCH.md before you load it." \
+            table/*.bin table/SHA256SUMS-table.txt matter/*.bin matter/SHA256SUMS-matter.txt licenses.zip

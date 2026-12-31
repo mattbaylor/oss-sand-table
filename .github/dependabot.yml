@@ -1,0 +1,12 @@
+# Actions are pinned to exact commits, so something has to say when a newer one is out.
+# The npm packages are left out on purpose: a new version changes the pages built into the firmware, which must be rebuilt by hand.
+# Dependabot alerts still report known holes in them.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
