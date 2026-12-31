@@ -87,6 +87,10 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+## On the website
+The site (`site/`) also serves the fonts [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) and [Mono](https://github.com/googlefonts/atkinson-hyperlegible-next-mono),
+copyright 2020-2024 their project authors, under the SIL Open Font License 1.1 (`site/public/fonts-license.txt`).
+
 ## For testing only
 `oasis-lab/harness/qemu/apply.py`, `esp32s3_oasis.c` and `esp32s3_oasis.h` extend [Espressif's QEMU](https://github.com/espressif/qemu) and quote a few lines of it. They are under GPL-2.0-or-later,
 unlike the rest of this repository. QEMU as a whole is under version 2 of the GPL (`licenses/GPL-2.0.txt`). None of it goes into the firmware.

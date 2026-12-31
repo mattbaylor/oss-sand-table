@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{name}}: open software for sand tables</title>
+<meta name="description" content="Free firmware for the Oasis Mini sand table, a file format that keeps light with the drawing, and an editor for it.">
+<meta property="og:title" content="{{name}}: open software for sand tables">
+<meta property="og:url" content="{{address}}">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/src/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="sun"><div class="wrap bar">
+  <a class="mark" href="#main"><svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="17" cy="17" r="15"/><path d="M17 17c1-2 4-1 4 2s-4 5-7 3-4-7-1-10 9-3 12 1 2 7 1 9"/></svg>{{name}}</a>
+  <nav aria-label="On this page"><a href="#story">The story</a><a href="#format">The format</a><a href="#parts">What’s here</a><a href="#drawings">Drawings</a><a href="#flash">Before you flash</a><a href="{{repository}}">GitHub</a></nav>
+</div></header>
+<main id="main">
+  <section class="sun hero"><div class="wrap top">
+    <div>
+      <h1>Make your sand table thrl.ing</h1>
+      <p class="lead">Open software for a sand table and its light: new firmware for the <a href="https://grounded.so/products/oasis-mini">Oasis Mini</a>, a file format that keeps the light with the drawing, and an editor to make both. It’s free.</p>
+      <p>The table serves its own page on your network. It needs no cloud and no account with a company.</p>
+      <div class="go"><a class="main" href="./editor/index.html">Open the light editor</a><a href="{{repository}}">See the code on GitHub</a></div>
+      <div class="tip"><p><strong>Did it make your table more thrl.ing?</strong> I build this in my free time, and it stays free. A tip buys the coffee for the next late night in the sand.</p><a href="{{tips}}">Tip me on Ko-fi</a></div>
+      <p class="dim small">It’s early: the firmware has run on one real table. This project is not made or endorsed by <a href="https://grounded.so/">Grounded</a>, the maker of the Oasis Mini.</p>
+    </div>
+    <drawing-shelf></drawing-shelf>
+  </div>
+  </section>
+  <section id="story"><div class="wrap">
+    <div class="tale"><div>
+      <h2>It started with a question about light</h2>
+      <blockquote><p>“My thought is to control the tops of the sand pile such that LEDs from a direction make the sand look like that color. I don’t know if that’s possible.”</p><footer>— December 28, 2026</footer></blockquote>
+      <p>Every ridge of sand has two sides. Light from the left colors one, light from the right colors the other. Move the light, and the same drawing turns into another picture. Try it here.</p>
+      <p>My table has 43 LEDs around its edge, and I could only choose a preset theme or a solid color from the app. I wanted each one to be its own lamp, and I wanted the light to move with the ball as it draws.</p>
+      <p>So the table needed new firmware. Then it needed a file that holds the light and the drawing together, and then an editor to make that file. That’s all of thrl.ing: one question, followed as far as it went. The next day, my table drew with the new firmware for the first time.</p>
+    </div><light-walk></light-walk></div>
+    <h3 class="can">What you can do with it</h3>
+    <ul class="uses">
+      <li><strong>Paint the sand with light.</strong> Warm from one side and cool from the other, changing as the drawing grows.</li>
+      <li><strong>Send a comet around the rim.</strong> The LED ahead of the ball lights up just before the ball gets there.</li>
+      <li><strong>Set the pace.</strong> Slow the ball for a fine detail, or let it rest while the colors change.</li>
+      <li><strong>Share the whole performance.</strong> One file carries the drawing and its light, even to a table with a different number of LEDs.</li>
+      <li><strong>Keep your table yours.</strong> It works on your own network, without a cloud.</li>
+      <li><strong>Build on it.</strong> The code and the format are open, so you can write your own tools, or let an AI assistant draw.</li>
+    </ul>
+  </div></section>
+
+  <section class="blue" id="format"><div class="wrap">
+    <div class="intro"><h2>The light belongs to a place in the drawing</h2>
+      <p>A usual <code>.thr</code> file holds only the path of the ball. A light show on a clock has to guess where the ball is, and drifts when the table is slower or somebody pauses it.</p>
+      <p>THRL, said like “thrill”, is a <code>.thr</code> with light. It ties each change of light to a point on the path. Change the speed below, or pause it: the light stays with the ball.</p></div>
+    <file-demo></file-demo>
+    <p style="margin-top:36px">Without the lines that start with <code>#</code>, it’s an ordinary <code>.thr</code> track. If you make a table or write software for one, <a href="{{files}}/rfc/0001-thrl.md">the RFC</a> has questions for you, and <a href="{{files}}/oasis-lab/format/THRL-1.1.md">the definition</a> comes with test files.</p>
+  </div></section>
+
+  <section id="parts"><div class="wrap">
+    <h2>What’s here</h2>
+    <ul class="parts">
+      <li><h3>Firmware</h3><div><p>Draws <code>.thr</code> and <code>.{{extension}}</code> files, with a color and a brightness for each of the 43 LEDs. Playlists, drawings and settings are on a page the table serves itself. Programs and AI assistants can control it through MCP, and a build with Matter is optional.</p><a href="{{repository}}/releases">Releases on GitHub</a></div><p class="state">Early <small>Tried on one table</small></p></li>
+      <li><h3>Light editor</h3><div><p>Opens SVG, <code>.thr</code> and <code>.{{extension}}</code> files, shows the finished sand, and lets you set the light along the line. It runs in your browser, and your files stay on your computer.</p><a href="./editor/index.html">Open the editor</a></div><p class="state">Ready to try</p></li>
+      <li><h3>THRL</h3><div><p>One text file for a drawing, its light and its pace. Anyone may build it into their own table or program, open or closed.</p><a href="{{files}}/rfc/0001-thrl.md">Read the request for comments</a></div><p class="state">Open for comments <small>Version 1.1 is settled</small></p></li>
+      <li><h3>Emulator</h3><div><p>The firmware on a pretend table, in one container, so you can try it or work on it without owning a table.</p></div><p class="state">Not ready yet</p></li>
+    </ul>
+  </div></section>
+
+  <section class="coral" id="drawings"><div class="wrap two">
+    <div><h2>A place to share drawings</h2><p class="dim" style="margin-top:14px">Planned, not open yet.</p>
+      <div class="tip"><p><strong>Want to see it open?</strong> I’m building it in my free time, and a tip is a nice push to finish it.</p><a href="{{tips}}">Tip me on Ko-fi</a></div></div>
+    <div>
+      <p>There will be a directory of <code>.{{extension}}</code> files here, with a picture of each one in sand, and search by title and tag.</p>
+      <ol><li>You send a drawing on GitHub, with your name and the license you choose.</li><li>A program checks the file, and a person looks at it.</li><li>Once it’s approved, it shows up here for everyone.</li></ol>
+      <p>The drawings on this page were made with formulas, for this project. Pick one at the top to watch it.</p>
+    </div>
+  </div></section>
+
+  <section id="flash"><div class="wrap two">
+    <div><h2>Before you flash a table</h2><p style="margin-top:14px">New firmware can damage the arm. Nobody will replace your table if it does.</p></div>
+    <div>
+      <ul>
+        <li><strong>Make a full backup first, twice, and compare the two.</strong> It’s the only way back to the original firmware. It also holds your table’s private key, so never share it.</li>
+        <li><strong>Measure your own table.</strong> Two of the numbers in the firmware come from one table, and yours needs its own.</li>
+        <li><strong>Mind the elbow.</strong> The ball may go to the middle, never through it. Past the middle the elbow meets a catch that only lets it go one way.</li>
+      </ul>
+      <p>Read <a href="{{files}}/oasis-lab/BACKOUT.md">how to make the backup and go back</a>, then <a href="{{files}}/oasis-lab/BENCH.md">the first start, step by step</a>.</p>
+    </div>
+  </div></section>
+
+  <section class="quest"><div class="wrap two">
+    <div><h2>A side quest</h2></div>
+    <div>
+      <p>This is a hobby project, not a software company. There’s no support desk and no promise about when things get done. Questions, bug reports and changes are welcome <a href="{{repository}}">on GitHub</a>.</p>
+      <p><a href="https://github.com/WillyGarage/oasis-sand-table">WillyGarage</a> took an Oasis Mini apart, measured it and wrote firmware for it first. The pin map and several safety lessons here come from that work. <a href="{{files}}/CREDITS.md">Everyone else we owe thanks to</a> is listed with the code.</p>
+    </div>
+  </div></section>
+</main>
+<footer class="quest end"><div class="wrap">
+  <p>The code is under the <a href="{{files}}/LICENSE">GNU General Public License, version 3</a>. The text of the THRL format is under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The fonts are Atkinson Hyperlegible Next and Mono, under the <a href="./fonts-license.txt">Open Font License</a>.</p>
+  <p>Everything here comes as it is, without any warranty, to the extent the law allows. You use it at your own risk.</p>
+  <p>Oasis Mini is a product of Grounded. This project is independent of them. Copyright © 2026 Matt Baylor.</p>
+</div></footer>
+<noscript><p class="wrap">The moving table needs JavaScript. Everything else on this page works without it.</p></noscript>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
