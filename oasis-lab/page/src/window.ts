@@ -6,7 +6,7 @@ import { angles } from '@thrl/core/light';
 import type { RGB } from '@thrl/core/thrl';
 import type { SandView } from '@thrl/ui/sand-view';
 import { base } from '@thrl/ui/style';
-import '@thrl/ui/theme';
+import { sun } from '@thrl/ui/theme';
 import { Track } from '@thrl/ui/track';
 import '@thrl/ui/sand-view';
 
@@ -31,13 +31,14 @@ export class TableWindow extends LitElement {
   @query('sand-view') private sand!: SandView;
   private seen: Seen = { ball: [9, 9], leds: [] }; private timer = 0;
 
-  static override styles = [base, css`
-    :host { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); min-height: 100vh; } .stage { display: grid; place-items: center; padding: 14px; position: sticky; top: 0; align-self: start; height: 100vh; } sand-view { width: min(100%, calc(100vh - 28px)); pointer-events: none; }
-    aside { background: var(--panel); border-left: 1px solid var(--line); padding: 20px; } h1 { font-size: 25px; line-height: 1.2; margin: 0 0 8px; } h2 { font-size: 17px; margin: 26px 0 6px; } p { margin: 6px 0 10px; } ol { padding-left: 22px; margin: 6px 0; } li { margin-bottom: 8px; }
-    a { color: var(--sand); } a.main { display: inline-block; background: var(--sand); color: var(--ink); font-weight: 600; text-decoration: none; padding: 8px 14px; border-radius: 7px; } a.main:hover { background: var(--sand-hover); }
+  static override styles = [base, sun, css`
+    :host { display: grid; grid-template: auto 1fr / minmax(0, 1fr) minmax(300px, 400px); min-height: 100vh; } header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+    .stage { display: grid; place-items: center; padding: 14px; position: sticky; top: 0; align-self: start; height: calc(100vh - 60px); } sand-view { width: min(100%, calc(100vh - 88px)); pointer-events: none; }
+    aside { background: var(--panel); border-left: 1px solid var(--line); padding: 14px 20px 20px; } h1 { font-size: 17px; margin: 0; } h2 { font-size: 17px; margin: 26px 0 6px; } p { margin: 6px 0 10px; } ol { padding-left: 22px; margin: 6px 0; } li { margin-bottom: 8px; }
+    a { color: var(--sand); } a.button { color: var(--text); text-decoration: none; } a.button:hover { background: var(--hover); }
     .dim { color: var(--dim); } .bad { color: var(--bad); } .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; } .buttons button, select { white-space: normal; } select { width: 100%; } label { display: block; margin-bottom: 4px; } code { overflow-wrap: anywhere; }
     summary { cursor: pointer; } dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 10px 0; } dd { margin: 0; }
-    @media (max-width: 860px) { :host { grid-template-columns: minmax(0, 1fr); } .stage { padding: 6px; height: auto; background: var(--bg); z-index: 1; } sand-view { width: min(100%, 55vh); } aside { border-left: 0; border-top: 1px solid var(--line); } }`];
+    @media (max-width: 860px) { :host { grid-template: auto auto 1fr / minmax(0, 1fr); } .stage { padding: 6px; height: auto; background: var(--bg); z-index: 1; } sand-view { width: min(100%, 55vh); } aside { border-left: 0; border-top: 1px solid var(--line); } }`];
 
   override firstUpdated() {
     this.sand.setTrack(new Track([[0, 0]])); this.paint();
@@ -61,12 +62,10 @@ export class TableWindow extends LitElement {
 
   override render() {
     const a = this.about, off = !a?.on, table = a ? `https://${location.hostname}:${a.port}/` : '';
-    return html`<div class="stage"><sand-view></sand-view></div><aside>
-      <h1>Emulated sand table</h1>
+    return html`<header class="sun"><h1>Emulated sand table</h1>${a ? html`<a class="button" href=${table} target="sand-table" rel="noopener">Open the table's own page</a>` : nothing}</header><div class="stage"><sand-view></sand-view></div><aside>
       <p>This is the table as you would see it standing beside it, with its cable at the top. The real firmware runs inside. Nothing here can touch a real table.</p>
       <p role="status">${this.lost ? 'Lost touch with the emulator. Trying again.' : !a ? 'Looking for the table…' : a.on ? (this.held ? `The button is held for ${this.held} more seconds.` : 'The power is on.') : 'The power is off.'}</p>
       ${a?.why ? html`<p class="bad">${a.why}</p>` : nothing}${a?.caught ? html`<p class="bad" role="alert">The elbow has folded as far as its catch. On a real table that can damage the arm. If you changed the firmware, that is what to look at.</p>` : nothing}${this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing}
-      ${a ? html`<p><a class="main" href=${table} target="sand-table" rel="noopener">Open the table's own page</a></p>` : nothing}
       <h2>The first time</h2>
       <ol><li>Open the table's own page. The browser warns, because the table made its certificate itself. Go on anyway.</li>
         <li>Count the blinks of the ring here, type them as the code, and choose a password.</li>

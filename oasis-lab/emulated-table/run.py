@@ -63,7 +63,7 @@ class Table:
     def on(s):
         with s.power, s.lock:
             if s.q: return
-            s.m.update(s.place()); s.p0, s.e, s.why = 0.0, None, ""; s.let_go(); s.save()
+            s.m.update(s.place(), caught=False); s.p0, s.e, s.why = 0.0, None, ""; s.let_go(); s.save()
             (r, w), (lr, lw) = os.pipe(), os.pipe()
             e = {**os.environ, "OASIS_TRACE": f"/dev/fd/{w}", "OASIS_THIN": "1", "OASIS_HOME": measures.home(s.m), "OASIS_TABLE": measures.table(s.m), "OASIS_BUTTON": BUTTON}
             e.pop("OASIS_FAULT", 0); e.update({"OASIS_FAULT": s.m["fault"]} if s.m["fault"] else {})
@@ -112,7 +112,7 @@ class Table:
                     elif d == "rmt" and e["bits"] == 1032:
                         s.n += 1
                         for i, v in enumerate(bytes.fromhex(e["bytes"])): s.sum[i] += v
-                    elif d in ("catch", "jam"): say("the elbow has folded as far as its catch" if d == "catch" else f"motor {e['motor']} is stuck"); s.m["caught"] = s.m.get("caught") or d == "catch"
+                    elif d in ("catch", "jam"): say("the elbow has folded as far as its catch" if d == "catch" else f"motor {e['motor']} is stuck"); s.m["caught"] = s.m.get("caught") or d == "catch"; s.tell()
         code = q.wait()
         with s.lock:
             if s.q is q: s.q = None; s.why = f"The emulator stopped by itself (code {code}). Its last words are in the container's log."; say(s.why); s.dark(); s.save(); s.tell()
