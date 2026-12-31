@@ -496,6 +496,21 @@ static esp_err_t get_bench(httpd_req_t *r)
     cJSON_AddNumberToObject(j, "circles", b.circles);
     cJSON_AddStringToObject(j, "doing", b.doing);
     cJSON_AddStringToObject(j, "result", b.result);
+    cJSON *in = cJSON_AddObjectToObject(j, "inputs");
+    for (int i = 0; i < 2; i++) {
+        uint32_t n[3];
+        float at[12][3];
+        char name[8];
+        snprintf(name, sizeof name, "gpio%d", motion_input(i, n, at));
+        cJSON *p = cJSON_AddObjectToObject(in, name), *l;
+        cJSON_AddNumberToObject(p, "high", n[0]);
+        cJSON_AddNumberToObject(p, "low", n[1]);
+        cJSON_AddNumberToObject(p, "changes", n[2]);
+        l = cJSON_AddArrayToObject(p, "last");                          /* [shoulder, elbow, high] in motor steps */
+        for (int k = 0; k < 12 && k < n[2]; k++) {
+            cJSON_AddItemToArray(l, cJSON_CreateIntArray((int[]){ lroundf(at[k][0]), lroundf(at[k][1]), at[k][2] }, 3));
+        }
+    }
     short m[4];
     cJSON *a = motion_map(0, m) ? cJSON_AddArrayToObject(j, "map") : NULL;       /* [elbow, shoulder, on, off] in motor steps, 9999 for none */
     for (int i = 0; i < motion_map(i, m); i++) {

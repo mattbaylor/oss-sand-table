@@ -55,6 +55,10 @@ where it was left. Starting again then searches a whole turn.
 If someone turns only the elbow by hand while the power is off, the saved place is wrong. Turned outwards, homing stops early and locks the arm for nothing: do the first setup again.
 Turned inwards, the limit comes later than it should, and the sensor has to do its work.
 
+**Two inputs nobody has explained.** GPIO 5 and 11 look like inputs in the original firmware. They could be a sensor at the elbow, the motor drivers' fault lines, or nothing. `GET /bench` shows under `inputs` how often each was high
+and low since the power came on, and where the arm was at the last 12 changes: `[shoulder, elbow, high]` in motor steps. The firmware only reads them, and nothing depends on them. If one of them changes at the same elbow
+angle every time on your table, please open an issue: that would be a second sensor, and it could stop a stuck motor in time.
+
 ## What we rely on, and who else says so
 Our firmware, the emulator and its tests share these numbers, so a passing test proves none of them. A mistake in the first one went unnoticed that way.
 

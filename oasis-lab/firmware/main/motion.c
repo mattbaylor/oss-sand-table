@@ -207,6 +207,44 @@ static void follow(void)
     }
 }
 
+/* GPIO 5 and 11 are inputs on this board, and nobody knows what for: a sensor at the elbow, the motor drivers' fault lines, or nothing. They are only
+ * ever read, and nothing depends on them. For each: how often it was seen high and low, and the last changes with the joints' places, for GET /bench. */
+static const int UNKNOWN[2] = { 5, 11 };
+static struct { uint32_t high, low, changes; struct { float shoulder, elbow; bool on; } last[12]; } seen_in[2];
+static void look_at_inputs(void)
+{
+    static int8_t was[2] = { -1, -1 }, now[2] = { -1, -1 }, same[2];
+    for (int i = 0; i < 2; i++) {
+        int8_t v = gpio_get_level(UNKNOWN[i]);
+        v ? seen_in[i].high++ : seen_in[i].low++;
+        same[i] = v == now[i] ? (same[i] < 9 ? same[i] + 1 : 9) : 0;
+        now[i] = v;
+        if (same[i] == 3 && v != was[i]) {          /* steady for four looks: a change, and not a spark from the motor lines */
+            if (was[i] >= 0) {
+                int k = seen_in[i].changes++ % 12;
+                seen_in[i].last[k].shoulder = pos[0];
+                seen_in[i].last[k].elbow = elbow();
+                seen_in[i].last[k].on = v;
+            }
+            was[i] = v;
+        }
+    }
+}
+int motion_input(int i, uint32_t n[3], float (*at)[3])
+{
+    n[0] = seen_in[i].high;
+    n[1] = seen_in[i].low;
+    n[2] = seen_in[i].changes;
+    int c = n[2] < 12 ? n[2] : 12;
+    for (int k = 0; k < c; k++) {
+        int j = (n[2] - c + k) % 12;
+        at[k][0] = seen_in[i].last[j].shoulder;
+        at[k][1] = seen_in[i].last[j].elbow;
+        at[k][2] = seen_in[i].last[j].on;
+    }
+    return UNKNOWN[i];
+}
+
 static volatile uint32_t beats;
 
 /* Everything here moves on this tick. If it ever stops, the arm would stand powered and deaf to Stop: start afresh. */
@@ -216,6 +254,7 @@ static void tick(void)
     static uint32_t last_beats;
     uint32_t n = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(WATCHDOG_MS));
     int64_t now = esp_timer_get_time();
+    look_at_inputs();
     if (state != M_PAUSED) {
         portENTER_CRITICAL(&mux);
         played += n * 1000.0 / HZ;
@@ -1026,6 +1065,9 @@ void motion_init(void)
     gpio_config_t out = { .pin_bit_mask = BIT64(PIN_NSLEEP0) | BIT64(PIN_NSLEEP1), .mode = GPIO_MODE_OUTPUT };
     gpio_config_t in = { .pin_bit_mask = BIT64(PIN_HOME), .mode = GPIO_MODE_INPUT };
     ESP_ERROR_CHECK(gpio_config(&out));
+    ESP_ERROR_CHECK(gpio_config(&in));
+    in.pin_bit_mask = BIT64(5) | BIT64(11);             /* inputs, with the chip's weak pull-up, so that a pin that is connected to nothing reads high */
+    in.pull_up_en = GPIO_PULLUP_ENABLE;
     ESP_ERROR_CHECK(gpio_config(&in));
     nvs_handle_t h;
     uint8_t ok = 0;
