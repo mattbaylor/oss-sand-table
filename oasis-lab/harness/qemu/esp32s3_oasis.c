@@ -173,10 +173,15 @@ static void rmt_timer(void *opaque)
             return;
         }
         /* The next words should have been written since the last event. Emulated code
-         * can be far slower than the chip, so hold the wire for up to 2 ms rather
-         * than send stale words. A real chip would send them: see "late" in the trace. */
+         * can be far slower than the chip, so hold the wire for up to 2 ms ($OASIS_HOLD_MS)
+         * rather than send stale words. A real chip would send them: see "late" in the trace. */
+        static int64_t hold;
+        if (!hold) {
+            const char *h = getenv("OASIS_HOLD_MS");
+            hold = (h && atoi(h) > 0 ? atoi(h) : 2) * 1000000LL;
+        }
         int64_t now = now_ns();
-        if (t->thr_at && now - t->thr_at < 2000000 &&
+        if (t->thr_at && now - t->thr_at < hold &&
             t->wrote < (s->regs[TX_LIM(t->ch)] & 0x1ff)) {
             t->late++;
             timer_mod(t->timer, now + 5000);

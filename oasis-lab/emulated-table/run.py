@@ -65,7 +65,8 @@ class Table:
             if s.q: return
             s.m.update(s.place(), caught=False); s.p0, s.e, s.why = 0.0, None, ""; s.let_go(); s.save()
             (r, w), (lr, lw) = os.pipe(), os.pipe()
-            e = {**os.environ, "OASIS_TRACE": f"/dev/fd/{w}", "OASIS_THIN": "1", "OASIS_HOME": measures.home(s.m), "OASIS_TABLE": measures.table(s.m), "OASIS_BUTTON": BUTTON}
+            e = {**os.environ, "OASIS_TRACE": f"/dev/fd/{w}", "OASIS_THIN": "1", "OASIS_HOLD_MS": "200",      # else a busy computer shows LEDs that the firmware never lit
+                 "OASIS_HOME": measures.home(s.m), "OASIS_TABLE": measures.table(s.m), "OASIS_BUTTON": BUTTON}
             e.pop("OASIS_FAULT", 0); e.update({"OASIS_FAULT": s.m["fault"]} if s.m["fault"] else {})
             s.q = subprocess.Popen([QEMU, "-L", BIOS, "-machine", "esp32s3", "-m", "2M", "-display", "none", "-drive", f"file={FLASH},if=mtd,format=raw",
                 # restrict: the firmware can be called, but can't call anyone, neither this computer nor the internet
