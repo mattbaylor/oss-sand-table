@@ -1,0 +1,28 @@
+# Copyright (C) 2026 Matt Baylor
+# SPDX-License-Identifier: GPL-3.0-only
+# The emulated table:  docker compose -f oasis-lab/emulated-table/compose.yaml up --build
+# Then open http://localhost:8480. README.md beside this file says more.
+name: sand-table
+services:
+  table:
+    image: sand-table-emulator
+    build:
+      context: ../..
+      dockerfile: oasis-lab/emulated-table/Dockerfile
+    # Keep the 127.0.0.1: the window has no sign-in, and Docker opens ports past most firewalls. On a server, use an SSH tunnel.
+    ports:
+      - "127.0.0.1:${WINDOW_PORT:-8480}:8480"
+      - "127.0.0.1:${TABLE_PORT:-8443}:8443"
+    environment:
+      WINDOW_PORT: ${WINDOW_PORT:-8480}
+      TABLE_PORT: ${TABLE_PORT:-8443}
+      # the measures of the first table; without it they are drawn by lot
+      TABLE_SEED: ${TABLE_SEED:-}
+    volumes:
+      - table:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 20s
+volumes:
+  table:

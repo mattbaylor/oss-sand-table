@@ -94,6 +94,23 @@ jobs:
           path: oasis-lab/out/
           if-no-files-found: error
 
+  emulated-table:
+    name: Emulated table
+    needs: pages
+    if: needs.pages.outputs.firmware != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The image is only built and tried here. Nothing publishes it.
+      - name: Build the container and start it
+        run: docker compose -f oasis-lab/emulated-table/compose.yaml up --build --wait --wait-timeout 90
+      - name: Sign in by the ring's code, pull the plug, break something
+        run: python3 -u oasis-lab/emulated-table/test.py quick
+      - name: What the table said
+        if: always()
+        run: docker compose -f oasis-lab/emulated-table/compose.yaml logs --tail 200
+
   release:
     name: Draft release
     if: startsWith(github.ref, 'refs/tags/v')

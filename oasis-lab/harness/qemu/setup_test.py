@@ -9,10 +9,11 @@ setup_test.py <port> <case> [seed]     A run prints its seed; the same seed give
   jam0:N jam1:N    a motor stops turning after N steps  taps   someone who always takes the first answer     stop   Stop, then on from there
 A sound run takes about half an hour, most faults a minute or two. test_setup.c tries the decisions on many more tables and people."""
 import math, os, random, shutil, sys, time
+import measures
 from table import *
 PORT, CASE = int(sys.argv[1]), sys.argv[2]; SEED = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(10**6); R = random.Random(SEED); NAME = "s-" + CASE.replace(":", "-") + (f"-{SEED}" if CASE in ("sound", "blind") else "")
-GOOD = CASE == "good"; ONE = 360 / 43; CATCH = 494
-switch, play, at, half, out, ring, arm = (460, 0, 1500, 89, 1300, 308.0, 98.4) if GOOD else (R.uniform(380, 460), R.uniform(0, 35), R.uniform(0, 10240), R.uniform(75, 105), R.uniform(1200, 2200), R.uniform(0, 360), 98.4 * R.uniform(.98, 1.02))
+GOOD = CASE == "good"; ONE = 360 / 43; CATCH = measures.CATCH
+switch, play, at, half, out, ring, arm = (460, 0, 1500, 89, 1300, 308.0, 98.4) if GOOD else measures.draw(R).values()
 eye = 0 if GOOD else .3
 if CASE == "early": switch = R.uniform(150, 270)
 if CASE == "late": switch = R.uniform(500, 520)

@@ -18,8 +18,9 @@ const oneFile: Plugin = {
   },
 };
 const { TABLE } = process.env;
-export default defineConfig({
-  plugins: [oneFile], build: { modulePreload: false, target: 'es2022' },
+/** `--mode window` builds the window of the emulated table instead (../emulated-table). It never goes into the firmware. */
+export default defineConfig(({ mode }) => ({
+  plugins: [oneFile], build: { modulePreload: false, target: 'es2022', rollupOptions: mode === 'window' ? { input: at('window.html') } : {} },
   resolve: { alias: { '@thrl': at('../../thrl-converter/src') }, preserveSymlinks: true, dedupe: ['lit'] },
   server: { host: '127.0.0.1', port: 5201, fs: { strict: false }, proxy: TABLE ? { '^/(session|login|logout|password|live|files|play|pause|resume|stop|home|speed|dim|led|status|wifi|bench|keys|hooks|matter|update|editor)': { target: TABLE, secure: false, changeOrigin: true, headers: { origin: TABLE } } } : undefined },
-});
+}));
