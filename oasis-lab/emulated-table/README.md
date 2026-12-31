@@ -11,7 +11,7 @@ docker compose -f oasis-lab/emulated-table/compose.yaml up --build
 
 The first build takes a while, mostly to fetch the compiler and build the emulator. Later ones only build what changed.
 
-Then open **http://localhost:8480**. That is the window: the ball, the sand and the ring, and what you could do with your hands. It has a link to the table's own page,
+Then open **http://localhost:8480**. That is the window: the ball, the sand and the light falling across it, as seen from above, and what you could do with your hands. It has a link to the table's own page,
 https://localhost:8443, where you sign in, set up the arm and send drawings. The browser warns about its certificate, because the table makes that itself.
 
 ## No two tables are alike

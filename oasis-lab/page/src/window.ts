@@ -33,12 +33,14 @@ export class TableWindow extends LitElement {
 
   static override styles = [base, sun, css`
     :host { display: grid; grid-template: auto 1fr / minmax(0, 1fr) minmax(300px, 400px); min-height: 100vh; } header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
-    .stage { display: grid; place-items: center; padding: 14px; position: sticky; top: 0; align-self: start; height: calc(100vh - 60px); } sand-view { width: min(100%, calc(100vh - 88px)); pointer-events: none; }
+    .stage { display: grid; place-items: center; padding: 14px; position: sticky; top: 0; align-self: start; height: calc(100vh - 60px); } 
+    /* From above nobody sees an LED, only what it does to the sand. So the picture ends at the edge of the sand, where the LEDs are drawn just outside it. */
+    .rim { width: min(100%, calc(100vh - 88px)); aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: var(--night); } sand-view { pointer-events: none; background: none; clip-path: circle(44.1%); transform: scale(1.09); }
     aside { background: var(--panel); border-left: 1px solid var(--line); padding: 14px 20px 20px; } h1 { font-size: 17px; margin: 0; } h2 { font-size: 17px; margin: 26px 0 6px; } p { margin: 6px 0 10px; } ol { padding-left: 22px; margin: 6px 0; } li { margin-bottom: 8px; }
     a { color: var(--sand); } a.button { color: var(--text); text-decoration: none; } a.button:hover { background: var(--hover); }
     .dim { color: var(--dim); } .bad { color: var(--bad); } .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; } .buttons button, select { white-space: normal; } select { width: 100%; } label { display: block; margin-bottom: 4px; } code { overflow-wrap: anywhere; }
     summary { cursor: pointer; } dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 10px 0; } dd { margin: 0; }
-    @media (max-width: 860px) { :host { grid-template: auto auto 1fr / minmax(0, 1fr); } .stage { padding: 6px; height: auto; background: var(--bg); z-index: 1; } sand-view { width: min(100%, 55vh); } aside { border-left: 0; border-top: 1px solid var(--line); } }`];
+    @media (max-width: 860px) { :host { grid-template: auto auto 1fr / minmax(0, 1fr); } .stage { padding: 6px; height: auto; background: var(--bg); z-index: 1; } .rim { width: min(100%, 55vh); } aside { border-left: 0; border-top: 1px solid var(--line); } }`];
 
   override firstUpdated() {
     this.sand.setTrack(new Track([[0, 0]])); this.paint();
@@ -51,7 +53,7 @@ export class TableWindow extends LitElement {
   }
   private paint() {
     const l = this.seen.leds, [bx, by] = this.seen.ball;
-    this.sand.draw({ bx, by, leds: RING.map((_, k) => lift([(l[3 * k] ?? 0) / 255, (l[3 * k + 1] ?? 0) / 255, (l[3 * k + 2] ?? 0) / 255])), angles: RING, room: 0.3, marks: [], line: 0, joins: false });
+    this.sand.draw({ bx, by, leds: RING.map((_, k) => lift([(l[3 * k] ?? 0) / 255, (l[3 * k + 1] ?? 0) / 255, (l[3 * k + 2] ?? 0) / 255])), angles: RING, room: 0.18, marks: [], line: 0, joins: false });
   }
   private hold(s: number) { clearInterval(this.timer); this.held = Math.ceil(s); if (s) this.timer = window.setInterval(() => { this.held--; if (this.held <= 0) { this.held = 0; clearInterval(this.timer); } }, 1000); }
   private async do(what: string, body: object = {}) {
@@ -62,13 +64,13 @@ export class TableWindow extends LitElement {
 
   override render() {
     const a = this.about, off = !a?.on, table = a ? `https://${location.hostname}:${a.port}/` : '';
-    return html`<header class="sun"><h1>Emulated sand table</h1>${a ? html`<a class="button" href=${table} target="sand-table" rel="noopener">Open the table's own page</a>` : nothing}</header><div class="stage"><sand-view></sand-view></div><aside>
-      <p>This is the table as you would see it standing beside it, with its cable at the top. The real firmware runs inside. Nothing here can touch a real table.</p>
+    return html`<header class="sun"><h1>Emulated sand table</h1>${a ? html`<a class="button" href=${table} target="sand-table" rel="noopener">Open the table's own page</a>` : nothing}</header><div class="stage"><div class="rim"><sand-view></sand-view></div></div><aside>
+      <p>This is the table as you would see it standing over it, with its cable at the top. The lights sit under the edge, so you see only what they do to the sand. The real firmware runs inside. Nothing here can touch a real table.</p>
       <p role="status">${this.lost ? 'Lost touch with the emulator. Trying again.' : !a ? 'Looking for the table…' : a.on ? (this.held ? `The button is held for ${this.held} more seconds.` : 'The power is on.') : 'The power is off.'}</p>
       ${a?.why ? html`<p class="bad">${a.why}</p>` : nothing}${a?.caught ? html`<p class="bad" role="alert">The elbow has folded as far as its catch. On a real table that can damage the arm. If you changed the firmware, that is what to look at.</p>` : nothing}${this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing}
       <h2>The first time</h2>
       <ol><li>Open the table's own page. The browser warns, because the table made its certificate itself. Go on anyway.</li>
-        <li>Count the blinks of the ring here, type them as the code, and choose a password.</li>
+        <li>Count how often the sand here lights up in each color, type that as the code, and choose a password.</li>
         <li>Under Settings, Arm, start the setup. It asks what you see, and this picture is where you see it. That takes about half an hour, as on a real table.</li>
         <li>Under Drawings, add a <code>.thr</code> or <code>.thrl</code> file and play it.</li></ol>
       <p class="dim">There is no radio. To try the WiFi form, any name works, and the only password that joins is <code>harness-pass</code>.</p>
