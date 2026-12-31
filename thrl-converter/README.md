@@ -38,6 +38,25 @@ In the times shown, a rest between two points is taken at the next one. The prev
 that runs on after it isn't shown to its end. A fade by points that starts while a timed change may still be running, and that
 would run past the last point, is shortened to end there.
 
+## Shared parts
+
+What more than one page shows is one Lit component in `src/ui`, for the table's page, the editor, the emulated table and the website. Import it as `@thrl/ui/…`; don't copy it.
+
+`sand-view.ts`, `<sand-view>`: the table from above, with the sand, the ball and what the light does to the sand. Set its width; it is square.
+
+```ts
+import '@thrl/ui/sand-view';
+import { Track } from '@thrl/ui/track';
+await view.updateComplete;
+view.setTrack(new Track(points));       // the drawing; new Track([[0, 0]]) when only follow() is used
+view.draw({ s, bx, by, leds, angles, room: 0.18, marks: [], line: 0, joins: false }); // each frame
+view.follow(x, y);                      // draws where a real ball went; restart() smooths the sand
+await view.picture(track.size - 1, 480); // the finished drawing in even light, as a webp
+```
+
+`leds` is the light of each LED, linear, 1 is full, and `angles` where each one sits in degrees. The LEDs themselves are not drawn, because from above you only see their light on the sand.
+Give `chosen`, a set of LED numbers, to show the ring as well, where people choose LEDs. `bx: 9, by: 9` leaves out the ball.
+
 ## Live version
 
 `npm run build:live` makes `dist-live/live.html`: the editor plus a page that shows the ball and the ring of a table running

@@ -81,7 +81,7 @@ export class TableNow extends LitElement {
   }
   private paint() {
     const h = this.hello ?? { leds: 43, first_deg: 0, clockwise: true }, [bx, by] = this.ball ?? [9, 9];
-    this.sand.draw({ bx, by, leds: Array.from({ length: h.leds }, (_, k) => this.leds[k] ?? [0, 0, 0]), angles: angles({ count: h.leds, zero: h.first_deg, clockwise: h.clockwise }), room: 0.3, marks: [], line: 0, joins: false });
+    this.sand.draw({ bx, by, leds: Array.from({ length: h.leds }, (_, k) => this.leds[k] ?? [0, 0, 0]), angles: angles({ count: h.leds, zero: h.first_deg, clockwise: h.clockwise }), room: 0.18, marks: [], line: 0, joins: false });
   }
 
   private async do(f: () => Promise<unknown>) { if (this.busy) return; this.busy = true; this.error = ''; try { await f(); } catch (e) { this.error = (e as Error).message; } this.busy = false; this.look(); }

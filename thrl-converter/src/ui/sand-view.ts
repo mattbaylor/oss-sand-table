@@ -10,7 +10,7 @@ import type { Track } from './track';
 const LAMPS = 72;
 const N = 1024, R = N * 0.436, GROOVE = 0.0125 * R, EDGE = 0.024 * R, LED_AT = 1.04, DOTS = 1.095;
 export interface Mark { x: number; y: number; color: string; on: boolean }
-export interface Frame { /** how far along the track the sand is drawn; without it, only what `follow` draws */ s?: number; bx: number; by: number; leds: RGB[]; /** where each LED sits, in degrees */ angles: readonly number[]; /** chosen LEDs, when they can be chosen */ chosen?: ReadonlySet<number>; room: number; marks: Mark[]; line: number; joins: boolean; arm?: [number, number] }
+export interface Frame { /** how far along the track the sand is drawn; without it, only what `follow` draws */ s?: number; bx: number; by: number; leds: RGB[]; /** where each LED sits, in degrees */ angles: readonly number[]; /** the LEDs that are chosen. Only with this is the ring shown, to choose them on */ chosen?: ReadonlySet<number>; room: number; marks: Mark[]; line: number; joins: boolean; arm?: [number, number] }
 
 const VERT = `#version 300 es
 void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}`;
@@ -26,7 +26,7 @@ void main(){
   vec3 n=normalize(vec3(-vec2(dx,dy)*.5+g*.16,1.)), sum=vec3(0);
   for(int k=0;k<count;k++){
     float a=ang[k]; vec2 d=vec2(cos(a),sin(a))*${LED_AT}-p; float q=dot(d,d);
-    sum+=led[k]*max(0.,dot(n,normalize(vec3(d,.13))))/(q+.10);
+    sum+=led[k]*max(0.,dot(n,normalize(vec3(d,.05))))/(q+.10);
   }
   sum*=2.6/float(max(count,1));
   sum+=room*vec3(1.,.97,.92)*(.16+.62*max(0.,dot(n,normalize(vec3(-.6,.7,.45)))));
@@ -34,6 +34,8 @@ void main(){
   o=vec4(pow(col,vec3(1./2.2)),1.)*smoothstep(1.012,1.004,r);
 }`;
 
+/** The table from above: the sand, the ball, and what the light does to the sand. The LEDs themselves can't be seen from there, so they are
+ *  left out, unless the page lets people choose LEDs (`chosen`). Every page that shows a table uses this one. Set its width; it is always square. */
 @customElement('sand-view')
 export class SandView extends LitElement {
   @query('#gl') private glCanvas!: HTMLCanvasElement;
@@ -44,7 +46,7 @@ export class SandView extends LitElement {
   private track?: Track; private plan?: HTMLCanvasElement; private joinPlan?: HTMLCanvasElement; private ghost?: HTMLCanvasElement; private lastPick = { x: 9, y: 9, k: 0 };
 
   static override styles = css`
-    /* the table is shown in the dark, whatever the page around it: that is how its light looks */ :host { display: block; position: relative; aspect-ratio: 1; border-radius: 50%; background: var(--night, #140b2e); } canvas { position: absolute; inset: 0; width: 100%; height: 100%; } #top { cursor: crosshair; touch-action: manipulation; }
+    /* the table is shown in the dark, whatever the page around it: that is how its light looks */ :host { display: block; position: relative; aspect-ratio: 1; border-radius: 50%; background: var(--night, #140b2e); overflow: hidden; } canvas { position: absolute; inset: 0; width: 100%; height: 100%; } /* no ring: the sand fills the circle */ :host(:not([ring])) canvas { transform: scale(1.11); } #top { cursor: crosshair; touch-action: manipulation; }
     p { position: absolute; inset: 40% 10%; text-align: center; color: #ece7dd; }`;
   override render() {
     return html`<canvas id="gl" width=${N} height=${N} aria-hidden="true"></canvas>
@@ -144,16 +146,8 @@ export class SandView extends LitElement {
       for (const [w, c] of [[13, 'rgba(0,0,0,.45)'], [8, 'rgba(178,190,205,.8)']] as const) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(N / 2, N / 2); g.lineTo(ex, ey); g.lineTo(...this.px(f.bx, f.by)); g.stroke(); }
       g.fillStyle = '#3b4048'; for (const [a, b] of [[N / 2, N / 2], [ex, ey]]) { g.beginPath(); g.arc(a, b, 5, 0, 7); g.fill(); }
     }
-    this.angles = f.angles; this.choosing = !!f.chosen;
-    const size = f.chosen ? Math.min(24, (Math.PI * DOTS * R) / f.leds.length * 0.86) : Math.min(8, (Math.PI * DOTS * R) / f.leds.length);
-    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `600 ${Math.round(size * 0.92)}px system-ui, sans-serif`;
-    f.leds.forEach((c, k) => {
-      const a = (f.angles[k] * Math.PI) / 180, [x, y] = this.px(Math.cos(a) * DOTS, Math.sin(a) * DOTS);
-      g.fillStyle = `rgb(${c.map((v) => Math.round(255 * Math.max(0.17, Math.min(1, v) ** (1 / 2.2)))).join()})`; g.beginPath(); g.arc(x, y, size, 0, 7); g.fill();
-      if (!f.chosen) return;
-      if (size > 11) { const light = c[0] * 0.21 + c[1] * 0.72 + c[2] * 0.07; g.fillStyle = light > 0.18 ? '#000' : '#fff'; g.fillText(String(k), x, y + 1); }
-      const on = f.chosen.has(k); g.lineWidth = on ? 4.5 : 1.5; g.strokeStyle = on ? '#fff' : 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(x, y, size + (on ? 1 : 0), 0, 7); g.stroke();
-    });
+    this.angles = f.angles; this.choosing = !!f.chosen; this.toggleAttribute('ring', this.choosing);
+    if (f.chosen) this.ring(g, f, f.chosen);
     for (const on of [false, true]) for (const m of f.marks) if (m.on === on) {
       const [x, y] = this.px(m.x, m.y); g.beginPath(); g.arc(x, y, on ? 13 : 8, 0, 7); g.fillStyle = m.color; g.fill();
       g.lineWidth = on ? 4 : 2.5; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = 1.5; g.strokeStyle = 'rgba(0,0,0,.7)'; g.beginPath(); g.arc(x, y, on ? 15.5 : 9.5, 0, 7); g.stroke();
@@ -161,6 +155,18 @@ export class SandView extends LitElement {
     const [x, y] = this.px(f.bx, f.by), shine = g.createRadialGradient(x - 4, y - 5, 1, x, y, 12);
     shine.addColorStop(0, '#fff'); shine.addColorStop(0.35, '#c4c8ce'); shine.addColorStop(1, '#5d626a');
     g.fillStyle = shine; g.beginPath(); g.arc(x, y, 11, 0, 7); g.fill();
+  }
+
+  /** The LEDs around the sand, with their numbers, to choose from. */
+  private ring(g: CanvasRenderingContext2D, f: Frame, chosen: ReadonlySet<number>) {
+    const size = Math.min(24, (Math.PI * DOTS * R) / f.leds.length * 0.86);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `600 ${Math.round(size * 0.92)}px system-ui, sans-serif`;
+    f.leds.forEach((c, k) => {
+      const a = (f.angles[k] * Math.PI) / 180, [x, y] = this.px(Math.cos(a) * DOTS, Math.sin(a) * DOTS);
+      g.fillStyle = `rgb(${c.map((v) => Math.round(255 * Math.max(0.17, Math.min(1, v) ** (1 / 2.2)))).join()})`; g.beginPath(); g.arc(x, y, size, 0, 7); g.fill();
+      if (size > 11) { const light = c[0] * 0.21 + c[1] * 0.72 + c[2] * 0.07; g.fillStyle = light > 0.18 ? '#000' : '#fff'; g.fillText(String(k), x, y + 1); }
+      const on = chosen.has(k); g.lineWidth = on ? 4.5 : 1.5; g.strokeStyle = on ? '#fff' : 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(x, y, size + (on ? 1 : 0), 0, 7); g.stroke();
+    });
   }
 
   /** The sand once the line is drawn as far as sample `to`, in even light: a square picture, `side` pixels wide. */
