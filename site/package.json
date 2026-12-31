@@ -9,7 +9,9 @@
     "drawings": "python3 drawings/make.py",
     "build": "tsc --noEmit && vite build && npm run editor",
     "editor": "cd ../thrl-converter && vite build --outDir ../site/dist/editor --emptyOutDir",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:drawings": "vite build --config vite.check.ts",
+    "files": "npm run check:drawings && rm -rf files && node dist-check/check.mjs publish ${DRAWINGS:-../../thrl-drawings/drawings} files"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-mono": "^6.0.1",

@@ -1,0 +1,10 @@
+[Unit]
+Description=Look for newly approved drawings every five minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=5min
+RandomizedDelaySec=30
+
+[Install]
+WantedBy=timers.target

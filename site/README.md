@@ -15,7 +15,21 @@ One static page, Lit 3 and TypeScript, with the light editor under `editor/`. It
 - `src/light-walk.ts`: a finished drawing and a lamp to walk around it.
 - Colors: at the top of `src/site.css`, for each field of the page, in light and dark. The editor keeps its own.
 
-The gallery of shared drawings isn't built. It has its place in the page under "A place to share drawings".
+- `drawings/index.html`, `src/directory.ts`: the directory of shared drawings, at `/drawings/`. See below.
+
+## Shared drawings
+
+People send them to [thrl-drawings](https://github.com/mattbaylor/thrl-drawings) as pull requests. What is merged there is approved.
+
+- `shared/`: the check, one program for both places that run it: that repository's workflow and this website's server. `npm run check:drawings` makes
+  `dist-check/check.mjs`, which needs only Node. The licenses and the sentence about each are in `shared/licenses.ts`, and in that repository's README.
+- The server fetches the merged files every five minutes, checks them again and serves the good ones under `/files/`, with an `index.json` made from their own
+  header lines. It checks again because a pull request can change the check that runs on it. `deploy/drawings/install.sh user@host` sets that up.
+- `index.json` is a list like the one a table gives of its own files, plus what each file says of itself. Any page may read it and the files, so a table's page can offer them later.
+- The page searches in the index, and reads a file itself when its card comes into view, to draw its picture. The card, the picture and the search come from the shared parts in `thrl-converter`.
+- The editor may not fetch anything, so the directory hands it a file through the browser: `thrl-converter/src/ui/handed.ts`.
+
+To see the directory here, or to look at a drawing before you approve it: `DRAWINGS=../../thrl-drawings/drawings npm run files`, then `npm run dev` and `/drawings/`.
 
 ## Putting it on a server
 

@@ -3,6 +3,7 @@
 #@ by: thrl.ing
 #@ about: "Lines from side to side that climb over two hills, while a low sun swings from side to side"
 #@ tags: landscape, lines
+#@ license: CC-BY-4.0
 #@ leds: 43
 #@ points: 4186
 #@ light[562]{point,leds,color,level,fade}:

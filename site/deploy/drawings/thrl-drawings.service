@@ -1,0 +1,22 @@
+[Unit]
+Description=Fetch and check the approved drawings for the website
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/thrl-drawings/fetch.sh https://github.com/mattbaylor/thrl-drawings.git
+User=thrl-drawings
+StateDirectory=thrl-drawings
+StateDirectoryMode=0755
+TimeoutStartSec=300
+MemoryMax=400M
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=

@@ -3,6 +3,7 @@
 #@ by: thrl.ing
 #@ about: "Night turns into morning from one side"
 #@ tags: spiral, short
+#@ license: CC-BY-4.0
 #@ leds: 43
 #@ points: 900
 #@ light[5]{point,leds,color,level,fade}:

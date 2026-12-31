@@ -34,3 +34,4 @@ sdkconfig
 sdkconfig.old
 out/
 .DS_Store
+/site/files/

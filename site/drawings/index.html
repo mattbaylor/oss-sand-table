@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drawings for sand tables · {{name}}</title>
+<meta name="description" content="Drawings for sand tables, with their light. Watch one draw, open it in the editor, or download it for your table.">
+<meta property="og:title" content="Drawings for sand tables · {{name}}">
+<meta property="og:url" content="{{address}}drawings/">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/src/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="sun"><div class="wrap bar">
+  <a class="mark" href="../"><svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="17" cy="17" r="15"/><path d="M17 17c1-2 4-1 4 2s-4 5-7 3-4-7-1-10 9-3 12 1 2 7 1 9"/></svg>{{name}}</a>
+  <nav aria-label="Pages"><a href="#send">Send one in</a><a href="../editor/index.html">Light editor</a><a href="{{drawings}}">GitHub</a></nav>
+</div></header>
+<main id="main">
+  <section class="sun head"><div class="wrap"><h1>Drawings</h1>
+    <p class="lead">Open one to watch it draw with its light. Take it into the editor, or download it and add it on your table’s own page.</p></div></section>
+  <section class="shelf"><div class="wrap"><shared-drawings></shared-drawings></div></section>
+  <section class="coral" id="send"><div class="wrap two">
+    <div><h2>Send one in</h2><p class="go"><a class="main" href="{{drawings}}/upload/main/drawings">Upload on GitHub</a></p><p>You need a free GitHub account. There are no accounts here.</p></div>
+    <div>
+      <ol>
+        <li>Open your drawing in <a href="../editor/index.html">the editor</a>. On the Save tab, fill in the title, your name, some tags and a license, and save it as a <code>.{{extension}}</code> file.</li>
+        <li>Upload it on GitHub and propose the change.</li>
+        <li>A person starts the check, which says what to fix, if anything, and then looks at the drawing. That can take a while: it’s one person, in spare time.</li>
+        <li>Once it’s approved, it shows up here within minutes.</li>
+      </ol>
+      <p>Send only what you made yourself, or what you may share. The approved files are <a href="{{drawings}}">all on GitHub</a>, and so are the full instructions.</p>
+    </div>
+  </div></section>
+  <section id="licenses"><div class="wrap two">
+    <div><h2>Which license?</h2><p style="margin-top:14px">You pick one for each drawing. It says what others may do with it.</p></div>
+    <license-choice></license-choice>
+  </div></section>
+</main>
+<footer class="quest end"><div class="wrap">
+  <p>Each drawing belongs to the person who made it, under the license it names. The code of this page is under the <a href="{{files}}/LICENSE">GNU General Public License, version 3</a>.</p>
+  <p>Everything here comes as it is, without any warranty, to the extent the law allows. You use it at your own risk. Copyright © 2026 Matt Baylor.</p>
+</div></footer>
+<noscript><p class="wrap">This page needs JavaScript to read the drawings. The files are also <a href="{{drawings}}">on GitHub</a>.</p></noscript>
+<script type="module" src="/src/directory.ts"></script>
+</body>
+</html>
