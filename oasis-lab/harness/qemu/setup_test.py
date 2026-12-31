@@ -90,7 +90,7 @@ img = f"setup-{NAME}.tmp"; shutil.copy(OUT + "locked.bin", OUT + img)
 with Table(PORT, NAME, 3500, IMG=img, KEEP="1", **env) as t:
     ck = t.check; t.up(); t.login(); b = t.call("GET", "/bench")[1]; ck("a new table is locked and knows nothing", not b["unlocked"] and not b["ready"] and not b["known"], b)
     ck("so it can't unlock, home, or begin with the ball just anywhere", [t.call("POST", p)[0] for p in ("/bench/unlock", "/home", "/bench/setup?ball=left", "/bench/setup?ball=", "/bench/answer?no=0&is=yes", "/bench/light?led=1")] == [409, 409, 409, 400, 409, 409])
-    T = time.time(); ck("starts", t.call("POST", "/bench/setup?ball=out")[0] == 200); b, asked, low = person(t, stop_at=7 if CASE == "stop" else None); print(f"'{mine(b)}' after {(time.time() - T) / 60:.0f} minutes, {b and b['circles']} circles; elbow at most {-low:.0f} steps past the middle")
+    T = time.time(); ck("starts", t.call("POST", "/bench/setup?ball=out")[0] == 200); b, asked, low = person(t, stop_at=11 if CASE == "stop" else None); print(f"'{mine(b)}' after {(time.time() - T) / 60:.0f} minutes, {b and b['circles']} circles; elbow at most {-low:.0f} steps past the middle")
     ck("never as far as the catch", low > -CATCH and not t.catch(), round(low))
     if CASE == "stop":
         ck("Stop ends it, and nothing is wrong", b["result"] == "stopped" and t.call("GET", "/status")[1]["fault"] == "" and not b["unlocked"], b); ck("it knows the way back out", b["known"]); now = last(t)["e"]; time.sleep(1)
@@ -101,7 +101,7 @@ with Table(PORT, NAME, 3500, IMG=img, KEEP="1", **env) as t:
         ck("all lights as before", t.call("GET", "/status")[1]["state"] == "idle"); time.sleep(4); n = time.time(); ck("homes by itself afterwards", t.call("POST", "/home")[0] == 200 and t.wait("/status", lambda s: s["state"] == "homing", 5) and t.wait("/status", lambda s: s["state"] != "homing", 120)["state"] == "idle"); ck("to the same middle", abs(last(t)["e"] - e) <= 6, round(last(t)["e"], 1))
         t.call("PUT", "/files/x.thr", b"0 0\n0 0.8\n"); t.call("POST", "/led?mode=follow&width=20&bright=1&color=ffffff"); t.call("POST", "/play?file=x.thr"); time.sleep(3); t.wait("/status", lambda s: not s["playing"], 200); time.sleep(1.5); r, a = ball(t); d, _ = lit(t); ck("the ring knows where the ball is", off(d, a) <= ONE + 1, (round(d), round(a)))
         ck("the owner may lock and unlock", [t.call("POST", "/bench/" + p)[0] for p in ("lock", "unlock")] == [200, 200]); t.call("DELETE", "/files/x.thr"); ck("never as far as the catch, in all of it", not t.catch())
-        if GOOD: t.call("POST", "/home"); time.sleep(3)         # cut off while it moves, so that the image holds no resting place: the other tests start the arm elsewhere
+        if GOOD: ck("the ring back where the other tests expect it", t.call("POST", "/lights_at?deg=308")[0] == 200); t.call("POST", "/home"); time.sleep(3)         # cut off while it moves, so that the image holds no resting place: the other tests start the arm elsewhere
     elif CASE == "taps": ck("tapping gets nowhere", b["result"] != "done" and not b["unlocked"] and t.call("GET", "/status")[1]["fault"] == "", b["result"])
     else:
         s = t.call("GET", "/status")[1]; ck("it refuses this table, and says so", "this table" in b["result"] and not b["unlocked"] and s["fault"] == b["result"], b["result"]); ck("and stays locked", [t.call("POST", p)[0] for p in ("/bench/unlock", "/home")] == [409, 409])

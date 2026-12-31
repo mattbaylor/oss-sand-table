@@ -11,7 +11,7 @@ interface Question { title: string; help: string; answers: [string, string][]; a
 const yesNo = (yes: string, no: string): [string, string][] => [['yes', yes], ['no', no]];
 const QUESTIONS: Record<string, Question> = {
   light: { title: 'Which light is nearest the ball?', help: 'One light on the ring is white. Move it until it is the one nearest the ball.', answers: [['yes', 'This is the nearest']] },
-  together: { title: 'Did the light stay with the ball?', help: 'Both should have gone an eighth of the way round, in the same direction. The light may be one place off.', answers: yesNo('Yes, together', 'No') },
+  together: { title: 'Did the light stay with the ball?', help: 'Both should have gone round in the same direction, by the same amount. The light may be one place off.', answers: yesNo('Yes, together', 'No') },
   distance: { title: 'Is the ball as far from the edge as before?', help: 'The line it drew should follow the ring. It should not come closer to the middle or go further out.', answers: yesNo('Yes, the same', 'No') },
   size: { title: 'How big was that circle?', help: 'Compare it with the one the ball drew before it.', answers: [['smaller', 'Smaller'], ['still', 'The ball only turned in place'], ['bigger', 'Bigger']], again: true },
   pair: { title: 'Which of the two circles was bigger?', help: 'The ball drew two small circles, one after the other. They look alike when the middle is right, so look closely.', answers: [['first', 'The first'], ['same', 'They were the same'], ['second', 'The second']], again: true },
@@ -81,7 +81,7 @@ export class ArmSetup extends LitElement {
     const b = this.bench;
     const now = !b ? 'Asking the table…' : b.busy ? (b.ask ? '' : `${b.doing || 'Moving'}…`) : b.result === 'done' ? 'Done. The table knows its middle, and the arm is unlocked.' : b.result === 'stopped' ? 'Stopped. Nothing was changed.' : b.result && b.result !== 'scanned' ? `It ended: ${b.result}.` : '';
     return html`<p role="status">${now}</p>${this.wrong ? html`<p class="bad" role="alert">${this.wrong}</p>` : nothing}
-      ${!b ? nothing : b.ask in QUESTIONS && b.ask ? this.question(b) : b.busy ? html`<p class="dim">${b.circles ? `Circle ${b.circles}. One takes about 40 seconds.` : 'Keep your eyes on the ball.'}</p>` : this.begin(b)}
+      ${!b ? nothing : b.ask in QUESTIONS && b.ask ? this.question(b) : b.busy ? html`<p class="dim">${b.circles ? `Circle ${b.circles}. One takes about 40 seconds. If the ball leaves its circle, press Stop.` : 'Keep your eyes on the ball. If it leaves its circle, press Stop.'}</p>` : this.begin(b)}
       ${b?.busy ? html`<p><button id="stop-setup" @click=${() => this.send('/bench/stop')}>Stop the setup</button></p>` : nothing}`;
   }
 }

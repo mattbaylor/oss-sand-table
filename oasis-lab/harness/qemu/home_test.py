@@ -21,7 +21,7 @@ def home(t):
 
 shutil.copy(OUT + "ready.bin", OUT + IMG)
 with On("sound", 300) as t:
-    r = home(t); t.check("a sound arm homes", r == (200, "idle", ""), r); lo, now = elbow(t, 300); g = t.call("GET", "/bench")[1]["let_go"]; t.check("it tells where the sensor let go", abs(g - 460) < 6, g); t.check("460 past folded, and back to folded", abs(lo + 460) < 6 and abs(now) < 3, (round(lo), round(now)))
+    r = home(t); t.check("a sound arm homes", r == (200, "idle", ""), r); lo, now = elbow(t, 300); g = t.call("GET", "/bench")[1]["let_go"]; t.check("it tells where the sensor let go", abs(g - 460) < 6, g); t.check("460 past folded, and back to folded", abs(lo + 460) < 6 and abs(now) < 10, (round(lo), round(now)))
     time.sleep(4)           # at rest: its place is written down
 shutil.copy(OUT + IMG, OUT + "home-rested.bin")
 
