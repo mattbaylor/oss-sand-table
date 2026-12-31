@@ -17,76 +17,12 @@ export async function call(method: string, path: string, body?: object | Blob): 
 export const ask = async <T>(path: string): Promise<T> => (await call('GET', path)).json();
 export const tell = async <T = unknown>(path: string, body?: object): Promise<T> => (await call('POST', path, body)).json();
 
-/** "comet-wipe.thrl" as a person would write it. */
-export const nice = (file: string) => file.replace(/\.thrl?$/, '').replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
 /** A name the table takes: letters, digits, _ and -, at most 27 with the ending. Undefined when it isn't a drawing. */
 export function tableName(file: string): string | undefined {
   const end = /\.thrl?$/i.exec(file); if (!end) return undefined;
   const tidy = (s: string) => s.replace(/^-+|-+$/g, '');
   return (tidy(tidy(file.slice(0, end.index).replace(/[^A-Za-z0-9_-]+/g, '-')).slice(0, 27 - end[0].length)) || 'drawing') + end[0].toLowerCase();
 }
-export type Point = [number, number];
-/** The track of a .thr or .thrl file: theta and rho, a line each. */
-export function points(text: string): Point[] {
-  const out: Point[] = [];
-  for (const line of text.split('\n')) { const [t, r] = line.trim().split(/\s+/); if (r === undefined || t[0] === '#') continue; const p: Point = [Number(t), Number(r)]; if (p.every(Number.isFinite)) out.push(p); }
-  return out;
-}
-/** What a file asks of the ball: from a place on, a speed in percent of the one set, reached over so many points, and a rest there in ms. */
-export interface Pace { point: number; speed?: number; over: number; rest: number }
-const NUMBER = /^(?:0|[1-9]\d*)(?:\.\d+)?$/;
-/** The ball table of a .thrl file, read as the table itself does (format/THRL-1.1.md, sections 8 and 10). */
-export function paces(text: string, count: number): Pace[] {
-  const out: Pace[] = [], head = text.split(/\r?\n/); let cols: string[] | undefined, inside = false, at = 0, rested = -1;
-  if (head[0] !== '#@ thrl: 1') return out;
-  const cells = (s: string) => s.split(',').map((c) => c.trim().replace(/^"(.*)"$/, '$1'));
-  for (const line of head) {
-    if (!line.startsWith('#')) { if (line.trim()) break; continue; }
-    if (!line.startsWith('#@ ')) continue;
-    const row = /^#@ {3}(\S.*)$/.exec(line); if (/^#@ {2}/.test(line)) { if (!row || !inside || !cols) continue; } else inside = false;
-    const said = /^#@ points: *"?(\d+)"? *$/.exec(line); if (said && Number(said[1]) !== count) return [];
-    const h = /^#@ ball\[[^\]]*\]\{(.*)\}: *$/.exec(line); if (h && !cols) { cols = cells(h[1]); inside = cols.includes('point'); continue; }
-    if (!row || !cols) continue;
-    const c = cells(row[1]); if (c.length !== cols.length) continue;
-    const get = (name: string, lo: number, hi: number): number | undefined => { const v = c[cols!.indexOf(name)]; return v === undefined || v === 'null' ? undefined : NUMBER.test(v) && Number(v) >= lo && Number(v) <= hi ? Number(v) : NaN; };
-    const p = get('point', 0, count - 1), speed = get('speed', 1, 100), over = get('over', 0, 1e9) ?? 0, rest = get('rest', 0, 600000) ?? 0;
-    if (p === undefined || [p, speed ?? 0, over, rest].some(Number.isNaN)) continue;
-    at = Math.max(at, p); if (rest && at === rested) continue; if (rest) rested = at;
-    out.push({ point: at, speed, over, rest });
-  }
-  return out;
-}
-/** Between two points the table goes evenly in angle and in distance from the middle. */
-export function between(a: Point, b: Point, visit: (p: Point) => void) {
-  const n = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]) * 20, Math.abs(b[1] - a[1]) * 40)));
-  for (let i = 1; i <= n; i++) visit([a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]);
-}
-const RADIUS = 95.4, STEPS = 10240 / (2 * Math.PI), elbow = (r: number) => 2 * Math.asin(Math.min(1, r) * 0.97);
-/** Seconds from a place on the track to its end: the ball's speed or the joints' limit, whichever is slower (firmware, motion.c), and the file's own rests. */
-export function secondsLeft(track: readonly Point[], place: number, speed: number, pace: readonly Pace[] = []): number {
-  const joint = Math.max(200, speed * 20), first = Math.floor(place); let s = 0, next = 0, run = { from: 100, to: 100, at: 0, over: 0 };
-  const asked = (p: number) => { const u = run.over ? Math.min(1, (p - run.at) / run.over) : 1; return run.from + (run.to - run.from) * u; };
-  for (let i = first ? 0 : -1; i < track.length - 1; i++) {
-    for (; next < pace.length && pace[next].point <= i + 1; next++) { const p = pace[next]; if (p.speed) run = { from: asked(p.point), to: p.speed, at: p.point, over: p.over }; if (p.point >= place) s += p.rest / 1000; }
-    if (i < first) continue;
-    let o = track[i]; const share = Math.max(1, asked(i + 0.5)) / 100;
-    between(o, track[i + 1], (p) => {
-      const e = elbow(p[1]) - elbow(o[1]), way = Math.hypot(p[1] * Math.cos(p[0]) - o[1] * Math.cos(o[0]), p[1] * Math.sin(p[0]) - o[1] * Math.sin(o[0]));
-      s += Math.max((way * RADIUS) / (speed * share), (Math.max(Math.abs(e), Math.abs(p[0] - o[0] - e / 2)) * STEPS) / joint); o = p;
-    });
-  }
-  return s;
-}
-/** How long a whole drawing takes, short enough for a list. */
-export function runTime(seconds: number): string {
-  const m = Math.round(seconds / 60);
-  return m < 1 ? 'under a minute' : m < 60 ? `about ${m} min` : `about ${Math.floor(m / 60)} h ${m % 60} min`;
-}
-export function timeLeft(seconds: number): string {
-  const m = Math.round(seconds / 60);
-  return m < 1 ? 'less than a minute left' : m < 60 ? `about ${m} min left` : `about ${Math.floor(m / 60)} h ${m % 60} min left`;
-}
-
 export const form = css`
   * { box-sizing: border-box; }
   button, .button { min-height: 42px; } label { display: block; margin: 12px 0 4px; } input:not([type=checkbox], [type=range], [type=color]) { width: 100%; min-height: 42px; background: var(--field); border: 1px solid var(--edge); border-radius: 6px; padding: 5px 10px; }

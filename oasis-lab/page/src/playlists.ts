@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { css, html, LitElement, nothing } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
+import { titles, type Words, nice } from '@thrl/core/drawing';
+import { recall } from '@thrl/ui/shelf';
 import { base } from '@thrl/ui/style';
 import { fresh, type List } from './playlist-form';
 import './playlist-form';
-import { recall, titles, type Words } from './shelf';
-import { ask, form, nice, tell } from './table';
+import { ask, form, tell } from './table';
 
 /** Drawings to run one after another: make, change, play. */
 @customElement('table-playlists')
