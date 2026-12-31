@@ -22,7 +22,7 @@ One static page, Lit 3 and TypeScript, with the light editor under `editor/`. It
 People send them to [thrl-drawings](https://github.com/mattbaylor/thrl-drawings) as pull requests. What is merged there is approved.
 
 - `shared/`: the check, one program for both places that run it: that repository's workflow and this website's server. `npm run check:drawings` makes
-  `dist-check/check.mjs`, which needs only Node. The licenses and the sentence about each are in `shared/licenses.ts`, and in that repository's README.
+  `dist-check/check.mjs`, which needs only Node. The licenses and the sentence about each are in `../thrl-converter/src/core/licenses.ts`, and in that repository's README.
 - The server fetches the merged files every five minutes, checks them again and serves the good ones under `/files/`, with an `index.json` made from their own
   header lines. It checks again because a pull request can change the check that runs on it. `deploy/drawings/install.sh user@host` sets that up.
 - `index.json` is a list like the one a table gives of its own files, plus what each file says of itself. Any page may read it and the files, so a table's page can offer them later.
