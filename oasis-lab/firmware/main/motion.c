@@ -65,7 +65,7 @@ static volatile float mm_s = 6;       /* the motors allow 5 to 12 */
 static float joint_max = JOINT_MAX;     /* where it stands now; follows mm_s gently */
 static const char *volatile fault;
 static volatile bool doubt;
-static struct { float at, width; } win;         /* where the shoulder's mark shows */
+static struct { float at, width; } win;         /* where the shoulder's mark shows. Width 0: not known */
 static volatile bool unlocked;
 static volatile bool ready;             /* set up once, and nothing wrong seen since: the owner may lock and unlock as they like */
 static volatile int job;                /* 2 first setup, 4 scan */
@@ -113,7 +113,10 @@ static float lowest(void)
     return !sure || doubt ? -INFINITY : edge < 0 ? -fminf(PAST_END, PAST_MORE - edge) : -PAST_MAX;
 }
 
-/* The elbow's place, kept through a power cut, so that the first homing afterwards has a limit too.
+/* How far the shoulder stands from the middle of its mark: half a turn at most, either way. */
+static float from_mark(void) { return remainderf(pos[0] - win.at - win.width / 2, STEPS_REV); }
+
+/* The arm's place, kept through a power cut, so that the first homing afterwards has a limit too, and the short way to go.
  * It is only true while the arm stands still. So: written once the arm has come to rest and the coils are off, and wiped BEFORE
  * the coils come on again. A power cut in between finds nothing here, which is right: then we don't know. */
 #define NOWHERE INT16_MIN
@@ -122,11 +125,12 @@ static void note(int16_t at, int16_t in)          /* in: the same for a first se
     nvs_handle_t h;
     bool ok = nvs_open("oasis", NVS_READWRITE, &h) == ESP_OK;
     if (ok) {
-        ok = nvs_set_i16(h, "elbow", at) == ESP_OK && (at == NOWHERE || nvs_set_i16(h, "edge", lroundf(edge)) == ESP_OK) && nvs_set_i16(h, "in", in) == ESP_OK && nvs_commit(h) == ESP_OK;
+        int16_t turn = at != NOWHERE && win.width ? lroundf(from_mark()) : NOWHERE;
+        ok = nvs_set_i16(h, "elbow", at) == ESP_OK && nvs_set_i16(h, "shoulder", turn) == ESP_OK && (at == NOWHERE || nvs_set_i16(h, "edge", lroundf(edge)) == ESP_OK) && nvs_set_i16(h, "in", in) == ESP_OK && nvs_commit(h) == ESP_OK;
         nvs_close(h);
     }
     if (!ok) {
-        ESP_LOGE(TAG, "the elbow's place could not be saved");
+        ESP_LOGE(TAG, "the arm's place could not be saved");
     }
     noted = at != NOWHERE || in;              /* also when it failed: the next move then tries to wipe it again */
 }
@@ -184,7 +188,7 @@ static void energize(bool on)
 static bool lost(void)
 {
     static int bad;
-    float d = fabsf(remainderf(pos[0] - win.at - win.width / 2, STEPS_REV)) - win.width / 2;
+    float d = fabsf(from_mark()) - win.width / 2;
     bool high = gpio_get_level(PIN_HOME);
     bad = (high && d >= MARGIN) || (!high && d < -MARGIN) ? bad + 1 : 0;
     if (bad < LOST_MS * HZ / 1000) {
@@ -319,7 +323,27 @@ static const char *elbow_returns(void)
  * The order matters. Before the elbow goes in, the shoulder steps have seen the sensor go off, on, off and on again. So a sensor
  * that is dead or stuck is found while nothing can break yet. Keep those checks in front of the elbow move. */
 static float let_go;            /* where that was, in the count of the moment */
-static const char *find_marks(void)
+
+/* When the arm's place is known: first the elbow outwards, then the shoulder the short way to its mark.
+ *
+ * WHY THE BALL GOES OUT FIRST. The elbow's belt runs over the shoulder. If one of the motors sticks while the shoulder turns, the elbow is folded or
+ * opened by a fifth of that turn, and the sensor can't tell. The short way is half a turn at most, so 1024 steps for the elbow. From CLEAR that
+ * ends 384 past the middle, and the catch is at 494 or more, whichever motor sticks and whichever way the shoulder goes. From the middle it would
+ * end far beyond. It costs a short line in the sand. DON'T make CLEAR smaller to be rid of it. */
+#define CLEAR 640.0f            /* 19 mm from the middle */
+static const char *to_mark(void)
+{
+    if ((elbow() < CLEAR && jog(1, CLEAR - elbow(), SEEK, -1)) || jog(0, -from_mark(), SEEK, -1)) {
+        return "stopped";
+    }
+    if (!gpio_get_level(PIN_HOME)) {        /* a motor stuck, or a person turned the arm. No search from here: that could be another whole turn */
+        return "the arm isn't where it was left. If it was moved by hand, start again";
+    }
+    return jog(0, -700, SEEK, 0) == 1 ? NULL : "home sensor stuck on";
+}
+
+/* When it isn't known: up to a whole turn until the mark shows. Nothing here helps against a motor that sticks. */
+static const char *search_mark(void)
 {
     if (jog(1, 160, SEEK, -1)) {
         return "stopped";
@@ -327,8 +351,14 @@ static const char *find_marks(void)
     if (gpio_get_level(PIN_HOME) && jog(0, -700, SEEK, 0) != 1) {
         return "home sensor stuck on";
     }
-    if (jog(0, STEPS_REV * 1.1f, SEEK, 1) != 1) {
-        return "home sensor never seen";
+    return jog(0, STEPS_REV * 1.1f, SEEK, 1) == 1 ? NULL : "home sensor never seen";
+}
+
+static const char *find_marks(void)
+{
+    const char *err = sure && !doubt && win.width ? to_mark() : search_mark();
+    if (err) {
+        return err;
     }
     if (jog(0, -100, SEEK, -1) != 0 || gpio_get_level(PIN_HOME)) {
         return "home sensor did not clear";
@@ -1013,7 +1043,12 @@ void motion_init(void)
                 int16_t was = 0;
                 nvs_get_i16(h, "edge", &was);
                 edge = was;
-                pos[1] = at;            /* the shoulder counts from 0, so elbow() is this */
+                if (nvs_get_i16(h, "shoulder", &was) == ESP_OK && was != NOWHERE) {
+                    pos[0] = was;
+                    win.at = -89;       /* its middle at 0. The next homing measures it */
+                    win.width = 178;
+                }
+                pos[1] = at + COUPLE * pos[0];
                 sure = true;
             }
         }

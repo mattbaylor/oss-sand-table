@@ -48,7 +48,11 @@ until the first setup has been done again. `lowest()` and `refuse()` in `motion.
 | At the end of the first setup, when a person has found the middle | After a power cut while the arm was moving |
 | After a power cut at rest: the place is saved two seconds after the arm stops, and wiped before it moves again | After a fault, or a run faster than 15 mm/s, because the elbow may have slipped |
 
-If someone turns the arm by hand while the power is off, the saved place is wrong. Turned outwards, homing stops early and locks the arm for nothing: do the first setup again.
+**When it knows where the arm is, homing brings the ball out to 19 mm first** and then turns the shoulder the short way to its mark. That leaves a short line in the sand. It is there because a motor that
+sticks while the shoulder turns makes the elbow fold: from the middle that could reach the catch, from 19 mm out it can't (`to_mark()` in `motion.c`). If the mark isn't there, it stops and says that the arm isn't
+where it was left. Starting again then searches a whole turn.
+
+If someone turns only the elbow by hand while the power is off, the saved place is wrong. Turned outwards, homing stops early and locks the arm for nothing: do the first setup again.
 Turned inwards, the limit comes later than it should, and the sensor has to do its work.
 
 ## What we rely on, and who else says so
@@ -113,7 +117,7 @@ Smooth the sand, open Settings, Arm, "Set up the arm", and answer what the page 
   **A jammed elbow may go unnoticed until the next homing.**
 - **If a motor sticks while the shoulder turns, the elbow folds or opens by itself,** because its belt runs over the shoulder: 2,048 steps for each whole turn, so the catch
   can be reached within a quarter of a turn when the ball is near the middle. The sensor sees it too late. In the first setup's first circle the questions after each half catch it, starting halfway out.
-  In later circles, in homing and in a drawing nothing does. The page asks the person to press Stop if the ball leaves its circle.
+  Homing brings the ball out first when it knows where the arm is. In later circles, in a drawing near the middle, and in homing after a power cut in motion or a fault, nothing helps. The page asks the person to press Stop if the ball leaves its circle.
   The motor drivers can't help: the pin map says DRV8833, and [that chip](https://www.ti.com/lit/ds/symlink/drv8833.pdf) reports only too much current and too much heat, on a pin we don't know to be wired.
 - Until noticed, a jammed motor hums at the current its driver allows.
 - The emulated arm has no friction, inertia, or belt stretch, so missed steps at speed only show on the real table.
