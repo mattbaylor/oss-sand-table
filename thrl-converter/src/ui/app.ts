@@ -14,7 +14,7 @@ import type { LightTimeline } from './light-timeline';
 import type { Mark, SandView } from './sand-view';
 import { Track } from './track';
 import { base } from './style';
-import './theme';
+import { sun } from './theme';
 import './sand-view';
 import './light-panel';
 import './light-timeline';
@@ -63,7 +63,7 @@ export class ThrlApp extends LitElement {
   private held = false; private slid?: { light: Light; picked: Picked };
   private tick = 0; private spot = -1; private ghosted = false;
 
-  static override styles = [base, css`
+  static override styles = [base, sun, css`
     :host { display: grid; grid-template-rows: auto 1fr; min-height: 100vh; }
     header.bar { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; } h1 { font-size: 17px; margin: 0; font-weight: 600; flex: 1; min-width: 180px; } h1 span { color: var(--dim); font-weight: 400; }
     main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; } .stage { padding: 14px 20px; display: grid; align-content: start; justify-items: center; }
@@ -296,7 +296,7 @@ export class ThrlApp extends LitElement {
   // ---- what you see ----
   override render() {
     const d = this.doc;
-    return html`<header class="bar"><h1>${d ? html`${d.info.title || d.file}` : html`Sand and light <span>.thr and .svg to .thrl</span>`}</h1>
+    return html`<header class="bar sun"><h1>${d ? html`${d.info.title || d.file}` : html`Sand and light <span>.thr and .svg to .thrl</span>`}</h1>
         ${d ? html`<button @click=${this.undo} ?disabled=${!this.past.length}>Undo</button><button @click=${this.redo} ?disabled=${!this.next.length}>Redo</button><button @click=${(e: Event) => ((e.currentTarget as HTMLElement).nextElementSibling as HTMLInputElement).click()}>Open another</button><input type="file" accept=".thr,.thrl,.svg,.txt,.json" @change=${this.chosen}>` : nothing}</header>
       <main class=${d && this.tab === 'light' && !this.trial ? 'lit' : ''}>${d ? html`<section class="stage">${this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing}<sand-view @pick=${this.pick} @led=${this.led}></sand-view>${this.tab === 'light' && !this.trial ? nothing : this.controls()}</section><aside>${this.trial ? this.trying(this.trial) : html`
         <nav aria-label="Parts of the editor">${([['arm', 'Drawing'], ['light', 'Light'], ['save', 'Save']] as const).map(([k, l]) => html`<button aria-current=${this.tab === k ? 'true' : nothing} @click=${() => { this.finishTouch(); this.tab = k; if (k === 'light' && this.room > 0.3) this.room = 0.25; }}>${l}</button>`)}</nav>

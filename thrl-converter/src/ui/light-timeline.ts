@@ -116,19 +116,19 @@ export class LightTimeline extends LitElement {
     this.seen = head;
     this.paint(dpr);
     const g = c.getContext('2d')!, h = this.row, show = this.rows.slice(this.top, this.top + this.fits); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
-    g.fillStyle = '#121316'; g.fillRect(0, 0, W, H); g.drawImage(this.strip, GUTTER, TOP, this.span, this.high);
+    g.fillStyle = '#140b2e'; g.fillRect(0, 0, W, H); g.drawImage(this.strip, GUTTER, TOP, this.span, this.high);
     g.font = '11px system-ui, sans-serif'; g.textBaseline = 'middle';
     // ruler
     const steps = [50, 25, 10, 5, 2, 1, 0.5, 0.2, 0.1, 0.05, 0.02, 0.01], by = steps.filter((s) => (s / 100 / w) * this.span >= 52).pop() ?? 50; g.textAlign = 'center';
-    for (let q = Math.ceil((this.from * 100) / by); q * by <= this.to * 100 + 1e-9; q++) { const x = GUTTER + ((q * by) / 100 - this.from) / w * this.span; g.fillStyle = '#a5a29a'; g.fillText(`${+(q * by).toFixed(2)}%`, Math.min(W - 16, x), 9); g.fillStyle = '#858a93'; g.fillRect(x, 17, 1, 7); }
+    for (let q = Math.ceil((this.from * 100) / by); q * by <= this.to * 100 + 1e-9; q++) { const x = GUTTER + ((q * by) / 100 - this.from) / w * this.span; g.fillStyle = '#c9bfec'; g.fillText(`${+(q * by).toFixed(2)}%`, Math.min(W - 16, x), 9); g.fillStyle = '#9a86e0'; g.fillRect(x, 17, 1, 7); }
     g.fillStyle = '#7fb2ff'; for (const p of this.stops) { const x = this.x(p); if (x >= GUTTER && x <= W) g.fillRect(x - 1, 17, 3, 7); }
     // row names
     g.textAlign = 'right'; const every = Math.max(1, Math.ceil(12 / h));
-    show.forEach((k, i) => { const y = TOP + (i + 0.5) * h, on = this.leds.has(k); if (on) { g.fillStyle = '#e3c48f'; g.fillRect(GUTTER - 5, TOP + i * h, 4, Math.max(1, h - 0.6)); } if (i % every === 0) { g.fillStyle = on ? '#ece7dd' : '#8b9099'; g.fillText(String(k), GUTTER - 9, y); } });
+    show.forEach((k, i) => { const y = TOP + (i + 0.5) * h, on = this.leds.has(k); if (on) { g.fillStyle = '#ffc61a'; g.fillRect(GUTTER - 5, TOP + i * h, 4, Math.max(1, h - 0.6)); } if (i % every === 0) { g.fillStyle = on ? '#f3efff' : '#a99fd0'; g.fillText(String(k), GUTTER - 9, y); } });
     // picked keyframes
     if (count(this.picked)) show.forEach((k, i) => { const s = this.picked.get(k); if (s) for (const at of s) { const x = this.x(at); if (x >= GUTTER - 4 && x <= W) this.gem(g, x, TOP + (i + 0.5) * h, Math.max(4.6, Math.min(7, h / 2 + 1)), '#ffd84d', '#000', this.light[k].find((f) => f.at === at)?.fade); } });
-    if (this.box) { const b = this.box; g.fillStyle = 'rgba(227,196,143,.16)'; g.strokeStyle = '#e3c48f'; g.lineWidth = 1; g.fillRect(b.x, b.y, b.x1 - b.x, b.y1 - b.y); g.strokeRect(b.x, b.y, b.x1 - b.x, b.y1 - b.y); }
-    const x = this.x(this.place); if (x >= GUTTER - 1 && x <= W) { g.fillStyle = '#ff5b4a'; g.fillRect(x - 0.75, 12, 1.5, H); g.beginPath(); g.moveTo(x - 6, 12); g.lineTo(x + 6, 12); g.lineTo(x, 20); g.fill(); }
+    if (this.box) { const b = this.box; g.fillStyle = 'rgba(255,198,26,.16)'; g.strokeStyle = '#ffc61a'; g.lineWidth = 1; g.fillRect(b.x, b.y, b.x1 - b.x, b.y1 - b.y); g.strokeRect(b.x, b.y, b.x1 - b.x, b.y1 - b.y); }
+    const x = this.x(this.place); if (x >= GUTTER - 1 && x <= W) { g.fillStyle = '#ff5f70'; g.fillRect(x - 0.75, 12, 1.5, H); g.beginPath(); g.moveTo(x - 6, 12); g.lineTo(x + 6, 12); g.lineTo(x, 20); g.fill(); }
   }
   private seen = -1;
   /** A diamond fades in; a square jumps. */
@@ -144,7 +144,7 @@ export class LightTimeline extends LitElement {
     show.forEach((k, i) => {
       const f = this.light[k]; if (this.done.rows[i] === f) return; this.done.rows[i] = f;
       places ??= Array.from({ length: Math.ceil(W / step) }, (_, q) => this.ruler.place((this.from + ((q + 0.5) * step / W) * (this.to - this.from)) * this.ruler.length));
-      const y = Math.round(i * h), rh = Math.max(1, Math.round((i + 1) * h) - y - (h > 8 ? 1 : 0)); g.fillStyle = k % 2 ? '#1b1d20' : '#202327'; g.fillRect(0, y, W, rh);
+      const y = Math.round(i * h), rh = Math.max(1, Math.round((i + 1) * h) - y - (h > 8 ? 1 : 0)); g.fillStyle = k % 2 ? '#1b1040' : '#221550'; g.fillRect(0, y, W, rh);
       if (f.length) places.forEach((p, q) => { const c = lightAt(f, p, this.ruler); if (c[0] + c[1] + c[2] > 0.002) { g.fillStyle = `rgb(${c.map((v) => Math.round(255 * Math.min(1, v) ** (1 / 2.2))).join()})`; g.fillRect(q * step, y, step, rh); } });
       const xs = f.map((x) => ((this.x(x.at) - GUTTER) * dpr)), r = Math.max(2.4, Math.min(5.5, (h / dpr) / 2 - 0.4)) * dpr; let last = -99;
       f.forEach((x, q) => { if (xs[q] < -r || xs[q] > W + r || xs[q] - last < r * 0.8) return; last = xs[q]; g.save(); g.beginPath(); g.rect(0, y, W, rh); g.clip(); this.gem(g, xs[q], y + rh / 2, r, '#f4f1ea', 'rgba(0,0,0,.8)', x.fade); g.restore(); });
