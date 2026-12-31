@@ -3,6 +3,7 @@
 #@ by: thrl.ing
 #@ about: "One circle, drawn sixty times while its center travels around the table"
 #@ tags: circles, geometric
+#@ license: CC-BY-4.0
 #@ leds: 43
 #@ points: 6601
 #@ light[958]{point,leds,color,level,fade}:

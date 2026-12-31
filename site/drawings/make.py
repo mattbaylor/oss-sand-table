@@ -44,7 +44,7 @@ def rows(point, fade, levels, colors, was=None):
 
 def write(name, title, about, tags, track, light, ball=()):
     n = len(track)
-    head = ["#@ thrl: 1", f"#@ title: {title}", "#@ by: thrl.ing", f'#@ about: "{about}"', f"#@ tags: {tags}", f"#@ leds: {LEDS}", f"#@ points: {n}",
+    head = ["#@ thrl: 1", f"#@ title: {title}", "#@ by: thrl.ing", f'#@ about: "{about}"', f"#@ tags: {tags}", "#@ license: CC-BY-4.0", f"#@ leds: {LEDS}", f"#@ points: {n}",
             f"#@ light[{len(light)}]{{point,leds,color,level,fade}}:", *[f"#@   {r}" for r in light]]
     if ball: head += [f"#@ ball[{len(ball)}]{{point,speed,over,rest}}:", *[f"#@   {r}" for r in ball]]
     (OUT / f"{name}.{EXT}").write_text("\n".join(head + [f"{t:.4f} {r:.4f}" for t, r in track]) + "\n")

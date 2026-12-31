@@ -3,6 +3,7 @@
 #@ by: thrl.ing
 #@ about: "Rings of petals, each turned a little from the one inside it"
 #@ tags: flower, spiral, warm
+#@ license: CC-BY-4.0
 #@ leds: 43
 #@ points: 5100
 #@ light[794]{point,leds,color,level,fade}:

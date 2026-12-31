@@ -3,6 +3,7 @@
 #@ by: thrl.ing
 #@ about: "A spiral with ripples in it, lit by a sun that keeps going around"
 #@ tags: spiral, calm, wipe
+#@ license: CC-BY-4.0
 #@ leds: 43
 #@ points: 5200
 #@ light[1109]{point,leds,color,level,fade}:

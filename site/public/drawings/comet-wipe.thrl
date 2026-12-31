@@ -3,6 +3,7 @@
 #@ by: thrl.ing
 #@ about: "A tight spiral that levels the sand, with a comet of light beside the ball"
 #@ tags: wipe, spiral, comet
+#@ license: CC-BY-4.0
 #@ leds: 43
 #@ points: 1599
 #@ light[1911]{point,leds,color,level,fade}:
