@@ -95,6 +95,7 @@ typedef struct {
     char result[160];
 } bench_t;
 bench_t motion_bench(void);
+int motion_input(int i, uint32_t n[3], float (*at)[3]);        /* the two unknown inputs: see motion.c */
 bool motion_known(void);
 bool motion_setup(bool as_left);                /* false: the ball is at least halfway out. true: nothing was taken apart, and it is where we left it */
 bool motion_light(int led);                     /* first question only: light this LED instead */
