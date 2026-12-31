@@ -3,13 +3,14 @@
 """Goes through the emulated table as a person would, with no more to go by than the window shows. Start the container first. It ends with a new table.
 test.py             everything. The first setup of the arm takes half an hour
 test.py quick       without that setup, two minutes
-test.py FAULT       the setup on a table with that fault, such as jam1:900: it must be refused. The faults are in run.py
+test.py FAULT       the setup on a table with that fault, such as jam1:300: it must be refused. The faults are in run.py
+TABLE_SEED picks the table. With 4711 the ball starts far out, with 9 near the middle, where a stuck elbow reaches its catch sooner.
 WINDOW_PORT and TABLE_PORT as in compose.yaml."""
 import http.client, json, math, os, sys, threading, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../harness/qemu"))
 import table
 from table import PASSWORD, Table
-W, P, ONE = int(os.environ.get("WINDOW_PORT", 8480)), int(os.environ.get("TABLE_PORT", 8443)), 360 / 43
+SEED = int(os.environ.get("TABLE_SEED") or 4711); W, P, ONE = int(os.environ.get("WINDOW_PORT", 8480)), int(os.environ.get("TABLE_PORT", 8443)), 360 / 43
 def off(a, b): return abs((a - b + 180) % 360 - 180)
 
 class Seen(Table):
@@ -74,11 +75,11 @@ def sign_in(t):
 t = Seen(); ck = t.check; ck("the window shows the table", t.until(lambda: t.about and t.about["on"])); J = {"Content-Type": "application/json"}
 ck("other sites get nothing", [raw("GET", "/see", Host="evil.example"), raw("POST", "/power", "{}", Host="evil.example", **J), raw("POST", "/power", "{}", Origin="http://evil.example", **J), raw("POST", "/power", "{}", Origin="null", **J), raw("POST", "/power", "{}")] == [403] * 5)
 ck("nonsense is refused", [raw("POST", "/new", '{"seed":-1}', **J), raw("POST", "/break", '{"fault":"x"}', **J), raw("POST", "/button", '{"seconds":60}', **J), raw("POST", "/power", "[]", **J), raw("POST", "/power", " " * 2000, **J), raw("GET", "/../run.py")] == [400] * 4 + [413, 404] and t.about["on"])
-ck("a new table", t.do("/new", seed=4711) == 200 and t.until(lambda: t.about["seed"] == 4711 and t.about["on"])); t.ring.clear(); t.cookie = t.c = None; was = t.about["measures"]; sign_in(t)
+ck("a new table", t.do("/new", seed=SEED) == 200 and t.until(lambda: t.about["seed"] == SEED and t.about["on"])); t.ring.clear(); t.cookie = t.c = None; was = t.about["measures"]; sign_in(t)
 HOW = (sys.argv + [""])[1]
 if HOW not in ("", "quick"):
     t.do("/break", fault=HOW); ck("it is broken, and on", t.until(lambda: t.about["fault"] == HOW and t.about["on"])); t.c = None; t.up(); t.login(); ck("the setup starts", t.call("POST", "/bench/setup?ball=out")[0] == 200); b = person(t)
-    ck("the setup refuses this table, and says so", b and "this table" in b["result"] and not b["unlocked"], b); ck("the elbow stayed away from its catch", not t.about["caught"]); t.name = "emulated table with " + HOW; t.result(); sys.exit(bool(t.bad))
+    s = t.call("GET", "/status")[1]; ck("the setup refuses this table, says why, and stays locked", b and b["result"] not in ("done", "stopped") and s["fault"] == b["result"] and not b["unlocked"], (b["result"], s["fault"])); ck("the elbow stayed away from its catch", not t.about["caught"]); t.name = "emulated table with " + HOW; t.result(); sys.exit(bool(t.bad))
 if not HOW:
     T = time.time(); ck("the setup starts", t.call("POST", "/bench/setup?ball=out")[0] == 200); b = person(t); print(f"'{b and b['result']}' after {(time.time() - T) / 60:.0f} minutes")
     ck("the setup finds the middle and unlocks", b and b["result"] == "done" and b["unlocked"], b); ck("the ball is in the middle", t.at()[0] < 1, t.at()); ck("and the elbow never came near its catch", not t.about["caught"])
@@ -89,4 +90,4 @@ if not HOW:
     t.call("POST", "/home"); t.wait("/status", lambda s: s["state"] == "homing", 5); ck("it finds the middle by itself", t.wait("/status", lambda s: s["state"] != "homing", 120)["state"] == "idle" and t.until(lambda: t.at()[0] < 1, 3), t.at())
 t0 = time.time(); ck("the button is held", t.do("/button", seconds=10) == 200 and t.do("/button", seconds=5) == 409); ck("ten seconds bring a new code", t.wait("/session", lambda s: s["code"], 20) is not None); ck("which signs in", t.login(t.ring_code(t0 + 11)) == 200)
 t.do("/break", fault="sensor1"); ck("something breaks, and the table starts again", t.until(lambda: t.about["fault"] == "sensor1" and t.about["on"])); t.c = None; ck("it comes back", bool(t.up())); t.do("/break", fault="")
-ck("another table by lot", t.do("/new") == 200 and t.until(lambda: t.about["seed"] != 4711 and t.about["measures"] != was)); t.c = t.cookie = None; s = t.up(); ck("it knows nobody", not s["has_password"] and s["code"], s); t.name = "emulated table"; t.result(); sys.exit(bool(t.bad))
+ck("another table by lot", t.do("/new") == 200 and t.until(lambda: t.about["seed"] != SEED and t.about["measures"] != was)); t.c = t.cookie = None; s = t.up(); ck("it knows nobody", not s["has_password"] and s["code"], s); t.name = "emulated table"; t.result(); sys.exit(bool(t.bad))

@@ -13,7 +13,7 @@ import '@thrl/ui/sand-view';
 /** What run.py says about the table as a thing. The firmware has no part in this page. */
 interface About { on: boolean; why: string; fault: string; caught: boolean; seed: number; port: number; held: number; measures: Record<'switch' | 'play' | 'half' | 'ring' | 'arm', number> }
 interface Seen { ball: [number, number]; leds: number[] }
-const FAULTS: [string, string][] = [['', 'Nothing: a sound table'], ['jam1:900', 'The elbow motor sticks early on'], ['jam1:5000', 'The elbow motor sticks later'], ['jam0:4000', 'The shoulder motor sticks'], ['rev0', 'The shoulder motor turns backwards'],
+const FAULTS: [string, string][] = [['', 'Nothing: a sound table'], ['jam1:300', 'The elbow motor sticks in the first circle'], ['jam1:900', 'The elbow motor sticks early on'], ['jam1:5000', 'The elbow motor sticks later'], ['jam0:4000', 'The shoulder motor sticks'], ['rev0', 'The shoulder motor turns backwards'],
   ['rev1', 'The elbow motor turns backwards'], ['swap', 'The two motors are swapped'], ['sensor0', 'The sensor is dead'], ['sensor1', 'The sensor is stuck on'], ['elbowblind', "The elbow never switches the sensor"]];
 const RING = angles({ count: 43, zero: 0, clockwise: true });
 /** brighter for the screen, but never so bright that the color changes */
