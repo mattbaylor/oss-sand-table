@@ -1000,7 +1000,7 @@ static const char *look_for_middle(bool *wrong)
     for (find_do_t next = find_begin(&f, sensor_fold()); next != F_FOUND;) {
         answer_t a = SAID_NONE;
         int now = next == F_LOOK ? 7 : next == F_SENSE ? 4 : f.part == P_NEAR || f.part == P_SENSE ? 5 : f.part == P_OUT || f.part == P_BACK ? 6 : 4;
-        step = now > step ? now : step;         /* it may have to look again, but a check on the page stays */
+        step = now > step || f.part == P_AFRESH ? now : step;   /* it may have to look again, but a check on the page stays, unless the ball goes all the way back out */
         switch (next) {
         case F_ROLL:
             doing = f.proven ? "The ball rolls inwards" : "The ball rolls a little way inwards";
