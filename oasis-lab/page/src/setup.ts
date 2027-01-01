@@ -5,10 +5,12 @@ import { keyed } from 'lit/directives/keyed.js';
 import { customElement, state } from 'lit/decorators.js';
 import '@thrl/ui/sand-wait';
 import { base } from '@thrl/ui/style';
+import './move-ring';
 import { ask, form, tell } from './table';
 
 /** What GET /bench says. The table does the setup and asks; this page only shows its question and sends the answer. */
-export interface Bench { unlocked: boolean; ready: boolean; once: boolean; busy: boolean; sensor: boolean; known: boolean; let_go: number; fold: number; ask: string; no: number; step: number; circles: number; quick: boolean; doing: string; result: string }
+export interface Bench { unlocked: boolean; ready: boolean; once: boolean; busy: boolean; sensor: boolean; known: boolean; let_go: number; fold: number; ask: string; no: number; step: number; circles: number; quick: boolean; doing: string; result: string;
+  /** how much of this move is done. It is missing for a short one. A step can have several moves, and the sensor can end one early */ percent?: number }
 interface Question { title: string; help: string; answers: [string, string][]; again?: boolean }
 const yesNo = (yes: string, no: string): [string, string][] => [['yes', yes], ['no', no]];
 const QUESTIONS: Record<string, Question> = {
@@ -175,8 +177,8 @@ export class ArmSetup extends LitElement {
   override render() {
     const b = this.bench, moves = b?.busy && !(b.ask in QUESTIONS && b.ask), lost = this.wrong === LOST;
     const now = !b ? 'Asking the table…' : b.busy ? (moves ? `${b.doing || 'Moving'}…` : '') : b.result === 'done' ? 'Done. The table knows its middle, and the arm is unlocked.' : b.result === 'stopped' ? 'Stopped. Nothing was changed.' : b.result && b.result !== 'scanned' ? `It ended: ${b.result}.` : '';
-    /* While the ball moves there is nothing to do but watch, for a minute at times. So something on the page moves too, for as long as the table answers. */
-    return html`<div id="top" class=${moves ? 'moving' : ''} style="min-height: ${moves ? this.tall : 0}px">${moves && !lost ? html`<sand-wait></sand-wait>` : nothing}<div><p role="status">${now}</p>${moves && !lost ? html`<p class="dim">${hint(b)}</p>` : this.wrong ? html`<p class="bad" role="alert">${this.wrong}</p>` : nothing}</div></div>
+    /* While the ball moves there is nothing to do but watch, for a minute at times. So the page shows how much of the move is done, or something that moves where the table has no number, for as long as the table answers. */
+    return html`<div id="top" class=${moves ? 'moving' : ''} style="min-height: ${moves ? this.tall : 0}px">${!moves || lost ? nothing : b.percent === undefined ? html`<sand-wait></sand-wait>` : html`<move-ring .percent=${b.percent}></move-ring>`}<div><p role="status">${now}</p>${moves && !lost ? html`<p class="dim">${hint(b)}</p>` : this.wrong ? html`<p class="bad" role="alert">${this.wrong}</p>` : nothing}</div></div>
       ${moves && !lost && this.wrong ? html`<p class="bad" role="alert">${this.wrong}</p>` : nothing}
       ${!b || moves ? nothing : b.busy ? this.question(b) : this.begin(b)}
       ${b?.busy ? this.steps(b) : nothing}`;
