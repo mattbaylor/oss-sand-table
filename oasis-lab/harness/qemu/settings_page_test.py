@@ -29,5 +29,8 @@ with sync_playwright() as p:
         ck(f"{name}: the marks", got == want, got); ck("   in words too, for those who can't see them", all((("all good" if "good" in w else "needs attention") in g.locator(f"table-settings summary:has-text('{w.rsplit(' ', 1)[0]}')").first.text_content()) for w in want if not w.endswith(" "))); ck("   nothing is wider than the phone", g.evaluate("document.documentElement.scrollWidth") <= 390); ck("   no script errors", not errs, errs)
         if TO: g.screenshot(path=f"{TO}/settings-{name.replace(' ', '-')}.png", full_page=True)
         g.unroute_all(behavior="ignoreErrors"); c.close()
+    c = b.new_context(ignore_https_errors=True); g = c.new_page(); g.goto(U); g.fill("#pw", "harness-owner"); g.press("#pw", "Enter"); g.wait_for_selector("table-now"); g.click("nav [aria-label=Settings]"); g.click("summary:has-text('Version')")
+    with c.expect_page() as tab: g.click("text=The table's log")
+    tab.value.wait_for_load_state(); got = tab.value.locator("body").inner_text(); ck("the log opens in a tab of its own, as text", tab.value.url.endswith("/log") and tab.value.evaluate("document.contentType") == "text/plain" and len(got) > 500 and g.locator("table-settings").count() == 1, got[:60]); c.close()
     b.close()
 print("RESULT settings page", f"{bad} FAILED" if bad else "PASS"); sys.exit(bool(bad))
