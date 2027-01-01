@@ -90,6 +90,7 @@ typedef struct {
     bool unlocked, ready, busy, sensor, button;
     bool known;                 /* the way out is known, so a first setup may begin with the ball anywhere */
     int let_go, fold;           /* steps past folded where the elbow switches the sensor off, and on again */
+    int strayed;                /* steps the last homing found the elbow away from where the count had it */
     ask_t ask;
     int no, circles;            /* the question's number; circles drawn */
     int step;                   /* of the setup: 1 to SETUP_STEPS, and 0 while none runs. The page names them */

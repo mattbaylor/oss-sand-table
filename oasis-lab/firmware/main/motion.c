@@ -392,6 +392,8 @@ static const char *elbow_returns(void)
  * The order matters. Before the elbow goes in, the shoulder steps have seen the sensor go off, on, off and on again. So a sensor
  * that is dead or stuck is found while nothing can break yet. Keep those checks in front of the elbow move. */
 static float let_go;            /* where that was, in the count of the moment */
+static bool learning;           /* the count is right, so this run tells what `fold` is */
+static int strayed;             /* how many steps the last homing found the elbow away from where the count had it. 0 would be perfect */
 
 /* When the arm's place is known: first the elbow outwards, then the shoulder the short way to its mark.
  *
@@ -455,6 +457,11 @@ static const char *find_marks(void)
     let_go = elbow();
     if (jog(1, 100, SEEK_SLOW, 1) != 1) {
         return "the elbow lost its mark";
+    }
+    if (learning) {
+        fold = -elbow();
+    } else if (sure) {
+        strayed = lroundf(-elbow() - fold);
     }
     return jog(1, fold, SEEK, -1) ? "stopped" : NULL;
 }
@@ -1036,8 +1043,21 @@ static const char *look_for_middle(bool *wrong)
         *wrong = a == SAID_NO;
         return a == SAID_NO ? "the ball doesn't stay in the middle. The arm may be loose, or this firmware doesn't suit this table" : STOPPED;
     }
-    doing = "Testing the outer arm";
-    err = elbow_returns();
+    /* look() came to the sensor's place its own way. On a real table that differed by 17 to 19 steps from sense(), so each setup moved the middle by half a
+     * millimeter. What counts is what homing will find, so home once, as always, and keep that: afterwards it ends where the person saw the ball stand still. */
+    doing = "Finding the middle the way it will from now on";
+    float seen = fold;
+    learning = true;
+    err = find_marks();
+    learning = false;
+    if (!err && fabsf(fold - seen) > 60) {
+        err = "the elbow is not where it should be";
+    }
+    if (!err) {
+        folded_here();
+        doing = "Testing the outer arm";
+        err = elbow_returns();
+    }
     *wrong = err && !want_stop;
     return err;
 }
@@ -1330,7 +1350,7 @@ void motion_init(void)
 bench_t motion_bench(void)
 {
     bench_t b = { .unlocked = unlocked, .ready = ready, .busy = job != 0, .sensor = gpio_get_level(PIN_HOME), .button = !gpio_get_level(PIN_BUTTON), .known = motion_known(),
-                  .let_go = lroundf(-edge), .fold = lroundf(fold), .ask = asking, .no = ask_no, .circles = circles, .step = step, .quick = sensor_fold() > 0, .doing = doing };
+                  .let_go = lroundf(-edge), .strayed = strayed, .fold = lroundf(fold), .ask = asking, .no = ask_no, .circles = circles, .step = step, .quick = sensor_fold() > 0, .doing = doing };
     strlcpy(b.result, result, sizeof b.result);
     return b;
 }

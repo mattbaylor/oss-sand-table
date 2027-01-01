@@ -8,6 +8,7 @@ setup_test.py <port> <case> [seed]     A run prints its seed; the same seed give
   swap rev0 rev1   motors crossed or backwards          sensor0 sensor1  sensor dead or stuck      ring   the LEDs run the other way
   recover      a table that was set up before has lost its arm's place, with the ball 10 mm past the middle and the arm locked, as the real one on 2026-12-31:
                it gets this version over WiFi, and the setup brings the ball out. Needs ready.bin
+  lean         the sensor's place depends on how the shoulder came to its mark, as on the real table: three setups in a row may not move the middle. Needs ready.bin
   slip         as sound, but the second comparison of two circles gets the wrong answer: it must find the way from there, or say to start over
   jam0:N jam1:N    a motor stops turning after N steps  taps   someone who always takes the first answer     stop   Stop, then on from there
 A sound run takes about half an hour, most faults a minute or two. test_setup.c tries the decisions on many more tables and people."""
@@ -17,7 +18,7 @@ from table import *
 PORT, CASE = int(sys.argv[1]), sys.argv[2]; SEED = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(10**6); R = random.Random(SEED); NAME = "s-" + CASE.replace(":", "-") + (f"-{SEED}" if CASE in ("sound", "blind", "slip") else "")
 GOOD = CASE == "good"; ONE = 360 / 43; CATCH = measures.CATCH
 switch, play, at, half, out, ring, arm = (460, 0, 1500, 89, 1300, 308.0, 98.4) if GOOD else measures.draw(R).values()
-if CASE == "recover": switch, play, at, half, out, ring, arm = 460, 0, 1500, 89, -324, 308.0, 98.4
+if CASE in ("recover", "lean"): switch, play, at, half, out, ring, arm = 460, 0, 1500, 89, -324, 308.0, 98.4
 eye = 0 if GOOD else .3
 if CASE == "early": switch = R.uniform(150, 270)
 if CASE == "late": switch = R.uniform(500, 520)
@@ -128,6 +129,15 @@ if CASE == "recover":
         ck("no Home, no unlocking it into a move", t.call("POST", "/home")[0] == 409); ck("the setup brings the ball out", t.call("POST", "/bench/setup?ball=near")[0] == 200); b, asked, low = person(t); e = last(t)["e"]
         ck("done after about 3 circles", b and b["result"] == "done" and b["unlocked"] and b["circles"] <= 5, b and (b["result"], b["circles"])); ck("in the middle, and never as far as the catch", abs(e) <= 25 and low > -CATCH and not t.catch(), (round(e, 1), round(low))); ck("learned this sensor", abs(b["let_go"] - switch) < 12, (b["let_go"], b["fold"]))
         t.call("PUT", "/files/x.thr", b"0 0\n0 1\n1 1\n"); time.sleep(4); t.call("POST", "/home"); ck("homes", t.wait("/status", lambda s: s["state"] == "homing", 5) and (t.wait("/status", lambda s: s["state"] in ("idle", "fault"), 200) or {}).get("state") == "idle"); t.call("POST", "/play?file=x.thr"); ck("and draws", t.wait("/status", lambda s: s["state"] == "moving", 90) is not None and t.wait("/status", lambda s: not s["playing"], 90) is not None and not t.call("GET", "/status")[1]["fault"])
+    os.remove(OUT + img); t.name = "setup " + NAME; t.result(); sys.exit(bool(t.bad))
+if CASE == "lean":
+    img = "setup-lean.tmp"; shutil.copy(OUT + "ready.bin", OUT + img); place(img, 1700); out = 1700; got = []
+    with Table(PORT, NAME, 2400, IMG=img, KEEP="1", OASIS_THIN="1", OASIS_HOME=f"{at}:{half}:{out}", OASIS_TABLE=f"{switch}:{CATCH}:0", OASIS_FAULT="lean:18") as t:
+        ck = t.check; t.up(); t.login()
+        for i in range(3):
+            ck("starts", t.call("POST", "/bench/setup?ball=left")[0] == 200); b, asked, low = person(t); ck(f"setup {i + 1}", b and b["result"] == "done" and low > -CATCH and not t.catch(), b and b["result"]); time.sleep(3); t.call("POST", "/home"); t.wait("/status", lambda s: s["state"] == "homing", 5)
+            t.wait("/status", lambda s: s["state"] in ("idle", "fault"), 200); b = t.call("GET", "/bench")[1]; got.append((b["fold"], round(last(t)["e"], 1), b.get("strayed"))); print("  fold, where homing ends, strayed:", got[-1], flush=True)
+        ck("no setup moves the middle", max(abs(g[1] - got[0][1]) for g in got) <= 6 and max(abs(g[0] - got[0][0]) for g in got) <= 6, got); ck("and it is where the person saw it", all(abs(g[1]) <= 25 for g in got), got)
     os.remove(OUT + img); t.name = "setup " + NAME; t.result(); sys.exit(bool(t.bad))
 env = {"OASIS_HOME": f"{at:.0f}:{half:.0f}:{out:.0f}", "OASIS_THIN": "1", "OASIS_TABLE": f"{switch:.0f}:{CATCH}:{play:.0f}", **({"OASIS_FAULT": fault} if fault else {})}
 img = f"setup-{NAME}.tmp"; shutil.copy(OUT + "locked.bin", OUT + img)
