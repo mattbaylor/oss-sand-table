@@ -19,7 +19,7 @@ It never talks to a table, and it never pushes, tags or publishes. A person load
    `swap_test.py` goes from the last release to this build, back and forth again. Settings, drawings, keys and the arm's place must stay each time, also after a power cut.
 4. Puts the file in `~/Downloads`, with a note beside it: what is new, what to try, what is known not to work, and how to go back. The last release's file lies there too.
 
-**If a test of the arm or of the way back fails, there is no file.** The note then says which one. A failure of the page test alone doesn't hold the file back, but the note names it.
+**If a test of the arm or of the way back fails, there is no file.** The note then says which one. A failure of the page test or the log test alone doesn't hold the file back, but the note names it.
 A failed test on an emulated table gets a second try, and the note says when one needed it.
 
 These tests don't replace the whole suite (`harness/qemu/all.sh`), which a release still needs. And no emulated table proves what a real arm does: the file is for somebody who stands beside the table.

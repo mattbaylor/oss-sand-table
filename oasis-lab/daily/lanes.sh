@@ -14,14 +14,18 @@ run() {     # run <group> <name> <command...>
   echo "$n|$g|FAIL|$(( $(date +%s) - s ))|2" >> /fr/results; return 1
 }
 S="python3 setup_test.py"
+# Tests that only newer source has. What is in this list has to have a result at the end, or it counts as failed.
+new=(); grep -q 'slip:N' setup_test.py && new+=(slip:3 slip:8); grep -q '"no-further"' setup_test.py && new+=(no-further); late=(); grep -q '"lost-blind"' setup_test.py && late+=(lost-no lost-blind)
+for c in "${new[@]}" "${late[@]}"; do echo "setup-${c//:/-}"; done > /fr/also; [ -f log_test.py ] && echo log >> /fr/also
+more() { for c in "$@"; do run arm setup-${c//:/-} $S 8114 $c; done; }
 run arm first-start python3 auth_test.py || exit 1
 cp /fr/locked.bin /fr/fw.bin /fr/fw-update.bin /fr/fresh/
 good() { FW_RUN=/fr/fresh run arm setup-good $S 8090 good; }
 # ready.bin is a table that has been set up. With one from an earlier run the others needn't wait half an hour for it: they get this build's program in it.
-if [ -f /fr/ready.bin ]; then bash splice.sh; good & else good || exit 1; cp /fr/fresh/ready.bin /fr/ready.bin; fi
-{ for p in rest cut save; do run arm home-$p python3 home_test.py 8201 $p; done; run arm power-cut python3 power_test.py 8198; run arm setup-stop $S 8111 stop; } &
+if [ -f /fr/ready.bin ]; then bash splice.sh; { good; more "${new[@]}"; } & else good || exit 1; cp /fr/fresh/ready.bin /fr/ready.bin; more "${new[@]}" & fi
+{ for p in rest cut save; do run arm home-$p python3 home_test.py 8201 $p; done; run arm power-cut python3 power_test.py 8198; run arm setup-stop $S 8111 stop; [ -f log_test.py ] && run arm log python3 log_test.py 8216; } &
 { for p in lost far; do run arm home-$p python3 home_test.py 8202 $p; done; for c in sensor0 sensor1 blind; do run arm setup-$c $S 8112 $c; done; } &
-{ run arm swap python3 swap_test.py 8250 /release/fw.bin /release/fw-update.bin; for c in recover again:cut:last late:45:430 pushed jam0:100 jam1:300; do run arm setup-${c//:/-} $S 8113 $c; done; } &
+{ run arm swap python3 swap_test.py 8250 /release/fw.bin /release/fw-update.bin; for c in recover again:cut:last late:45:430 pushed jam0:100 jam1:300 "${late[@]}"; do run arm setup-${c//:/-} $S 8113 $c; done; } &
 wait
 # Last, when the computer is quiet: one table for the page test, which runs in a real browser outside. The little relay below brings its port out.
 python3 page_hold.py locked.bin 900 8270 > /fr/log/hold.txt 2>&1 &

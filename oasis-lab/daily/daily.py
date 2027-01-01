@@ -18,7 +18,8 @@ ARM = ["first-start", "setup-good", "setup-stop", "setup-sensor0", "setup-sensor
        "home-rest", "home-cut", "home-lost", "home-far", "home-save", "power-cut", "swap"]
 WORDS = {"first-start": "first start and sign-in", "swap": "from the release to this build and back: settings and the arm's place", "power-cut": "power cut while it draws", "setup-good": "the whole first setup", "setup-blind": "setup with a sensor the elbow doesn't switch",
          "setup-sensor0": "setup with a dead sensor", "setup-sensor1": "setup with a stuck sensor", "geometry": "the arm's geometry", "decisions": "the setup's decisions, on made-up tables", "page": "the page in a real browser",
-         "home-rest": "homing from rest, and with a sensor that fails", "home-cut": "homing after a power cut while it draws", "home-save": "a power cut while a file is saved", "home-lost": "homing when the place is lost or old", "home-far": "homing from far away, and with a stuck motor"}
+         "setup-slip-3": "setup with a wrong third answer", "setup-slip-8": "setup with a wrong eighth answer", "setup-no-further": "setup, and a no to going on", "setup-lost-no": "setup of a table that lost its arm's place, with the circles",
+         "setup-lost-blind": "the same with a dead sensor and a yes each time", "log": "the table's log", "home-rest": "homing from rest, and with a sensor that fails", "home-cut": "homing after a power cut while it draws", "home-save": "a power cut while a file is saved", "home-lost": "homing when the place is lost or old", "home-far": "homing from far away, and with a stuck motor"}
 
 class Stop(Exception): pass
 def sh(*a, cwd=None, ok=False, log=None, env=None, secs=None):
@@ -142,7 +143,8 @@ def emulated(run, old):
     except Stop as x: res["page"] = ("FAIL", 1); say(x)
     finally: (run / "page-done").touch(); sh("docker", "rm", "-f", name, ok=True)
     if not kept.exists() and res.get("setup-good", ("",))[0] == "ok": shutil.copy(run / "fresh/ready.bin", kept)
-    return {**{n: ("FAIL", 0) for n in [*ARM, "page"]}, **res}
+    also = (run / "also").read_text().split() if (run / "also").exists() else []
+    return {**{n: ("FAIL", 0) for n in [*ARM, *also, "page"]}, **res}
 
 def whys(run, n, tries):
     """The checks that failed in the last of these tries, in the test's own words."""
@@ -188,7 +190,7 @@ def main(a):
     say("building the pages"); sh(WORK / "oasis-lab/build.sh", "pages", cwd=WORK, log=run / "pages.log", secs=1200)
     if git("status", "--porcelain"): git("add", "-A", "oasis-lab/firmware/main"); git("commit", "-q", "-m", "The pages, built from this source", ok=True)
     old = old_emulator(tag); build(WORK, "emulator", version, run); build(WORK, "table", version, run / "table")
-    res = {**quick_tests(run), **emulated(run, old)}; bad = [n for n, r in res.items() if r[0] != "ok"]; stops = [n for n in bad if n != "page"]
+    res = {**quick_tests(run), **emulated(run, old)}; bad = [n for n, r in res.items() if r[0] != "ok"]; stops = [n for n in bad if n not in ("page", "log")]
     name = f"sand-table-{TODAY}-{version}"; file = HAND / f"{name}.bin" if not stops else None; back = HAND / f"sand-table-released-{tag[1:]}.bin"
     if file: shutil.copy(run / "table/table-update.bin", file); back.exists() or shutil.copy(relfile, back)
     title = f"Sand table, {'urgent fix' if urgent else 'daily build'} {version}" + ("" if file else ": NO FILE TODAY. A test that protects the arm or the way back failed")
