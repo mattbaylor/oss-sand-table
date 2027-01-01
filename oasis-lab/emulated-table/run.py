@@ -17,7 +17,7 @@ QEMU, BIOS = env("QEMU", "/opt/qemu/qemu-system-xtensa"), env("QEMU_BIOS", "/opt
 WINDOW, HTTPS, INNER = 8480, 8443, 18443               # inside the container
 SHOWN_AT = int(env("TABLE_PORT", "8443"))              # where the firmware's page is for the person's browser
 # In a GitHub codespace each port has an address of its own, and GitHub lets only the codespace's owner in
-CLOUD = {p: f"{env('CODESPACE_NAME')}-{p}.{env('GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN', 'app.github.dev')}" for p in (WINDOW, HTTPS)} if env("CODESPACE_NAME") else {}
+CLOUD = {p: f"{env('CODESPACE_NAME')}-{p}.{env('GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN') or 'app.github.dev'}" for p in (WINDOW, HTTPS)} if env("CODESPACE_NAME") else {}
 FLASH, STATE, BUTTON = (os.path.join(DATA, n) for n in ("flash.bin", "table.json", "button"))
 FAULTS = ("", "jam0:4000", "jam1:300", "jam1:900", "jam1:5000", "rev0", "rev1", "swap", "sensor0", "sensor1", "elbowblind")
 RIM = 100.0                                            # mm from the middle that the window draws as 1

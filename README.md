@@ -34,7 +34,7 @@ The real firmware runs on an emulated table, with a page that shows the ball, th
 
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/mattbaylor/oss-sand-table?devcontainer_path=.devcontainer%2Femulated-table%2Fdevcontainer.json&quickstart=1)
 
-It runs in your GitHub account, on the free hours that come with it, and only you can open it. The first start takes several minutes, because it is built there from this source.
+It runs in your GitHub account, on the free hours that come with it, and only you can open it. The first start takes about ten minutes, because it is built there from this source.
 [What it uses, and how to stop it](oasis-lab/emulated-table/README.md#in-your-browser-with-one-click). Or on your own computer, with Docker:
 
 ```bash

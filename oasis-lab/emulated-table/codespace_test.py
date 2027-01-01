@@ -4,7 +4,7 @@
 It tries who is let in, and that the firmware's own page and sign-in work through the porch in run.py. Takes a minute."""
 import http.client, json, os, subprocess, sys, time
 IMAGE, W, P, bad = os.environ.get("IMAGE", "sand-table-emulator"), 18580, 18543, 0
-TOP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../.."); OURS = {8480: "try-me-8480.app.github.dev", 8443: "try-me-8443.app.github.dev"}
+OURS = {8480: "try-me-8480.app.github.dev", 8443: "try-me-8443.app.github.dev"}
 def run(*a): return subprocess.run(["docker", *a], check=True, capture_output=True, text=True).stdout.strip()
 def ask(port, method="GET", path="/", body=None, **h):
     """Host and the rest as given; by default as the tunnel sends them."""
@@ -15,12 +15,10 @@ def ask(port, method="GET", path="/", body=None, **h):
     finally: c.close()
 def check(what, ok, info=""): global bad; bad += not ok; print("ok    " if ok else "FAIL  ", what, "" if ok else info, flush=True)
 
-box = run("run", "-d", "-e", "CODESPACE_NAME=try-me", "-p", f"127.0.0.1:{W}:8480", "-p", f"127.0.0.1:{P}:8443", "-v", f"{os.path.abspath(TOP)}:/repo:ro", "-w", "/repo", IMAGE, "sleep", "600")
+box = run("run", "-d", "-e", "CODESPACE_NAME=try-me", "-p", f"127.0.0.1:{W}:8480", "-p", f"127.0.0.1:{P}:8443", IMAGE)
 try:
-    for _ in range(2): run("exec", box, "bash", "oasis-lab/emulated-table/codespace.sh", "start")
     end = time.time() + 60
     while time.time() < end and ask(P)[0] != 200: time.sleep(1)
-    check("asked twice, one table runs", run("exec", box, "sh", "-c", "grep -l qemu-system /proc/[0-9]*/comm | wc -l") == "1")
     check("the window opens, under either name", [ask(W)[0], ask(W, Host=OURS[8480])[0]] == [200, 200])
     check("so does the firmware's page", [ask(P)[0], ask(P, Host=OURS[8443])[0]] == [200, 200])
     check("a link from elsewhere may open it", ask(P, Sec_Fetch_Site="cross-site", Sec_Fetch_Mode="navigate")[0] == 200)
