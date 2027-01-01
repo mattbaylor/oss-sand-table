@@ -1,0 +1,32 @@
+[Unit]
+Description=Sends drawings from a table's Share button in to thrl-drawings
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/node /opt/thrl-share/share.mjs
+# APP_ID and CLIENT_ID. Neither is a secret.
+EnvironmentFile=/etc/thrl-share/settings
+Environment=RULES=/etc/thrl-share/rules.json PORT=8090
+# The two secrets. Only root can read the files, and only this service is given a copy.
+LoadCredential=app-key:/etc/thrl-share/app-key.pem
+LoadCredential=pass-secret:/etc/thrl-share/pass-secret
+DynamicUser=yes
+Restart=on-failure
+RestartSec=10
+MemoryMax=250M
+TasksMax=50
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

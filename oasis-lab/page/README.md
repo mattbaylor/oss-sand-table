@@ -34,13 +34,15 @@ is stored and it can't differ from its drawing. The table handles one file at a 
 
 ## Sharing a drawing
 
-"Share a drawing" on the Drawings tab, and "Share" in a drawing's own window, get a file ready for the directory at
-thrl.ing/drawings. `share-form.ts` asks for what the directory needs (title, author, tags, license), saves the file
-through the browser and opens GitHub's upload page in a new tab. The person signs in and sends it there. The table never
-sees a GitHub sign-in, sends nothing anywhere itself, and its own copy of the drawing doesn't change.
+"Share a drawing" on the Drawings tab, and "Share" in a drawing's own window, send a drawing in to the directory at thrl.ing/drawings.
+`share-form.ts` asks for what the directory needs (title, author, tags, license), and the browser sends the file to a small service
+at thrl.ing (`site/share`), which opens the pull request. The table itself sends nothing anywhere, and its own copy doesn't change.
+There are two ways: with GitHub, where the person types a code on GitHub's page once, and without an account. The pass for the first is
+in the browser only (`thrl-converter/src/core/send.ts`); the table never sees it. When thrl.ing can't be reached, the file can be saved and sent in by hand.
+
 The tags come from `<tag-field>` (`thrl-converter/src/ui/tag-field.ts`). When the form opens, the browser reads the directory's list,
 thrl.ing/files/index.json, and offers the tags in use first. It keeps the last list for when it can't get there. That is the one address
-besides the table's own that the page may ask (the policy in `firmware/main/api.c`), and nothing about the drawing goes with it.
+besides the table's own that the page may ask (the policy in `firmware/main/api.c`), and until somebody presses Share nothing about a drawing goes there.
 
 `thrl-converter/src/core/share.ts` writes those lines and holds the address; `core/licenses.ts` has the licenses, which
 the website uses too.

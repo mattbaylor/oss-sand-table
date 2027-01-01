@@ -10,12 +10,17 @@
     "build": "tsc --noEmit && vite build && npm run editor",
     "editor": "cd ../thrl-converter && vite build --outDir ../site/dist/editor --emptyOutDir",
     "preview": "vite preview",
+    "share": "vite build --config vite.share.ts",
+    "test": "npm run --silent share && node --test share/*.test.mjs",
     "check:drawings": "vite build --config vite.check.ts",
     "files": "npm run check:drawings && rm -rf files && node dist-check/check.mjs publish ${DRAWINGS:-../../thrl-drawings/drawings} files"
   },
   "dependencies": {
     "@fontsource-variable/atkinson-hyperlegible-mono": "^6.0.1",
     "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.1",
+    "@octokit/auth-app": "^8.3.1",
+    "@octokit/core": "^7.0.8",
+    "@octokit/oauth-methods": "^6.0.5",
     "lit": "^3.3.3"
   },
   "devDependencies": {

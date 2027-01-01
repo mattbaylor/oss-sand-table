@@ -45,6 +45,10 @@ jobs:
         if: steps.what.outputs.pages == 'yes'
         working-directory: thrl-converter
         run: npm ci && npm run check && npm test
+      - name: Test the sharing service
+        if: steps.what.outputs.pages == 'yes'
+        working-directory: site
+        run: npm ci --ignore-scripts && npm run check && npm test
       - name: Test the file format, the arm's geometry and the first setup's questions
         run: |
           python3 oasis-lab/format/compare1.py
