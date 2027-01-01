@@ -32,7 +32,7 @@ shoulder, so the elbow motor has to follow a fifth of every shoulder move. The m
 
 THRL 1, **locked 2026-12-29**: [format/THRL-1.md](format/THRL-1.md). One text file, a normal `.thr` plus light rows, each tied to a point of the drawing.
 `format/thrl1.py` is the reference. `format/compare1.py` holds the firmware's reader to it and to the shared files in `format/tests/`.
-The older `thrl.py`, `THRL.md` and `v1/` are history: the editor still opens such files. The table only plays files; making them is the editor's work (`thrl-converter/`).
+`format/examples/` has three drawings with light. `format/v1/` is the retired draft, with its own reader, tests and examples: the editor still opens such files. The table only plays files; making them is the editor's work (`thrl-converter/`).
 
 ## Flash and updates
 

@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only */
 /* Prints what the firmware's reader makes of a file, for compare.py. Cues run on an ideal clock given on stdin-free
  * terms: the caller passes "now s ball" per item, so only the reader and the light are under test. */
-#include "../firmware/main/thrl.h"
+#include "thrl.h"
 #include <stdlib.h>
 int main(int c, char **a)
 {

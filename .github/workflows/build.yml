@@ -48,6 +48,7 @@ jobs:
       - name: Test the file format, the arm's geometry and the first setup's questions
         run: |
           python3 oasis-lab/format/compare1.py
+          python3 oasis-lab/format/thrl1.py check oasis-lab/format/examples/*.thrl
           cd oasis-lab/firmware && mkdir -p build && cc -Imain -o build/test_kin test_kin.c main/kin.c -lm && build/test_kin
           cc -O2 -o build/test_setup test_setup.c main/setup.c -lm && build/test_setup
       - name: The pages in the firmware are the ones this source makes

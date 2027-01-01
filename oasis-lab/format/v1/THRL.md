@@ -1,4 +1,7 @@
-# THRL 1: a sand drawing with its light
+# The retired draft: a sand drawing with its light
+
+> **Retired. Don't write such files.** The format is now [THRL 1](../THRL-1.md), whose first line is `#@ thrl: 1`, with a colon. Here it is `#@ thrl 1`, and the light lines differ too.
+> The table plays the line of a draft file but not its light. The editor still opens one and saves it as THRL 1. This folder is the draft as it was, with its own reader, tests and examples.
 
 A `.thrl` file holds one drawing for a sand table and the light that goes with it. It is a normal `.thr` file with
 extra lines that start with `#@`. Tools that skip `#` lines can still draw it: rename it to `.thr` and you get the same

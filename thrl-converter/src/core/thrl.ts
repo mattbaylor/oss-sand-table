@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Matt Baylor
 // SPDX-License-Identifier: GPL-3.0-only
 /**
- * The retired THRL draft (first line "#@ thrl 1", no colon): reader and light model, a port of oasis-lab/format/thrl.py. It
+ * The retired THRL draft (first line "#@ thrl 1", no colon): reader and light model, a port of oasis-lab/format/v1/thrl.py. It
  * is kept to open old files and to make the ready-made looks. The locked format is in thrl1.ts.
  */
 export const TAU = Math.PI * 2;
