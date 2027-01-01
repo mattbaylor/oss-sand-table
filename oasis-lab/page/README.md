@@ -8,6 +8,7 @@ style from `thrl-converter` (also its `node_modules`, through a link), so that t
     npm run editor    rebuild the light editor (from thrl-converter) into the firmware, served at /editor
 
 The icon is the one of thrl.ing, put inside the page while it is built (`thrl-converter/icon.ts`): `site/public/icon.svg`, and `thrl-converter/icon-180.png` for a phone's home screen. Change both together.
+Safari remembers that an address had no icon, and a reload doesn't change that. So a table that got the icon with an update may show a letter there until Safari forgets; under another address, such as `https://sandtable.local` instead of its number, the icon shows.
 
 ## Colors and controls
 
@@ -20,6 +21,10 @@ Every color is in `thrl-converter/src/ui/theme.ts`, once for dark and once for l
 - What changes by itself is said in a `role="status"` that is on the page before the words are. `class="heard"` is for a screen reader only. Leave out what changes all the time, such as seconds.
 - While the table is being read or asked, put `<sand-wait>` (`thrl-converter/src/ui/sand-wait.ts`, a ball drawing in sand) beside the words that say so, in a `class="wait"`.
 - When a button takes itself away, move the keyboard to what took its place.
+- Nothing may jump under a finger. What takes the place of a question is as high as it was, "Working…" comes only when something takes longer than a moment, and a button that waits for its answer stays as it is.
+- Stop, while the arm's setup runs, is a red bar at the very top of the screen on every tab (`main.ts`). Nothing else may look like it or come where it is. It takes one press and asks nothing, because it protects the arm.
+- While the arm is locked, a notice under the header says so on every tab, and the page offers nothing that the table would refuse.
+- While the arm moves for longer than a moment, something on the page moves too (`<sand-wait>`), and it stops when the table stops answering.
 
 ## The pictures on the Drawings tab
 

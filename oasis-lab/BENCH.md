@@ -1,7 +1,7 @@
 # Before our firmware goes on the table
 
 Every line needs a yes, in order. "Done" in part A is about the one table this has run on: do A1, A3, A4 and A7 again for yours.
-**The full first setup in part C has only run on an emulated table.** The short one has worked on one real table.
+**The full first setup in part C has run step by step on one real table, but not yet from start to finish.** The short one has worked there. Part C says what ran.
 Times, from a rehearsal against an emulated chip at real USB speed (`harness/qemu/usb.py`) and one real backup: backup 27 minutes, flash 3 to 5, B and C about an hour. Back to stock: 13 to 16 minutes.
 
 ## A. Before flashing
@@ -130,15 +130,22 @@ On that way in only the sensor ends the move, as in homing. If it failed just th
 
 **Why it stops at 475.** Careful people on made-up tables whose sensor doesn't notice the elbow, 40,000 runs, counting the catch at 494: none reach it when the search ends at 475, 2 at 480, 162 at 485, 4,434 at 490.
 
-**Done on a real table so far:** the short way, on 2026-12-31, in builds that were told that table's measure. The long way has only run on the emulated table.
-Each of those setups found the sensor 15 to 19 steps nearer to the middle than the one before. Since then the setup ends by homing once and keeps what that found.
-That has only run on the emulated table. `strayed` in `GET /bench` says how many steps the last homing was off.
+**Done on a real table so far:** the short way, on 2026-12-31. The first of those builds had been told that table's measure.
+Of the long way, steps 1 to 3, comparing circles, the ball standing still, and the way to the sensor and back, each in one build or another. Not yet from start to finish: the one full run, in an earlier version,
+ended after 37 circles without settling on a middle, and steps 4 to 6 have been rewritten since. On the emulated table the long way runs whole.
 
-**If it is stopped,** the table remembers the way back out, also through a power cut, and can start over from there. After opening the arm, tick the box that says so.
+By that table's own readings, the middle it saved moved with each setup: 460 steps from the sensor, then 443, then 424. That is about half a millimeter each time, too small to see in the sand. Since then the setup ends by homing once and keeps what that found.
+In v1.0.1 that last homing had only 20 steps of room beyond the sensor's place, and on 2027-01-01 it stopped just short of the sensor there, with the arm locked. Since v1.0.2 it has 40, never beyond 475 in all, and the shoulder
+comes to its mark from the same side each time. With that the same table finished its setup: 427 steps in the setup's reading, 420 in the homing. A table whose sensor lets go close to 475 has less room, and may be refused.
+After a power cut during a drawing, the same day, the count was 2 steps off. `strayed` in `GET /bench` says how many steps the last homing was off.
+
+**If it is stopped, or the power goes,** the table still knows where its arm is, and can start over from there. If it fails, it brings the ball back out first. So never start with the ball near the middle unless the page offers to bring it out. After opening the arm, tick the box that says so.
 
 **What the ball can't show:** where the arm itself is while the ball sits in the middle, and how close the elbow came to the catch. The 14 mm in step 7 is the only sign of that.
 
 ## What the arm protection can't do
+- **If the table has lost track of its arm, and the elbow's sensor fails in the setup that follows,** nothing but you stops the elbow before its catch. Press Stop if the ball goes clearly further than 15 mm past the middle.
+- **A stuck motor was never tested on a real table,** because it can't be tried on a fully working one. What this guide says about it comes from the emulated table.
 - There is one position sensor and no current sensing. While drawing, only the shoulder's mark is checked, once a turn, which can take most of a minute at full speed and longer in a slow drawing.
   **A jammed elbow may go unnoticed until the next homing.**
 - **If a motor sticks while the shoulder turns, the elbow folds or opens by itself,** because its belt runs over the shoulder: 2,048 steps for each whole turn, so the catch

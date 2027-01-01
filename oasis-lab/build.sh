@@ -37,9 +37,11 @@ case "$WHAT" in
   *) unset OASIS_MATTER ;;
 esac
 cd "$FW"; mkdir -p "$OUT"
+# What the table says it runs: the release's tag, or how far past it this is. OASIS_VERSION says it where there is no git.
+VERSION="${OASIS_VERSION:-$(git -c safe.directory='*' describe --tags --match 'v*' --always --dirty 2>/dev/null || echo unversioned)}"; VERSION="${VERSION#v}"; echo "Version $VERSION"
 # Settings are made from the defaults only when there are none yet. So when a default changed, start again.
 for d in ${DEFAULTS//;/ }; do [ "$DIR/sdkconfig" -nt "$d" ] || rm -f "$DIR/sdkconfig"; done
-idf.py -B "$DIR" -DSDKCONFIG="$DIR/sdkconfig" -DSDKCONFIG_DEFAULTS="$DEFAULTS" build
+idf.py -B "$DIR" -DSDKCONFIG="$DIR/sdkconfig" -DSDKCONFIG_DEFAULTS="$DEFAULTS" -DPROJECT_VER="$VERSION" build
 (cd "$DIR" && python -m esptool --chip esp32s3 merge_bin --fill-flash-size 16MB -o "$OUT/$NAME.bin" @flash_args)
 cp "$DIR/oasis.bin" "$OUT/$NAME-update.bin"
 echo "Done:"; ls -l "$OUT/$NAME.bin" "$OUT/$NAME-update.bin"

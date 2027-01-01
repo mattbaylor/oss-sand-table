@@ -376,7 +376,8 @@ static double fold0 = 2000;
 static double lets_go = 460, catch_at = 494, play;
 /* $OASIS_FAULT breaks the mechanism on purpose: swap (motors crossed), rev0/rev1 (turns backwards),
  * jam0:N/jam1:N (stops turning after N full steps), sensor0/sensor1 (stuck low/high), lean:N (the elbow switches the sensor N steps earlier
- * when the shoulder came to its mark forwards; a real table's first setups differed by 17 and 19 steps, for a reason nobody knows yet). */
+ * when the shoulder came to its mark forwards; a real table's first setups differed by 17 and 19 steps, for a reason nobody knows yet),
+ * late:N (from the third time on that the elbow switches the sensor off, it does so N steps further in: in the short setup that is its own homing). */
 static const char *broken(const char *what)
 {
     static const char *f;
@@ -438,8 +439,11 @@ static void motor_update(S3LedcState *s, unsigned ch)
         motor_on[m] = false;            /* coils off: rotor stays put */
         return;
     }
+    /* The coils are set one after the other, so as they go off and on the field swings to one side and back, and the rotor with it. Also when they come on
+     * again it turns to the nearest place that fits. Until 2027-01-01 it was taken to be there already, which moved it one step further each time. */
+    static bool begun[2];
     double ph = atan2(b, a) / (M_PI / 2);
-    if (motor_on[m]) {
+    if (begun[m]) {
         double dl = ph - motor_ph[m];
         dl -= 4 * rint(dl / 4);
         if (broken(m ? "rev1" : "rev0")) {
@@ -456,7 +460,7 @@ static void motor_update(S3LedcState *s, unsigned ch)
         }
     }
     motor_ph[m] = ph;
-    motor_on[m] = true;
+    motor_on[m] = begun[m] = true;
     static bool caught;
     double e = elbow_now();
     e -= 10240 * floor((e + 2560) / 10240);
@@ -515,8 +519,14 @@ uint64_t oasis_gpio_in(hwaddr addr)
     static double came, way;
     way = motor_pos[0] > came + 5 ? 1 : motor_pos[0] < came - 5 ? 0 : way;
     came = fabs(motor_pos[0] - came) > 5 ? motor_pos[0] : came;
-    const char *lean = broken("lean:");
-    int on = fabs(s) <= w0 && (e >= -lets_go + (lean ? way * atof(lean) : 0) || broken("elbowblind"));
+    const char *lean = broken("lean:"), *late = broken("late:");
+    static int times;                   /* it went in and came back out again */
+    static bool was_in;
+    double at = -lets_go + (lean ? way * atof(lean) : 0) - (late && times >= 2 ? atof(late) : 0);
+    bool in = fabs(s) <= w0 && e < at;
+    times += was_in && e > at + 200;
+    was_in = in || (was_in && e <= at + 200);
+    int on = fabs(s) <= w0 && (!in || broken("elbowblind"));
     on = broken("sensor0") ? 0 : broken("sensor1") ? 1 : on;
     if (on != last) {
         EMIT("{\"t\":%" PRId64 ",\"dev\":\"home\",\"level\":%d,\"p0\":%.2f,"
