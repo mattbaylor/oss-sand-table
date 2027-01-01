@@ -8,7 +8,7 @@ Please don't open an issue for it. One person looks after this in spare time, so
 Say which version you used, what an attacker needs (the same WiFi, a web page you visit, a file you open), and how to repeat it.
 Leave out your own passwords, keys and flash backups.
 
-There is no release yet. Fixes go into `main`.
+Fixes go into `main` and the next [release](https://github.com/mattbaylor/oss-sand-table/releases/latest). Older releases get none, so please try the newest one first.
 
 ## What the table does and doesn't protect
 

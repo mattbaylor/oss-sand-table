@@ -59,7 +59,7 @@ oasis-lab/build.sh matter
 ```
 
 That makes two files in `oasis-lab/out/`: `table-matter.bin` for the first time over USB, and `table-matter-update.bin` for a table that already runs this firmware (Settings, Version).
-There are no downloads yet. Once there are, releases have these two files beside the normal ones: [which file is for what](FILES.md). Everything in [Before you flash a table](../README.md#before-you-flash-a-table) applies here too.
+The [newest release](https://github.com/mattbaylor/oss-sand-table/releases/latest) has both files too, beside the normal ones: [which file is for what](FILES.md). Everything in [Before you flash a table](../README.md#before-you-flash-a-table) applies here too.
 
 ## Pair it
 
