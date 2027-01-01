@@ -35,7 +35,7 @@ On a Mac, or when the harness runs on another computer: put its address in `tool
 | Ours: Stop always stops | `python3 stop_test.py <port> <secs> [image]`; the first frozen build lost 3 of 2,906 |
 | Ours: every THRL 1 test file, drawn | `python3 spec_test.py <port> <part> <parts> [names]`; compares the ring with the reference reader |
 | Ours: malformed and oversized messages | `python3 fuzz_test.py <port> <seed> <secs>`; `READY=` picks another image |
-| Ours with Matter, paired with Home Assistant's controller on a closed network | `OUT=~/fw-run ../../build.sh matter-emulator`, then `bash matter.sh`; its top says what it needs |
+| Ours with Matter, paired on a closed network with the Python controller that Home Assistant used before its Matter Server 9 | `OUT=~/fw-run ../../build.sh matter-emulator`, then `bash matter.sh`; its top says what it needs |
 | Ours: homing with a sensor the elbow doesn't switch, and after power cuts | `python3 home_test.py` |
 | Ours: MCP on the table itself | `python3 mcp_test.py`; the official client: `companion/test_direct.py` |
 | Ours: slow and silent connections | `python3 slow_test.py` |

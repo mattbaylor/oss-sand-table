@@ -26,7 +26,7 @@ shoulder, so the elbow motor has to follow a fifth of every shoulder move. The m
 - **Drawing** (`player.c`, `thrl.c`, `playlist.c`): reads a file, feeds the arm point by point, and tells the light how far the drawing is.
 - **Light** (`led.c`): one color and level for each LED. Level is steep near dark, so dim values are blended between two steps, about 200 times a second.
 - **Page, sign-in and commands** (`web.c`, `auth.c`, `api.c`, `live.c`, `hooks.c`, `mcp.c`): HTTPS only, with the table's own certificate. The page's source is in `page/`.
-- **Matter** (`matter.cpp`): only in builds made with it.
+- **Matter** (`matter.cpp`): the ring as a color light in a smart home, only in builds made with it. [MATTER.md](MATTER.md) says what it does and what has been tried.
 
 ## The file format
 
