@@ -216,6 +216,10 @@ find_do_t find_next(find_t *f, answer_t a)
         { float at = f->at; f->at = 0; return turn(f, F_CIRCLE, at); }
     case P_SENSE:
         if (!f->from) {
+            if (a == SAID_NO) {
+                f->fold = 0;
+                return afresh(f);
+            }
             f->from = f->at + f->fold;
             return confirm(f);
         }
