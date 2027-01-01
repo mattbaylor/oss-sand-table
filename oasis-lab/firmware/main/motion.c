@@ -469,8 +469,9 @@ static int ask_further(float end, float origin)
     return r;
 }
 
-/* Where that question comes, for a table that knows where its sensor let go: 10 steps beyond, or LAST_BIT before the limit if that is further. */
-static float ask_from(float end) { return fminf(end + LAST_BIT, edge - FURTHER); }
+/* Where that question comes, for a table that knows its sensor: FURTHER steps beyond the place it let go at, or LAST_BIT before the limit if that is further in.
+ * After a restart only `fold` is left of that place. Without it a sound table whose sensor lets go beyond 445 would be asked each time. */
+static float ask_from(float end) { return fmaxf(end, fminf(end + LAST_BIT, (edge < 0 ? edge : -fold) - FURTHER)); }
 
 static const char *find_marks(void)
 {
