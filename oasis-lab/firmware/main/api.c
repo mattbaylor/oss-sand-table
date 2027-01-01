@@ -247,7 +247,7 @@ static esp_err_t get_root(httpd_req_t *r)
     extern const char page[] asm("_binary_app_html_gz_start"), end[] asm("_binary_app_html_gz_end");      /* page/, built and packed */
     httpd_resp_set_hdr(r, "Content-Encoding", "gzip");
     httpd_resp_set_hdr(r, "Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
-                       "img-src data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
+                       "img-src data: blob:; connect-src 'self' https://thrl.ing; form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
     return httpd_resp_send(r, page, end - page);
 }
 
@@ -942,7 +942,7 @@ static esp_err_t file(httpd_req_t *r)
         httpd_resp_set_type(r, page ? "text/html; charset=utf-8" : "text/plain");
         if (page) {
             httpd_resp_set_hdr(r, "Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; font-src data:; "
-                               "worker-src blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
+                               "worker-src blob:; connect-src 'self' https://thrl.ing; form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
         }
         if (!f) {
             extern const char editor[] asm("_binary_editor_html_gz_start"), editor_end[] asm("_binary_editor_html_gz_end");

@@ -6,6 +6,8 @@ import { FIRST, header, read, splitTags, write } from './thrl1';
 /** Where shared drawings are sent in: GitHub's own page for it, so nobody signs in anywhere else. */
 export const SEND_IN = 'https://github.com/mattbaylor/thrl-drawings/upload/main/drawings';
 export const DIRECTORY = 'https://thrl.ing/drawings/';
+/** What is in the directory, with its tags. Any page may read it. */
+export const LISTED = 'https://thrl.ing/files/index.json';
 /** The most a shared file may have (site/shared/check.ts). */
 const MOST = 1_000_000;
 const SAID = ['title', 'by', 'about', 'license', 'tags'] as const;

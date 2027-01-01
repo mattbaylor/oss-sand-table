@@ -95,7 +95,8 @@ export function outline(data: ArrayBuffer): { words: Words; track: Point[]; pace
   const here = (p: number) => { let a = 0, b = of.length - 1; while (a < b) { const m = (a + b) >> 1; if (of[m] < p) a = m + 1; else b = m; } return a && of[a] > of[a - 1] ? a - 1 + Math.min(1, (p - of[a - 1]) / (of[a] - of[a - 1])) : a; };
   return { words: words(head), track, pace: paces(head, count).map((p) => ({ ...p, point: here(p.point), over: p.over && here(p.point + p.over) - here(p.point) })) };
 }
-const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase();
+/** For comparing words: no accents, no capitals. */
+export const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase();
 /** Every word typed is somewhere in what the drawing says of itself. */
 export function matches(typed: string, name: string, w?: Words): boolean {
   const all = plain([name, name.replace(/[-_]+/g, ' '), w?.title, w?.by, w?.about, w?.license, w?.warning, w?.tags.join(' ')].filter(Boolean).join('\n'));

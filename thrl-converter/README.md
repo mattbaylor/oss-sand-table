@@ -61,6 +61,8 @@ Give `chosen`, a set of LED numbers, to show the ring as well, where people choo
 
 `sand-wait.ts`, `<sand-wait>`: a ball drawing in a small dish of sand, for while something is being read. It is a picture only, so say in words beside it what is going on. It stands still for who asked for less motion. A `<drawing-card waiting>` shows it until there is a picture.
 
+`tag-field.ts`, `<tag-field>`: the tags of a drawing, one at a time, with the ones the directory already has offered first. `value` is the text of a `tags` line, and `change` says that it changed. Give `from`, the address of the directory's list, where the page may ask for it. `src/core/tags.ts` decides what to offer.
+
 `sand-picture.ts`, `pictureOf(track)`: the picture for a card, as a webp. Feed it the track that `points(text)` or `know()` gives.
 
 `shelf.ts`: keeps what was read and drawn in the browser (`recall`, `know`, `keep`, `forget`), so each file is fetched once.
@@ -70,6 +72,6 @@ Give `chosen`, a set of LED numbers, to show the ring as well, where people choo
 
 `npm run build:live` makes `dist-live/live.html`: the editor plus a page that shows the ball and the ring of a table running
 our own firmware next to what the file says. The table serves it at `/editor` (`PUT /editor`, signed in as the owner), so page
-and feed share an address and a sign-in. [LIVE-FEED.md](../oasis-lab/format/LIVE-FEED.md) describes the feed. `npm run live` opens the
+and feed share an address and a sign-in. On the Save tab it also reads the tags in use from thrl.ing. [LIVE-FEED.md](../oasis-lab/format/LIVE-FEED.md) describes the feed. `npm run live` opens the
 page with a stand-in table (`dev/fake-table.ts`), which can be told to go wrong on purpose. The plain editor (`npm run build`)
 contains none of this and still can't contact anything.

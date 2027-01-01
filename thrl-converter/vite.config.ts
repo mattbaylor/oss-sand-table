@@ -29,7 +29,7 @@ const { TABLE, TABLE_KEY } = process.env;
 const standIn: Plugin = { name: 'stand-in-table', apply: 'serve', async configureServer(s) { if (!TABLE) s.middlewares.use(async (q, r, next) => ((await s.ssrLoadModule('/dev/fake-table.ts')).serve(q, r) ? undefined : next())); } };
 const table = TABLE ? { '^/(live(\\?|$)|files|play|pause|resume|stop|speed|status)': { target: TABLE, secure: false, changeOrigin: true, headers: { Authorization: `Bearer ${TABLE_KEY}` }, configure: (p: any) => p.on('proxyReq', (q: any) => { q.removeHeader('origin'); q.removeHeader('referer'); }) } } : undefined;
 const common = { server: { host: '127.0.0.1', port: 5199 } };
-/** The live page may call one address: the table that serves it. */
+/** The live page may call two addresses: the table that serves it, and thrl.ing for the tags in use. */
 export default defineConfig(({ mode }) => mode === 'live'
-  ? { ...common, server: { ...common.server, proxy: table }, plugins: [icon(), oneFile("connect-src 'self'; "), standIn], build: { modulePreload: false, target: 'es2022', outDir: 'dist-live', rollupOptions: { input: 'live.html' } } }
+  ? { ...common, server: { ...common.server, proxy: table }, plugins: [icon(), oneFile("connect-src 'self' https://thrl.ing; "), standIn], build: { modulePreload: false, target: 'es2022', outDir: 'dist-live', rollupOptions: { input: 'live.html' } } }
   : { ...common, plugins: [oneFile()], build: { modulePreload: false, target: 'es2022' } });

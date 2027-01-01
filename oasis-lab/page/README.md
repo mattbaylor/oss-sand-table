@@ -38,5 +38,9 @@ is stored and it can't differ from its drawing. The table handles one file at a 
 thrl.ing/drawings. `share-form.ts` asks for what the directory needs (title, author, tags, license), saves the file
 through the browser and opens GitHub's upload page in a new tab. The person signs in and sends it there. The table never
 sees a GitHub sign-in, sends nothing anywhere itself, and its own copy of the drawing doesn't change.
+The tags come from `<tag-field>` (`thrl-converter/src/ui/tag-field.ts`). When the form opens, the browser reads the directory's list,
+thrl.ing/files/index.json, and offers the tags in use first. It keeps the last list for when it can't get there. That is the one address
+besides the table's own that the page may ask (the policy in `firmware/main/api.c`), and nothing about the drawing goes with it.
+
 `thrl-converter/src/core/share.ts` writes those lines and holds the address; `core/licenses.ts` has the licenses, which
 the website uses too.
