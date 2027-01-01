@@ -1009,7 +1009,11 @@ static const char *look(float origin, find_t *f, answer_t *a)
     }
     float middle = elbow(), reach = fminf(f->reach, LOOK_PAST);
     search_low = middle - reach - 1;
-    int r = jog(1, LAST_BIT - reach, SEEK, 0);
+    float from = middle - reach + LAST_BIT;
+    if (f->fold > 0) {                  /* the sensor has already responded in this setup: f->from is the middle it gave. No question before it is late for that */
+        from = fmaxf(middle - reach, fminf(from, origin + f->from - f->fold - FURTHER));
+    }
+    int r = jog(1, from - elbow(), SEEK, 0);
     r = r ? r : ask_further(middle - reach, origin);
     went = elbow() - origin;
     limited = false;
