@@ -506,6 +506,7 @@ static esp_err_t get_bench(httpd_req_t *r)
     cJSON_AddBoolToObject(j, "button", b.button);
     cJSON_AddBoolToObject(j, "known", b.known);
     cJSON_AddNumberToObject(j, "place_us", place_us);
+    cJSON_AddNumberToObject(j, "place_behind", place_behind);
     cJSON_AddNumberToObject(j, "strayed", b.strayed);
     cJSON_AddNumberToObject(j, "let_go", b.let_go);      /* how far past folded the sensor let go, in steps; 0 = not homed yet */
     cJSON_AddNumberToObject(j, "fold", b.fold);

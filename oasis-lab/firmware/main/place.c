@@ -14,8 +14,11 @@
  * that was cut off in the middle has too few zeros for its count, whatever bits it had reached. Then the record before it counts. */
 #include "place.h"
 #include <math.h>
+#include <stdlib.h>
 #include "esp_flash.h"
 #include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 
 #define BASE 0x12000                    /* after phy_init, before the first program. A full image over USB leaves it empty, and the place is then not known */
 #define SECTOR 4096
@@ -30,6 +33,12 @@ static uint32_t turn;                   /* this sector's number in the order of 
 static int last = -1;                   /* what the last good record says; -1: there is none */
 
 unsigned place_us;                      /* the longest that writing a record took */
+int place_behind;                       /* the furthest the elbow got from what was written, in steps */
+
+/* The motor task must not write itself. While a file is saved, the flash is busy erasing, and a write waits for that: on 2026-12-31 uploads stopped the
+ * motors that way for up to two seconds. So it only leaves the newest place here, and this task writes it. */
+static TaskHandle_t writer;
+static volatile int want = -1, written = -1;
 
 static uint16_t code(int x) { return x << 4 | (12 - __builtin_popcount(x & 0xFFF)); }
 static uint32_t start(int s) { return BASE + s * SECTOR; }
@@ -140,10 +149,45 @@ static bool put(int x)
     return ok;
 }
 
-bool place_put(float at)
+static void run(void *arg)
 {
-    int x = lroundf((at + OFFSET) / 2);
-    return put(x < 1 ? LOST : x > 4095 ? 4095 : x);
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        for (int x; (x = want) != written;) {
+            if (!put(x)) {
+                vTaskDelay(1);          /* and again: an older place must not stay the last word */
+                continue;
+            }
+            written = x;
+        }
+    }
 }
 
-void place_lost(void) { put(LOST); }
+static void leave(int x)
+{
+    if (x == want) {
+        return;
+    }
+    want = x;
+    int far = written > LOST && x > LOST ? abs(x - written) * 2 : 0;
+    place_behind = far > place_behind ? far : place_behind;
+    if (!writer) {
+        xTaskCreatePinnedToCore(run, "place", 3072, NULL, configMAX_PRIORITIES - 4, &writer, 0);
+    }
+    xTaskNotifyGive(writer);
+}
+
+void place_put(float at)
+{
+    int x = lroundf((at + OFFSET) / 2);
+    leave(x < 1 ? LOST : x > 4095 ? 4095 : x);
+}
+
+void place_lost(void) { leave(LOST); }
+
+void place_wait(void)
+{
+    while (want != written) {
+        vTaskDelay(1);
+    }
+}

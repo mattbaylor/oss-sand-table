@@ -45,6 +45,7 @@ try:
     took = time.time() - a; up.join(); t.check("Stop works during a big upload", ok and s < 3, f"{s:.2f} s"); t.check("and the upload still arrives whole", box == [200] and t.call("GET", "/files/big.thr")[1] == big.decode(), f"{len(big)} bytes")
     ev = [e for e in map(json.loads, open(OUT + t.name + "trace.jsonl").read().split("\n")[:-1]) if e["dev"] == "ledc"]; T = [e["t"] / 1e9 for e in ev]
     on = [x for x in T if quiet - 90 < x < quiet]; gap = max(b - a for a, b in zip(on, on[1:])); t.check("the motors never paused meanwhile", gap < .25, f"longest gap {gap * 1000:.0f} ms")
+    b = t.call("GET", "/bench")[1]; print("  the elbow's written place was behind by at most", b.get("place_behind"), "steps, the longest write", b.get("place_us"), "us")
     h = t.call("GET", "/status")[1]; t.check("no crash", not re.search(r"Guru|abort\(\)|panic|restarting", open(OUT + t.name + "serial.log", errors="replace").read()), f"least free memory {h['heap_low']}")
 finally: t.__exit__()
 t.result()

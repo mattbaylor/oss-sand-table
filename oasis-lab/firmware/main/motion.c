@@ -155,7 +155,8 @@ static void track(bool now)
         place_lost();
         at = INFINITY;
     } else if (now || fabsf(elbow() - at) >= TRACK) {
-        at = place_put(elbow()) ? elbow() : INFINITY;
+        place_put(elbow());
+        at = elbow();
     }
 }
 
@@ -187,8 +188,10 @@ static void energize(bool on)
     }
     is_on = on;
     if (on) {
+        place_wait();
         place_room();
         track(true);
+        place_wait();
         if (noted) {
             note(NOWHERE, 0);              /* first this, then power: from here on the saved place is no longer true */
         }
@@ -603,6 +606,7 @@ static bool segment(pt_t to)
         scale = scale > 1 ? 1 : scale < 0 ? 0 : scale;
         if (hold && scale == 0) {
             if (full) {                 /* once in some fifty ways from the rim to the middle: a second's rest */
+                place_wait();
                 place_room();
                 continue;
             }
