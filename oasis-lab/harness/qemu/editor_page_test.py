@@ -20,6 +20,7 @@ with sync_playwright() as p:
     here = lambda: g.locator("table-bar [aria-current=page]").get_attribute("href"); tabs = lambda: [(a.get_attribute("href"), round(a.bounding_box()["x"]), round(a.bounding_box()["y"])) for a in g.locator("table-bar a").all()]
     g.goto(U + "/#drawings"); ck("no tabs before signing in", until(lambda: g.locator("#pw").count() == 1) and not g.locator("table-bar a").count()); g.fill("#pw", "harness-owner"); g.press("#pw", "Enter")
     ck("the address says which tab", until(lambda: here() == "/#drawings") and g.locator("table-drawings").count() == 1)
+    g.evaluate("fetch('/files/editor-test.thr', { method: 'PUT', body: '0 0\\n3 1\\n9 0\\n' }).then((r) => r.status)"); g.reload(); until(lambda: g.locator("table-drawings").count() == 1)       # a drawing of its own
     was = tabs(); ck("four tabs, Settings last and furthest right", [t[0] for t in was] == ["/", "/#drawings", "/editor", "/#settings"] and was[3][1] == max(t[1] for t in was), was)
     ck("Settings has a name for those who can't see the gear", g.locator("table-bar a").nth(3).get_attribute("aria-label") == "Settings"); ck("every tab is big enough to touch", all(a.bounding_box()["height"] >= 42 and a.bounding_box()["width"] >= 44 for a in g.locator("table-bar a").all()))
     g.click("nav [aria-label=Settings]"); ck("Settings", until(lambda: g.locator("table-settings").count() == 1) and here() == "/#settings" and g.url.endswith("/#settings")); g.reload(); ck("a reload stays there", until(lambda: g.locator("table-settings").count() == 1))
@@ -30,7 +31,8 @@ with sync_playwright() as p:
     g.goto(U + "/editor"); g.locator("thrl-app >> text=Petals").click(); g.wait_for_selector(".do button"); g.evaluate("Object.defineProperty(document.querySelector('thrl-live').shadowRoot.querySelector('thrl-app'), 'unsaved', { get() { return this.doc !== this.saved || !this.left; }, configurable: true })")
     Q = g.locator("are-you-sure dialog"); g.click("nav a >> text=Drawings"); ck("light that isn't saved: it asks first", until(lambda: "Leave the editor?" in Q.inner_text(), 3)); g.click("are-you-sure #no"); ck("Stay here stays", "/editor" in g.url and g.locator("thrl-app").is_visible())
     g.click("nav a >> text=Drawings"); g.evaluate("document.querySelector('thrl-live').shadowRoot.querySelector('thrl-app').left = true"); g.click("are-you-sure #yes"); ck("Leave leaves, to the tab that was pressed", until(lambda: g.locator("table-drawings").count() == 1), g.url)
-    f = g.locator("table-drawings drawing-card").first; g.goto(U + "/editor#comet.thrl"); ck("a drawing from the table opens by its address", until(lambda: "comet" in g.locator(".what h1").inner_text().lower()), g.locator(".what h1").inner_text())
-    c.clear_cookies(); g.goto(U + "/editor#comet.thrl"); g.reload(); ck("signed out: to the sign-in", until(lambda: g.locator("#pw").count() == 1), g.url)
+    f = g.locator("table-drawings drawing-card").first; g.goto(U + "/editor#editor-test.thr"); ck("a drawing from the table opens by its address", until(lambda: "editor-test" in g.locator(".what h1").inner_text()), g.locator(".what h1").inner_text())
+    g.evaluate("fetch('/files/editor-test.thr', { method: 'DELETE' }).then((r) => r.status)")
+    c.clear_cookies(); g.goto(U + "/editor#editor-test.thr"); g.reload(); ck("signed out: to the sign-in", until(lambda: g.locator("#pw").count() == 1), g.url)
     ck("no script errors", not errs, errs); ck("never the browser's own box", not boxes, boxes); b.close()
 print("RESULT editor page", f"{bad} FAILED" if bad else "PASS"); sys.exit(bool(bad))
