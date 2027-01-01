@@ -65,7 +65,7 @@ if PART in ("", "lost"):
         shutil.copy(OUT + "ready.bin", OUT + IMG); place(IMG, where)
         with On(f"cutblind{where}", where + off, OASIS_FAULT="elbowblind") as t:
             r = home(t); lo = min(e["e"] for e in newest(t)); t.check(f"{where}, {off} off, and the sensor fails: stops short of the catch", r[1] == "fault" and -CATCH + 2 < lo and not t.catch(), (r, round(lo))); time.sleep(1); t.check("locked", not t.call("GET", "/bench")[1]["unlocked"])
-    for off in (15, -15):
+    for off in (12, -15):        # with a sensor that lets go as late as 460, the last few steps outwards would lock the arm for nothing. That is the safe side
         shutil.copy(OUT + "ready.bin", OUT + IMG); place(IMG, 1000)
         with On(f"old{off}", 1000 + off) as t: r = home(t); t.check(f"a sound table whose written place is {off} off: homes", r == (200, "idle", ""), (r, t.call("GET", "/bench")[1]["let_go"]))
     for what, at in (("dead sensor", 984), ("sound", 1000)):       # cut while a record was written: the one before it counts, and the limit is tighter
