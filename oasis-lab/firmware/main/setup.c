@@ -3,7 +3,8 @@
  * With the additional permission in LICENSE-EXCEPTION.md. */
 /* See setup.h. The ball rolls in, and a person says when it looks like the middle. If nobody does, one circle tells how far there is still to go.
  * Then a few circles around that place, then the ball turns there until it stands still, and last a little further out and in until it just moves.
- * Halfway between those two is the middle. In all that no more than FIND_CIRCLES turns.
+ * Halfway between those two is the middle. In all that no more than FIND_CIRCLES turns. If nothing stands still where the answers said it would, one of them
+ * was wrong: then the ball goes back out to large circles and comes in again.
  *
  * The one thing that must never happen: a person who answers wrongly, or just taps, folds the arm into its catch. On a table whose elbow switches the
  * sensor, the sensor prevents it, whatever anyone answers: motion.c watches it in every move. On a table where it doesn't, only the answers do:
@@ -24,12 +25,14 @@
 #define EDGE 14.0f              /* 0.4 mm: from place to place until the ball begins to move */
 #define EDGES 7
 #define LEAST 40.0f             /* the ball has to stand still in two places next to each other. One could be a slip */
-#define ROUNDS 2
+#define ROUNDS 2                /* so many more looks around a place, */
+#define AFRESH 2                /* and so often in again from further out, sooner if nothing there ever stood still. Without that, one wrong answer ended
+                                 * 37 of 100 careful setups, and one at the first circles ended all of them */
 #define AGREE 16.0f             /* 0.5 mm: the middle is found twice, and both have to agree this well. That keeps the arm off the catch more than anything else here */
 #define WIDE 70.0f              /* who sees the ball stand still over more than this, 2 mm, measures less exactly: a third time */
 #define NARROW 50.0f            /* still in only two places: also a third time, in case one was a slip */
 #define LOOK 475.0f             /* how far past the middle to look for the sensor. As LOOK_PAST in motion.c */
-#define NO_MORE "that would be more than 60 circles, and the middle isn't sure yet. Smooth the sand and start over"
+#define NO_MORE "that would be more than 75 circles, and the middle isn't sure yet. Smooth the sand and start over"
 
 static find_do_t failed(find_t *f, const char *why)
 {
@@ -85,10 +88,21 @@ static find_do_t hunt(find_t *f)        /* the middle is somewhere around here *
     return turn(f, F_DRAW, f->at + APART / 2);
 }
 
+/* Nothing near here stands still, so an answer was wrong somewhere. Back out to where the circles are large and nobody can mistake them, and in again
+ * from there, as in the beginning. */
+static find_do_t afresh(find_t *f)
+{
+    f->again++;
+    f->rounds = f->times = 0;
+    f->sum = 0;
+    f->part = P_AFRESH;
+    return turn(f, F_DRAW, -SHORT);
+}
+
 static find_do_t once_more(find_t *f)
 {
     if (f->rounds++ >= ROUNDS) {
-        return failed(f, "the ball doesn't stand still anywhere near the middle. Smooth the sand and start over");
+        return f->again < AFRESH ? afresh(f) : failed(f, "the ball doesn't stand still anywhere near the middle. Smooth the sand and start over");
     }
     f->at = f->from;
     return hunt(f);
@@ -126,7 +140,7 @@ static find_do_t nearby(find_t *f, bool still)
         return turn(f, F_STILL, f->at + EDGE);
     }
     if (++f->tries >= (int)(sizeof places / sizeof *places)) {
-        return once_more(f);
+        return !f->times && f->again < AFRESH ? afresh(f) : once_more(f);
     }
     return turn(f, F_STILL, f->from + places[f->tries]);
 }
@@ -182,6 +196,10 @@ find_do_t find_next(find_t *f, answer_t a)
     bool twice = a == SAID_YELLOW2 || a == SAID_BLUE2;
     int bigger = a == SAID_SAME ? 0 : (a == SAID_BLUE || a == SAID_BLUE2) == f->blue ? 1 : -1;
     switch (f->part) {
+    case P_AFRESH:
+        f->part = P_CHECK;
+        f->tried = KEEP - FIND_OUT;
+        return turn(f, F_CIRCLE, f->tried);
     case P_BEGIN:
         if (a == SAID_NONE || a == SAID_THERE) {
             return F_CLOSER;

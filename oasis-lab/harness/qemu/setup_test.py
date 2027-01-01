@@ -16,13 +16,13 @@ setup_test.py <port> <case> [seed]     A run prints its seed; the same seed give
   again:HOW:WHERE   a short setup is broken off, and then the elbow's sensor fails. The next try must know where the arm stands, and end before the catch. Needs ready.bin.
                HOW: cut (the power), stop, or sound: a power cut, but the sensor is fine, so the next try must find the middle. WHERE: sense, circle, last (homing at its end)
   pushed       the arm was pushed while it stood still, and the setup that says so is stopped: what the table knew before may not count again. Needs ready.bin
-  slip         as sound, but the second comparison of two circles gets the wrong answer: it must find the way from there, or say to start over
+  slip:N       as sound, but the answer N about circles or standing still is wrong: it must find the middle all the same. 2 when no N is given
   jam0:N jam1:N    a motor stops turning after N steps  taps   someone who always takes the first answer     stop   Stop, then on from there
 A sound run takes about half an hour, most faults a minute or two. test_setup.c tries the decisions on many more tables and people."""
 import math, os, random, shutil, sys, time
 import measures
 from table import *
-PORT, CASE = int(sys.argv[1]), sys.argv[2]; SEED = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(10**6); R = random.Random(SEED); NAME = "s-" + CASE.replace(":", "-") + (f"-{SEED}" if CASE in ("sound", "blind", "slip") else "")
+PORT, CASE = int(sys.argv[1]), sys.argv[2]; SEED = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(10**6); R = random.Random(SEED); NAME = "s-" + CASE.replace(":", "-") + (f"-{SEED}" if CASE.startswith(("sound", "blind", "slip")) else "")
 GOOD = CASE == "good"; ONE = 360 / 43; CATCH = measures.CATCH
 switch, play, at, half, out, ring, arm = (460, 0, 1500, 89, 1300, 308.0, 98.4) if GOOD else measures.draw(R).values()
 if CASE in ("recover", "pushed") or CASE.startswith(("lean", "late:", "again:")): switch, play, at, half, out, ring, arm = 460, 0, 1500, 89, -324, 308.0, 98.4
@@ -78,7 +78,7 @@ class Watch:
 
 def person(t, stop_at=None, leave=None):
     """Answers what the page asks, until the setup ends, or comes to the question `leave`."""
-    seen = [None, None]; no = 0; before = None; drawn = 0; was = "yellow"; slip = CASE == "slip"; asked = []; w = Watch(t)
+    seen = [None, None]; no = 0; before = None; drawn = 0; was = "yellow"; slip = int((CASE.split(":") + [2])[1]) if CASE.startswith("slip") else 0; asked = []; w = Watch(t)
     while True:
         b = t.wait("/bench", lambda b: not b["busy"] or b["ask"] and b["no"] != no, 420); w.look()
         if b is None: t.check("it goes on", False, t.call("GET", "/bench")); return None, asked, w.low
@@ -107,7 +107,7 @@ def person(t, stop_at=None, leave=None):
             say = "same" if abs(d) < (.45 if eye else .25) else (c if d > 0 else other) + ("2" if max(r, old) >= 2 * min(r, old) else "")
         elif q == "still": say = "yes" if r + R.gauss(0, eye / 3) < .7 else "no"
         else: say = "yes" if r < 1 else "no"
-        if slip and asked.count("pair") == 2: slip = False; say = {"yellow": "blue", "blue": "yellow", "same": c}[say.strip("2")]; print("  a slip")
+        if slip and q in ("pair", "still") and asked.count("pair") + asked.count("still") == slip: slip = 0; say = {"yellow": "blue", "blue": "yellow", "same": "yellow", "yes": "no", "no": "yes"}[say.strip("2")]; print("  a slip")
         if CASE == "taps": say = {"roll": "there", "pair": "yellow2"}.get(q, "yes")
         if q in ("distance", "pair"): before = r
         drawn = b["circles"]
@@ -185,7 +185,7 @@ with Table(PORT, NAME, 3500, IMG=img, KEEP="1", **env) as t:
         ck("Stop ends it, and nothing is wrong", b["result"] == "stopped" and t.call("GET", "/status")[1]["fault"] == "" and not b["unlocked"], b); ck("it knows the way back out", b["known"]); now = last(t)["e"]; time.sleep(1)
         t.q.terminate(); t.q.wait(); t.c = None; time.sleep(.5); env["OASIS_HOME"] = f"{at:.0f}:{half:.0f}:{now:.0f}"; u = Table(PORT, NAME, 400, IMG=img, KEEP="1", **env); t.q = u.q; t.up(); t.login()
         ck("also after a power cut", t.call("GET", "/bench")[1]["known"]); t.call("POST", "/bench/setup?ball=left"); t.wait("/bench", lambda b: b["ask"] == "light", 60); ck("and goes back to where it began", abs(last(t)["e"] - out) < 45, (round(now), round(last(t)["e"]), round(out))); t.call("POST", "/bench/stop")
-    elif CASE in ("sound", "good", "slip"):
+    elif CASE in ("sound", "good") or CASE.startswith("slip"):
         e = last(t)["e"]; ck("it is done, and unlocked", b["result"] == "done" and b["unlocked"] and b["ready"], b["result"]); ck("the ball is in the middle", abs(e) <= 25, round(e, 1)); ck("it learned where this elbow switches the sensor", abs(b["let_go"] - switch) <= 45, (b["let_go"], round(switch)))
         ck("all lights as before", t.call("GET", "/status")[1]["state"] == "idle"); time.sleep(4); n = time.time(); ck("homes by itself afterwards", t.call("POST", "/home")[0] == 200 and t.wait("/status", lambda s: s["state"] == "homing", 5) and t.wait("/status", lambda s: s["state"] != "homing", 120)["state"] == "idle"); ck("to the same middle", abs(last(t)["e"] - e) <= 6, round(last(t)["e"], 1))
         t.call("PUT", "/files/x.thr", b"0 0\n0 0.8\n"); t.call("POST", "/led?mode=follow&width=20&bright=1&color=ffffff"); t.call("POST", "/play?file=x.thr"); time.sleep(3); t.wait("/status", lambda s: not s["playing"], 200); time.sleep(1.5); r, a = ball(t); d, _ = lit(t); ck("the ring knows where the ball is", off(d, a) <= ONE + 1, (round(d), round(a)))
