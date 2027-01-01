@@ -47,6 +47,7 @@ export class TableDrawings extends LitElement {
 
   static override styles = [base, form, cards, css`
     :host { display: block; max-width: 1500px; margin: 0 auto; padding: 18px; } .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 12px; } .bar > div { flex: 1; min-width: 200px; } .bar label { margin-top: 0; }
+    .own { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; } .own > div { flex: 1; min-width: 210px; } .own h2 { font-size: 19px; } .own p { margin: 2px 0 0; } [slot=do] { display: flex; gap: 6px; }
     .gone { padding: 0; font-size: 19px; } .take { padding: 0 6px; font-weight: 600; } li button { scroll-margin: 12px 0 110px; } .warn { color: var(--sand); } .tag { min-height: 26px; padding: 1px 9px; font-size: 13px; border-radius: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     dialog { background: var(--panel); color: var(--text); border: 1px solid var(--edge); border-radius: 14px; padding: 18px; width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; } dialog::backdrop { background: #000a; } dialog .big { background: var(--night); border-radius: 10px; padding: 10px; aspect-ratio: 1; max-height: 52vh; width: 100%; margin-bottom: 12px; } dialog h2 { font-size: 22px; white-space: normal; overflow-wrap: anywhere; }
     dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 10px 0; } dt { color: var(--dim); } dd { margin: 0; overflow-wrap: anywhere; } .tags { display: flex; flex-wrap: wrap; gap: 5px; } dialog img { display: block; width: 100%; height: 100%; object-fit: contain; }
@@ -135,13 +136,13 @@ export class TableDrawings extends LitElement {
     return html`<li data-of=${c.name}><drawing-card .name=${name} .picture=${c.url ?? ''} .instead=${c.known || this.missed.has(c.name) ? 'No picture' : 'Reading…'} ?waiting=${!c.known && !this.missed.has(c.name)} .line=${c.time ? runTime(c.time) : ''} .file=${twin ? c.name : ''} .tags=${c.known?.words.tags ?? []} ?picked=${at > 0} @open=${() => this.show(c)} @tag=${(e: CustomEvent<string>) => this.find(e.detail)}>
       <button slot="left" class="take" aria-pressed=${at > 0} aria-label=${at ? `${at}, ${name} is picked for a playlist` : `Pick ${name} for a playlist`} title="Pick for a playlist" @click=${() => this.take(c)}>${at || '+'}</button>
       <button slot="right" class="gone" aria-label="Remove ${name}" title="Remove" @click=${() => this.discard(c)}>×</button>
-      <button slot="do" ?disabled=${this.busy} aria-label="Draw ${name}" @click=${() => this.draw(c)}>Draw</button></drawing-card></li>`;
+      <span slot="do"><a class="button" href="/editor#${c.name}" aria-label="Edit ${name}">Edit</a><button ?disabled=${this.busy} aria-label="Draw ${name}" @click=${() => this.draw(c)}>Draw</button></span></drawing-card></li>`;
   }
   private about(c?: Card) {
     if (!c) return nothing; const w = c.known?.words, row = (k: string, v?: string) => (v ? html`<dt>${k}</dt><dd>${v}</dd>` : nothing);
     return html`${c.url ? html`<div class="big"><img src=${c.url} alt="${this.name(c)}, drawn in sand"></div>` : nothing}<h2 id="sheet" tabindex="-1" autofocus>${this.name(c)}</h2>
       <dl>${row('By', w?.by)}${row('About', w?.about)}${row('Warning', w?.warning)}${row('License', w?.license)}${row('Takes', c.time ? `${runTime(c.time)} at ${this.doing?.speed} mm/s` : '')}${row('File', `${c.name}, ${Math.max(1, Math.round(c.size / 1000))} kB`)}${w?.tags.length ? html`<dt>Tags</dt><dd class="tags">${w.tags.map((t) => this.tag(t))}</dd>` : nothing}</dl>
-      <div class="buttons"><button class="main" ?disabled=${this.busy} @click=${() => this.draw(c)}>Draw</button><button aria-haspopup="dialog" @click=${() => this.share(c)}>Share</button><button @click=${() => this.sheet.close()}>Close</button><button class="plain" @click=${() => this.discard(c)}>Remove</button></div>`;
+      <div class="buttons"><button class="main" ?disabled=${this.busy} @click=${() => this.draw(c)}>Draw</button><a class="button" href="/editor#${c.name}">Edit</a><button aria-haspopup="dialog" @click=${() => this.share(c)}>Share</button><button @click=${() => this.sheet.close()}>Close</button><button class="plain" @click=${() => this.discard(c)}>Remove</button></div>`;
   }
   private shareSheet() {
     const s = this.sharing; if (!s) return nothing; const c = this.cards?.find((x) => x.name === s.file), names = titles(this.cards?.map((x) => x.name) ?? [], this.known);
@@ -150,7 +151,7 @@ export class TableDrawings extends LitElement {
   }
   override render() {
     const all = this.cards, shown = all?.filter((c) => matches(this.typed, c.name, c.known?.words)) ?? [], why = this.why();
-    return html`<h1 class="heard">Drawings</h1><div class="bar"><div><label for="find">Find a drawing</label><input id="find" type="search" autocomplete="off" placeholder="Title, tag or words about it" @input=${(e: Event) => { this.typed = (e.target as HTMLInputElement).value; }}></div>
+    return html`<h1 class="heard">Drawings</h1><section class="own" aria-labelledby="own"><div><h2 id="own">Make your own</h2><p class="dim">Open an SVG or a drawing, see it in sand, and set its light.</p></div><a class="button main" href="/editor">Open the editor</a></section><div class="bar"><div><label for="find">Find a drawing</label><input id="find" type="search" autocomplete="off" placeholder="Title, tag or words about it" @input=${(e: Event) => { this.typed = (e.target as HTMLInputElement).value; }}></div>
         <button aria-haspopup="dialog" ?disabled=${!all?.length} @click=${() => this.share()}>Share a drawing</button><button @click=${() => this.pick.click()}>Add drawings</button><input type="file" accept=".thr,.thrl" multiple hidden @change=${this.add}></div>
       <div class="dim" role="status">${this.note ? html`<p class="wait"><sand-wait></sand-wait>${this.note}</p>` : !all && !this.error ? html`<p class="wait"><sand-wait></sand-wait>Asking the table…</p>` : nothing}${!this.note && all?.length ? (this.typed.trim() ? `${shown.length} of ${all.length} drawings` : `${all.length} drawing${all.length > 1 ? 's' : ''}`) : ''}${why ? html`<p>${why}</p>` : nothing}${this.saved ? html`<p>${this.saved}</p>` : nothing}</div>
       ${this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing}${this.warnings.map((w) => html`<p class="warn" role="status">${w}</p>`)}
