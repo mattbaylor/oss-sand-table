@@ -63,6 +63,8 @@ the ball 10 mm past the middle. From anywhere else a failed sensor would have le
 If something pushes the elbow while the power is off, the saved place is wrong. Turned outwards, homing stops early and locks the arm for nothing: do the first setup again.
 Turned inwards, the limit comes later than it should, and the sensor has to do its work.
 
+**When something went wrong,** sign in on the table's page and open `/log` in the same browser. It has the last 32 KB of what the table wrote down, also from before a restart or an update, but not from before a power cut. It names your WiFi network, so look before you post it.
+
 **Two inputs nobody has explained.** GPIO 5 and 11 look like inputs in the original firmware. They could be a sensor at the elbow, the motor drivers' fault lines, or nothing. `GET /bench` shows under `inputs` how often each was high
 and low since the power came on, and where the arm was at the last 12 changes: `[shoulder, elbow, high]` in motor steps. The firmware only reads them, and nothing depends on them. If one of them changes at the same elbow
 angle every time on your table, please open an issue: that would be a second sensor, and it could stop a stuck motor in time.

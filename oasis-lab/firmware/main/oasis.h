@@ -246,3 +246,9 @@ void matter_forget(void);           /* leave every home */
 esp_err_t mcp_post(httpd_req_t *r);
 esp_err_t mcp_other(httpd_req_t *r);
 #endif
+
+/* ---- log.c: what the table writes down, kept for GET /log */
+void log_start(void);
+uint32_t log_begin(void);
+size_t log_read(uint32_t *at, char *to, size_t size);
+const char *why_started(void);          /* in api.c */
