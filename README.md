@@ -40,11 +40,18 @@ docker compose -f oasis-lab/emulated-table/compose.yaml up --build      # then o
 It has already paid off. The emulated table showed that when a motor sticks during the first setup, the arm can fold past its catch, before that could happen to a real one.
 [More about it](oasis-lab/emulated-table/README.md)
 
+## The light in your smart home
+
+A separate build of the firmware speaks Matter, the standard that smart homes share. The table's ring then is a color light in your home's app: on and off, brightness and color,
+in scenes and automations beside your other lamps. Drawings are still started on the table's page. It has been paired only on an emulated table, with a controller that
+Home Assistant used, so far with no real table and no other home. The device isn't certified, so most homes ask for an extra step.
+[What it can do, how to pair it, and what has been tried](oasis-lab/MATTER.md)
+
 ## What is here
 
 | Folder | What |
 |---|---|
-| `oasis-lab/firmware/` | The firmware: arm, light, playlists, web page, live feed, MCP, optional Matter. C, ESP-IDF 5.5 |
+| `oasis-lab/firmware/` | The firmware: arm, light, playlists, web page, live feed, MCP, optional [Matter](oasis-lab/MATTER.md). C, ESP-IDF 5.5 |
 | `oasis-lab/format/` | **THRL**: a normal `.thr` track plus light, ball speed and rests. `THRL-1.md` is the locked format, `THRL-1.1.md` adds speed, rests and timed fades. With reference reader and test files |
 | `rfc/` | Why THRL exists, what it is for and the choices behind it: [RFC 0001](rfc/0001-thrl.md), open for comments |
 | `oasis-lab/page/` | The page the table serves. Lit 3 and TypeScript |
@@ -72,12 +79,13 @@ One script builds everything, on Linux or a Mac. `oasis-lab/build.sh` without a 
 | What | Command | Needs |
 |---|---|---|
 | Firmware for a real table | `oasis-lab/build.sh table` | [ESP-IDF 5.5.7](https://docs.espressif.com/projects/esp-idf/en/v5.5.7/esp32s3/get-started/), in `~/esp-idf` or where `IDF_PATH` says |
-| The same with Matter | `oasis-lab/build.sh matter` | the same, and a few GB of disk |
+| The same with [Matter](oasis-lab/MATTER.md) | `oasis-lab/build.sh matter` | the same, and a few GB of disk |
 | The web pages, into the firmware | `oasis-lab/build.sh pages` | Node 20 or newer |
 
 With Docker, nothing needs installing: `docker run --rm -v "$PWD":/w -w /w espressif/idf:v5.5.7 oasis-lab/build.sh table`
 
-The results are in `oasis-lab/out/`: `table.bin` is the whole flash, for the first time over USB. `table-update.bin` is what a table that already runs this takes under Settings.
+The results are in `oasis-lab/out/`: `table-update.bin` is for a table that already runs this, under Settings. `table.bin` is for the first time, over USB, and wipes the whole table.
+**[Which file is for what](oasis-lab/FILES.md)** explains every file that a build makes and a release carries.
 
 Versions are fixed: ESP-IDF above, its components in `oasis-lab/firmware/dependencies.lock` and `dependencies.matter.lock`, the web packages in `thrl-converter/package-lock.json`.
 
