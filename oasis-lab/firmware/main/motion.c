@@ -603,7 +603,7 @@ static bool segment(pt_t to)
 /* ---- The first setup. A person looks, setup.c decides, this moves. */
 
 static volatile ask_t asking;           /* the question on the page. Nothing moves until it is answered */
-static ask_t coming;                    /* the kind of question that the light stands for now */
+static volatile ask_t coming;                    /* the kind of question that the light stands for now */
 static volatile int ask_no;             /* its number, so that a second tap doesn't answer the next one */
 static volatile answer_t given;
 static volatile int pick;               /* the light the person chose */
@@ -815,14 +815,14 @@ static const char *look_for_middle(bool *wrong)
         answer_t a;
         do {
             doing = next == F_PAIR ? "Drawing the first of two circles" : next == F_STILL ? "Turning once around the middle" : "Drawing the next circle";
-            step = next == F_PAIR ? 5 : next == F_STILL ? 6 : 4;
+            step = f.unsure ? 4 : next == F_PAIR ? 5 : next == F_STILL ? 6 : 4;
             show(next == F_PAIR ? ASK_PAIR : next == F_STILL ? ASK_STILL : ASK_SIZE, false);
-            err = next == F_PAIR ? circle_at(origin, f.at + FIND_PAIR, f.proven) : NULL;
+            err = next == F_PAIR ? circle_at(origin, f.at + f.half, f.proven) : NULL;
             if (!err && next == F_PAIR) {
                 doing = "Drawing the second of two circles";
                 show(ASK_PAIR, true);
             }
-            err = err ? err : circle_at(origin, next == F_PAIR ? f.at - FIND_PAIR : f.at, f.proven);
+            err = err ? err : circle_at(origin, next == F_PAIR ? f.at - f.half : f.at, f.proven);
             if (err) {
                 *wrong = err != STOPPED;
                 return err;
@@ -1163,7 +1163,7 @@ void motion_init(void)
 bench_t motion_bench(void)
 {
     bench_t b = { .unlocked = unlocked, .ready = ready, .busy = job != 0, .sensor = gpio_get_level(PIN_HOME), .button = !gpio_get_level(PIN_BUTTON), .known = motion_known(),
-                  .let_go = lroundf(-edge), .fold = lroundf(fold), .ask = asking, .no = ask_no, .circles = circles, .step = step, .doing = doing };
+                  .let_go = lroundf(-edge), .fold = lroundf(fold), .ask = asking, .no = ask_no, .circles = circles, .step = step, .two = coming == ASK_PAIR, .doing = doing };
     strlcpy(b.result, result, sizeof b.result);
     return b;
 }

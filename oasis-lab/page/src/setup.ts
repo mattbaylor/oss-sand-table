@@ -7,7 +7,7 @@ import { base } from '@thrl/ui/style';
 import { ask, form, tell } from './table';
 
 /** What GET /bench says. The table does the setup and asks; this page only shows its question and sends the answer. */
-export interface Bench { unlocked: boolean; ready: boolean; busy: boolean; sensor: boolean; known: boolean; let_go: number; fold: number; ask: string; no: number; step: number; circles: number; doing: string; result: string }
+export interface Bench { unlocked: boolean; ready: boolean; busy: boolean; sensor: boolean; known: boolean; let_go: number; fold: number; ask: string; no: number; step: number; two: boolean; circles: number; doing: string; result: string }
 interface Question { title: string; help: string; answers: [string, string][]; again?: boolean }
 const yesNo = (yes: string, no: string): [string, string][] => [['yes', yes], ['no', no]];
 const QUESTIONS: Record<string, Question> = {
@@ -85,11 +85,12 @@ export class ArmSetup extends LitElement {
   /** The steps: a check on what is done, and for the one that runs, what to look at. It says so already while the ball draws. */
   private steps(b: Bench) {
     if (b.step !== this.step) { this.moved = this.step > 0 && b.step > 0; this.step = b.step; }
+    const again: Step = { ...STEPS[4], look: `Once more, to be sure. ${STEPS[4].look}` };     /* in step 4, after an answer that didn't fit */
     return html`<p class="heard" role="status">${this.moved && b.step > 1 ? `Step ${b.step - 1} is done. ` : ''}Step ${b.step} of ${STEPS.length}: ${STEPS[b.step - 1]?.name}</p>
-      <ol class="steps">${STEPS.map((s, i) => { const n = i + 1, state = n < b.step ? 'done' : n === b.step ? 'now' : 'later';
+      <ol class="steps">${STEPS.map((s, i) => { const n = i + 1, state = n < b.step ? 'done' : n === b.step ? 'now' : 'later', { look, drawing } = n === 4 && b.two ? again : s;
         return keyed(`${n}${state}`, html`<li class="${state} ${this.moved && (n === b.step || n === b.step - 1) ? 'changed' : ''}" aria-current=${state === 'now' ? 'step' : 'false'}>
           ${state === 'done' ? html`<svg class="check" viewBox="0 0 24 24" role="img" aria-label="Done"><path d="M4 13l5.5 5.5L20 6"/></svg>` : html`<span class="number">${n}</span>`}
-          <div><strong>${s.name}</strong>${state === 'now' ? html`<p>${s.look}</p>` : nothing}</div>${state === 'now' && s.drawing ? html`<svg class="look" viewBox="0 0 64 64" aria-hidden="true">${s.drawing}</svg>` : nothing}</li>`); })}</ol>`;
+          <div><strong>${s.name}</strong>${state === 'now' ? html`<p>${look}</p>` : nothing}</div>${state === 'now' && drawing ? html`<svg class="look" viewBox="0 0 64 64" aria-hidden="true">${drawing}</svg>` : nothing}</li>`); })}</ol>`;
   }
   private question(b: Bench) {
     const q = QUESTIONS[b.ask];

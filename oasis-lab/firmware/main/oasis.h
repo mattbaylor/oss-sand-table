@@ -92,6 +92,7 @@ typedef struct {
     int let_go, fold;           /* steps past folded where the elbow switches the sensor off, and on again */
     ask_t ask;
     int no, circles;            /* the question's number; circles drawn */
+    bool two;                   /* two circles are drawn now, to compare with each other: step 5, or step 4 after an answer that didn't fit */
     int step;                   /* of the setup: 1 to SETUP_STEPS, and 0 while none runs. The page names them */
     const char *doing;
     char result[160];

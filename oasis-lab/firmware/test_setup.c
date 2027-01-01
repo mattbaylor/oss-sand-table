@@ -77,8 +77,8 @@ int main(int argc, char **argv)
             int n = 0;
             while (d != F_FOUND && d != F_FAILED && ++n < 200) {
                 double before = seen;
-                if (d == F_PAIR) { if (!go(f.at + FIND_PAIR)) break; before = size(); circles++; }
-                if (!go(d == F_PAIR ? f.at - FIND_PAIR : f.at)) break;
+                if (d == F_PAIR) { if (!go(f.at + f.half)) break; before = size(); circles++; }
+                if (!go(d == F_PAIR ? f.at - f.half : f.at)) break;
                 circles++; seen = size(); d = find_next(&f, says(d, before, seen));
             }
             if (n >= 200) { printf("never ends\n"); bad++; }
