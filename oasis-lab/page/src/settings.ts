@@ -74,11 +74,11 @@ export class TableSettings extends LitElement {
   }
   private arm(b: Bench, s: Status) {
     return this.group('Arm', s.fault ? 'stopped' : b.unlocked ? 'ready' : 'locked', html`
-      ${b.unlocked ? html`${s.fault ? html`<p class="bad">${s.fault}</p>` : nothing}<p>The arm is unlocked, so the table can draw.</p>` : nothing}
-      <div class="buttons"><button id="halt" @click=${() => this.do(() => tell('/bench/stop'), 'Stop sent.')}>Stop the arm</button><button id="lock" ?disabled=${b.busy} @click=${() => this.do(() => tell(`/bench/${b.unlocked ? 'lock' : 'unlock'}`))}>${b.unlocked ? 'Lock the arm' : 'Unlock the arm'}</button></div>
+      ${b.unlocked ? html`${s.fault ? html`<p class="bad">${s.fault}</p>` : nothing}<p>The arm is unlocked, so the table can draw.</p>` : b.can_unlock ? nothing : html`<p>The arm unlocks when its setup is done.</p>`}
+      <div class="buttons"><button id="halt" @click=${() => this.do(() => tell('/bench/stop'), 'Stop sent.')}>Stop the arm</button>${b.unlocked || b.can_unlock ? html`<button id="lock" ?disabled=${b.busy} @click=${() => this.do(() => tell(`/bench/${b.unlocked ? 'lock' : 'unlock'}`))}>${b.unlocked ? 'Lock the arm' : 'Unlock the arm'}</button>` : nothing}</div>
       ${s.reach ? html`<label for="reach">How far out drawings go</label><select id="reach" ?disabled=${!!s.playing} @change=${(e: Event) => this.do(() => tell(`/reach?percent=${(e.target as HTMLSelectElement).value}`), 'Saved.')}>
         ${[97, 98, 98.5, 99].map((p) => html`<option value=${p} ?selected=${s.reach === p}>${p}% of the arm's length</option>`)}</select><p class="dim">97% is the maker's own. Go up one step at a time, and watch the ball go once around the edge before the next.</p>` : nothing}
-      <details id="setup" ?open=${!b.ready}><summary><h3>Set up the arm</h3></summary><div><arm-setup></arm-setup></div></details>`);
+      <details id="setup" ?open=${!b.unlocked && !b.can_unlock}><summary><h3>Set up the arm</h3></summary><div><arm-setup></arm-setup></div></details>`);
   }
   /** The tick shows at once. What the table answers next puts it right if it refused. */
   private allow(name: string, on: boolean) {

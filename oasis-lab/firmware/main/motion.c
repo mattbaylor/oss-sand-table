@@ -68,6 +68,7 @@ static const char *volatile fault;
 static volatile bool doubt;
 static struct { float at, width; } win;         /* where the shoulder's mark shows. Width 0: not known */
 static volatile bool unlocked;
+static volatile bool held;              /* the table locked itself, and was set up before: only its setup unlocks it, not the owner */
 static volatile bool ready;             /* set up once, and nothing wrong seen since: the owner may lock and unlock as they like */
 static volatile int job;                /* 2 first setup, 4 scan */
 #define PAST_MAX 480.0f         /* another Mini has its catch at 494 to 547 */
@@ -528,6 +529,7 @@ static const char *find_marks(void)
  * locked, for good: through restarts too, until a person has gone through the first setup again. */
 #define REFUSED "the sensor did not stop the elbow, so this firmware may not suit this table. The arm is locked"
 #define LOCKED_REFUSED 2                /* "arm_ok" in the flash: 1 unlocked, anything else locked, this one for that reason */
+#define LOCKED_ITSELF 3                 /* this one because the arm's place is lost or the sensor moved. An older version takes it for an arm the owner locked */
 static void refuse(const char *why)
 {
     nvs_handle_t h;
@@ -546,9 +548,10 @@ static void lock(void)
 {
     nvs_handle_t h;
     unlocked = sure = false;
+    held = true;
     bool ok = nvs_open("oasis", NVS_READWRITE, &h) == ESP_OK;
     if (ok) {
-        ok = (!ready || nvs_set_i16(h, "fold", lroundf(fold)) == ESP_OK) && nvs_set_u8(h, "arm_ok", 0) == ESP_OK && nvs_commit(h) == ESP_OK;
+        ok = (!ready || nvs_set_i16(h, "fold", lroundf(fold)) == ESP_OK) && nvs_set_u8(h, "arm_ok", LOCKED_ITSELF) == ESP_OK && nvs_commit(h) == ESP_OK;
         nvs_close(h);
     }
     ESP_LOGE(TAG, "locked: the arm's place isn't known%s", ok ? "" : ", but only until the next restart: saving failed");
@@ -1269,6 +1272,7 @@ static void setup(void)
         state = M_UNHOMED;
     } else {
         unlocked = ready = once = true;
+        held = false;
         state = M_IDLE;
     }
     kept = false;
@@ -1493,6 +1497,7 @@ void motion_init(void)
         nvs_close(h);
     }
     unlocked = ok == 1;
+    held = ok == LOCKED_ITSELF;
     fault = ok == LOCKED_REFUSED ? REFUSED : NULL;
     q = xQueueCreate(64, sizeof(pt_t));
     xTaskCreatePinnedToCore(run, "motion", 6144, NULL, configMAX_PRIORITIES - 3, &task, 1);
@@ -1508,7 +1513,7 @@ void motion_init(void)
 
 bench_t motion_bench(void)
 {
-    bench_t b = { .unlocked = unlocked, .ready = ready, .once = once, .busy = job != 0, .sensor = gpio_get_level(PIN_HOME), .button = !gpio_get_level(PIN_BUTTON), .known = motion_known(),
+    bench_t b = { .unlocked = unlocked, .ready = ready, .can_unlock = ready && !held, .once = once, .busy = job != 0, .sensor = gpio_get_level(PIN_HOME), .button = !gpio_get_level(PIN_BUTTON), .known = motion_known(),
                   .let_go = lroundf(-edge), .strayed = strayed, .fold = lroundf(fold), .ask = asking, .no = ask_no, .circles = circles, .step = step, .quick = sensor_fold() > 0, .doing = doing,
                   .part = state == M_HOMING && (!asking || asking == ASK_ROLL) ? part : -1 };
     strlcpy(b.result, result, sizeof b.result);
@@ -1570,6 +1575,9 @@ bool motion_answer(int no, answer_t a)
 bool motion_unlock(bool on)
 {
     nvs_handle_t h;
+    if (held) {
+        return !on;                     /* it is locked already, and the reason stays */
+    }
     if ((on && !ready) || job || nvs_open("oasis", NVS_READWRITE, &h) != ESP_OK) {
         return false;
     }

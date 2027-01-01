@@ -8,7 +8,7 @@ import { base } from '@thrl/ui/style';
 import { ask, form, tell } from './table';
 
 /** What GET /bench says. The table does the setup and asks; this page only shows its question and sends the answer. */
-export interface Bench { unlocked: boolean; ready: boolean; once: boolean; busy: boolean; sensor: boolean; known: boolean; let_go: number; fold: number; ask: string; no: number; step: number; circles: number; quick: boolean; doing: string; result: string }
+export interface Bench { unlocked: boolean; ready: boolean; can_unlock: boolean; once: boolean; busy: boolean; sensor: boolean; known: boolean; let_go: number; fold: number; ask: string; no: number; step: number; circles: number; quick: boolean; doing: string; result: string }
 interface Question { title: string; help: string; answers: [string, string][]; again?: boolean }
 const yesNo = (yes: string, no: string): [string, string][] => [['yes', yes], ['no', no]];
 const QUESTIONS: Record<string, Question> = {

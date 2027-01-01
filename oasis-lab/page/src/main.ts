@@ -49,7 +49,7 @@ export class SandTable extends LitElement {
     if (this.inside && !this.file && !document.hidden) try {
       const s = await ask<{ locked: boolean; fault: string; state: string }>('/status', AbortSignal.timeout(6000)), b = s.locked || s.state === 'homing' ? await ask<Bench>('/bench', AbortSignal.timeout(6000)) : undefined;
       if (this.view !== 'settings') this.runs(!!b && b.busy && b.step > 0);      /* there the setup itself says so, and sooner */
-      this.why = !b || !s.locked ? '' : s.fault ? `${s.fault[0]!.toUpperCase()}${s.fault.slice(1)}.` : b.ready ? 'If you locked it yourself, unlock it under Settings, Arm. Otherwise do its setup again.' : 'It unlocks when its setup is done. That shows the table where its middle is.';
+      this.why = !b || !s.locked ? '' : s.fault ? `${s.fault[0]!.toUpperCase()}${s.fault.slice(1)}.` : b.can_unlock ? 'You can unlock it under Settings, Arm.' : 'It unlocks when its setup is done. That shows the table where its middle is.';
       this.locked = s.locked;
     } catch { /* the page itself says when the table is out of reach */ }
     if (this.isConnected) this.timer = window.setTimeout(this.look, this.locked === undefined ? 500 : 3000);

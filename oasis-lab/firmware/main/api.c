@@ -502,6 +502,7 @@ static esp_err_t get_bench(httpd_req_t *r)
     cJSON_AddBoolToObject(j, "unlocked", b.unlocked);
     cJSON_AddBoolToObject(j, "once", b.once);
     cJSON_AddBoolToObject(j, "ready", b.ready);
+    cJSON_AddBoolToObject(j, "can_unlock", b.can_unlock);
     cJSON_AddBoolToObject(j, "busy", b.busy);
     cJSON_AddBoolToObject(j, "sensor", b.sensor);
     cJSON_AddBoolToObject(j, "button", b.button);

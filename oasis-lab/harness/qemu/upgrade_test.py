@@ -1,21 +1,28 @@
 # Copyright (C) 2026 Matt Baylor
 # SPDX-License-Identifier: GPL-3.0-only
-"""Updating the way the real table will: the frozen first version, then update 5, then today's build. What was saved must stay.   upgrade_test.py [port]
-Needs two older builds: frozen-ready.bin beside the other images, and an update file, OLD_UPDATE."""
-import sys, time
+"""From an older release straight to this build, as an owner does who skipped the ones between: what was saved and the arm's place must stay.
+upgrade_test.py <port> <the older release's fw.bin>      Needs ready.bin and fw-update.bin of this build. old_releases.sh builds the older ones."""
+import http.client, sys, time
 from table import *
-rd = lambda p: open(os.path.expanduser(p), "rb").read(); port = int((sys.argv + ["8250"])[1])
-with Table(port, "upgr", 260, IMG="frozen-ready.bin") as t:
-    def load(what, b): r = t.call("PUT", "/update", b); t.check(what + " is taken", r[0] == 200, r); t.c = None; time.sleep(4); t.up(); t.cookie = None; t.check(what + ": same password", t.login() == 200)
-    t.up(); t.login(); load("update 5", rd(os.environ.get("OLD_UPDATE", "~/freeze3/firmware/build/oasis.bin")))
-    f = b"0 0.2\n3 0.5\n6 0.4\n"; t.check("a drawing goes on", t.call("PUT", "/files/keep.thr", f)[0] in (200, 201)); r = t.call("POST", "/keys/add", {"name": "prog"}); print("key reply", r[0], list(r[1]) if isinstance(r[1], dict) else "")
-    key = r[1].get("key") if isinstance(r[1], dict) else None
-    time.sleep(32)       # a new version counts as good after half a minute; before that no other is taken
-    t.call("POST", "/dim?level=0.4"); a = t.call("GET", "/bench")[1]; load("this build", rd(BUILT))
-    s = t.call("GET", "/status")[1]; b = t.call("GET", "/bench")[1]
-    t.check("arm unlock kept", b["unlocked"] and a["unlocked"]); t.check("drawing kept", t.raw("GET", "/files/keep.thr")[2].encode() == f)
-    t.check("dimming kept", abs(s["led"].get("dim", s["led"].get("dimmer", -1)) - .4) < .01, s["led"]); t.check("stands still", s["state"] == "unhomed" and not s["playing"], s["state"])
-    t.check("the new page is there", "table-app" in t.raw("GET", "/")[2] or t.raw("GET", "/")[0] == 200)
-    ck = t.cookie; t.cookie = None; t.key = key; t.check("program key kept", bool(key) and t.call("GET", "/status")[0] == 200); t.key = None; t.cookie = ck
-    t.check("it draws", t.call("POST", "/play?file=keep.thr")[0] == 200 and t.wait("/status", lambda s: s["state"] == "moving", 60) is not None); t.check("no catch", not t.catch())
-t.result()
+port, old = int(sys.argv[1]), open(sys.argv[2], "rb").read(); new = open(OUT + "fw-update.bin", "rb").read(); IMG = f"upgrade{port}.tmp"; named = lambda b: b[48:80].split(b"\0")[0].decode(errors="replace")
+v = named(old[0x20000:]); i = bytearray(open(OUT + "ready.bin", "rb").read()); i[:9 * 4096] = old[:9 * 4096]; i[0x20000:0x420000] = old[0x20000:0x420000]; open(OUT + IMG, "wb").write(i); place(IMG, 2000)
+draw = "".join(f"{i / 5:.2f} {.2 + .7 * i / 400:.4f}\n" for i in range(400)).encode()
+with Table(port, f"up{port}", 900, IMG=IMG, KEEP="1", OASIS_THIN="1", OASIS_HOME="1500:89:2000") as t:
+    def ck(what, ok, info=""): return t.check(f"{v}: {what}", ok, info)
+    def last(): return [json.loads(l) for l in open(OUT + t.name + "trace.jsonl").read().split("\n")[:-1] if '"ledc"' in l and '"e"' in l][-1]["e"]
+    def home(what):
+        r = t.call("POST", "/home")[0]; t.wait("/status", lambda s: s["state"] == "homing", 5); s = t.wait("/status", lambda s: s["state"] in ("idle", "fault", "unhomed"), 200) or {}; ck(what + " homes to the middle, never near the catch", r == 200 and s.get("state") == "idle" and abs(last()) < 10 and not t.catch(), (r, s.get("state"), s.get("fault"), round(last(), 1)))
+    def has():
+        s = t.call("GET", "/status")[1]; b = t.call("GET", "/bench")[1]; w = {"speed": s.get("speed"), "reach": s.get("reach"), "dimming": s["led"].get("dim"), "drawing": t.raw("GET", "/files/keep.thr")[2].encode(), "sensor's place": b["fold"], "arm unlocked": b["unlocked"], "arm set up": b["ready"], "arm's place known": b["known"]}
+        for k, path, f in (("playlists", "/lists", lambda r: [l["name"] for l in r]), ("webhooks", "/hooks", lambda r: [h["name"] for h in r["hooks"]]), ("keys", "/keys", lambda r: [x["name"] for x in r["keys"]])):
+            r = t.call("GET", path); w[k] = f(r[1]) if r[0] == 200 else None
+        return w
+    t.up(); t.login(); key = t.call("POST", "/keys/add", {"name": "upgrade"})[1]["key"]; took = [t.call(m, p, b)[0] for m, p, b in (("PUT", "/files/keep.thr", draw), ("PUT", "/lists/keep", {"drawings": ["keep.thr"], "repeat": False}), ("POST", "/hooks/add", {"name": "keep", "url": "http://10.0.2.100/x"}), ("POST", "/speed?mm_s=12", None), ("POST", "/reach?percent=98", None), ("POST", "/dim?level=0.4", None))]
+    print(v, "took the drawing, playlist, webhook, speed, reach and dimming:", took); ck("the drawing at least", took[0] in (200, 201)); home("it"); time.sleep(33); want = has(); before = last(); ck("ready to begin with", want["arm unlocked"] and want["arm set up"] and want["arm's place known"], want)
+    t.c = http.client.HTTPSConnection("127.0.0.1", port, timeout=300, context=t.ctx); r = t.call("PUT", "/update", new); ck("takes this build", r[0] == 200, r); t.c = None; time.sleep(5); t.up(); t.cookie = None; ck("same password", t.login() == 200)
+    s = t.call("GET", "/status")[1]; ck("this build runs now", s["version"] == named(new) != v, s["version"]); now = has()
+    for k in want:
+        if want[k] is not None: ck(f"{k} kept", now[k] == want[k], "" if now[k] == want[k] else (want[k], now[k]))
+    ck("nothing moved", abs(last() - before) < 2, (before, last())); own, t.cookie, t.key = t.cookie, None, key; ck("a program's key still works", t.call("GET", "/status")[0] == 200); t.cookie, t.key = own, None
+    home("this build"); ck("and draws the old file", t.call("POST", "/play?file=keep.thr")[0] == 200 and t.wait("/status", lambda s: s["state"] == "moving" and s["point"] > 3, 120) is not None); t.call("POST", "/stop"); ck("no catch", not t.catch())
+os.remove(OUT + IMG); t.result(); sys.exit(bool(t.bad))
