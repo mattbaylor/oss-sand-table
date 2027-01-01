@@ -17,3 +17,12 @@ Every color is in `thrl-converter/src/ui/theme.ts`, once for dark and once for l
 - A button's spoken name starts with the words on it, and says which thing it acts on when there are several alike: `aria-label="Remove Two suns"`.
 - What changes by itself is said in a `role="status"` that is on the page before the words are. `class="heard"` is for a screen reader only. Leave out what changes all the time, such as seconds.
 - When a button takes itself away, move the keyboard to what took its place.
+
+## Sharing a drawing
+
+"Share a drawing" on the Drawings tab, and "Share" in a drawing's own window, get a file ready for the directory at
+thrl.ing/drawings. `share-form.ts` asks for what the directory needs (title, author, tags, license), saves the file
+through the browser and opens GitHub's upload page in a new tab. The person signs in and sends it there. The table never
+sees a GitHub sign-in, sends nothing anywhere itself, and its own copy of the drawing doesn't change.
+`thrl-converter/src/core/share.ts` writes those lines and holds the address; `core/licenses.ts` has the licenses, which
+the website uses too.

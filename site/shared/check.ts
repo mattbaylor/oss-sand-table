@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { read } from '@thrl/core/thrl1';
 import { paces, secondsLeft, words } from '@thrl/core/drawing';
 import { SPEED, type Shared } from './entry';
-import { licenseOf, LICENSES } from './licenses';
+import { licenseOf, LICENSES } from '@thrl/core/licenses';
 
 export const MOST = 1_000_000;
 /** what a table takes (firmware, api.c): 27 characters with the ending */
