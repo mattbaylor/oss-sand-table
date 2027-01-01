@@ -24,7 +24,7 @@ Every color is in `thrl-converter/src/ui/theme.ts`, once for dark and once for l
 - Nothing may jump under a finger. What takes the place of a question is as high as it was, "Working…" comes only when something takes longer than a moment, and a button that waits for its answer stays as it is.
 - Stop, while the arm's setup runs, is a red bar at the very top of the screen on every tab (`main.ts`). Nothing else may look like it or come where it is. It takes one press and asks nothing, because it protects the arm.
 - While the arm is locked, a notice under the header says so on every tab, and the page offers nothing that the table would refuse.
-- While the arm moves for longer than a moment, something on the page moves too (`<sand-wait>`), and it stops when the table stops answering.
+- While the arm moves for longer than a moment, something on the page moves too: `<move-ring>` with the table's own number where GET /bench has `percent`, `<sand-wait>` where it has none. It stops when the table stops answering. The number belongs to one move, not to the step: it can start at 0 again, and a move that the sensor ends stops before 100.
 
 ## The pictures on the Drawings tab
 
