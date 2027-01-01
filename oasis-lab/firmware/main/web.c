@@ -97,6 +97,8 @@ static esp_err_t tls_open(httpd_handle_t h, int fd)
         esp_tls_server_session_delete(t);
         return ESP_FAIL;
     }
+    int on = 1;                         /* an answer goes out in several small writes: don't wait for the other side between them */
+    setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &on, sizeof on);
     httpd_sess_set_transport_ctx(h, fd, t, tls_free);
     httpd_sess_set_send_override(h, fd, tls_send);
     httpd_sess_set_recv_override(h, fd, tls_recv);

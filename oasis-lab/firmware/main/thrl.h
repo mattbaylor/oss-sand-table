@@ -34,6 +34,18 @@ typedef struct {
 void thrl_scan(FILE *f, thrl_head_t *h, thrl_in_t *in);         /* reads the whole file once */
 int thrl_point(thrl_in_t *in, double *theta, float *rho);       /* 1 = a point, 0 = the end, -1 = a line that isn't one */
 
+/* What a list of drawings needs of a file, in about a tenth of its size: what it says of itself and its line, without the light and without the
+ * points that hardly change the line (THRL_THIN_BY of the radius at most). Worked out as it is read, so it always fits the file.
+ *   "outline 1\n", the lines before the track that start with #@ except the rows of other tables than ball, and an empty line. Then, low byte first:
+ *   the first point as i32 theta and u16 rho; then for each point kept i16 theta from the one before, u16 rho, and u8 the number of the file's
+ *   points it stands for, 0 for one put in because the angle was too wide for i16. theta is in 1/4096 radian, rho 65535 is the rim. */
+#define THRL_THIN_BY 0.0015f
+#define THRL_THIN_MOST 32
+typedef struct { double theta; float turn, rho, x, y; } thrl_spot_t;            /* turn, x and y as seen from the angle of the last point kept */
+typedef bool (*thrl_out_t)(void *to, const void *data, int n);                  /* false stops it */
+typedef struct { thrl_in_t in; thrl_spot_t from, held[THRL_THIN_MOST]; int n; int32_t at; uint16_t rho; } thrl_outline_t;
+bool thrl_outline(FILE *f, thrl_outline_t *o, thrl_out_t out, void *to);
+
 /* Places are point numbers with a fraction. */
 typedef struct {
     double point;

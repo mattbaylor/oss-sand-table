@@ -46,7 +46,7 @@ const RADIUS = 95.4, STEPS = 10240 / (2 * Math.PI), elbow = (r: number) => 2 * M
 /** Seconds from a place on the track to its end: the ball's speed or the joints' limit, whichever is slower (firmware, motion.c), and the file's own rests. */
 export function secondsLeft(track: readonly Point[], place: number, speed: number, pace: readonly Pace[] = []): number {
   const joint = Math.max(200, speed * 20), first = Math.floor(place); let s = 0, next = 0, run = { from: 100, to: 100, at: 0, over: 0 };
-  const asked = (p: number) => { const u = run.over ? Math.min(1, (p - run.at) / run.over) : 1; return run.from + (run.to - run.from) * u; };
+  const asked = (p: number) => { const u = run.over ? Math.max(0, Math.min(1, (p - run.at) / run.over)) : 1; return run.from + (run.to - run.from) * u; };
   for (let i = first ? 0 : -1; i < track.length - 1; i++) {
     for (; next < pace.length && pace[next].point <= i + 1; next++) { const p = pace[next]; if (p.speed) run = { from: asked(p.point), to: p.speed, at: p.point, over: p.over }; if (p.point >= place) s += p.rest / 1000; }
     if (i < first) continue;
@@ -82,6 +82,18 @@ export function words(text: string): Words {
     got[k] = v;
   }
   const { tags, ...rest } = got; return { ...rest, tags: splitTags(tags ?? '') };
+}
+/** What a table sends for `/files/NAME?outline`, in place of the whole file: its words, and a line with fewer points that looks the same (firmware, thrl.h).
+ *  The places in `pace` are made to fit that line. */
+export function outline(data: ArrayBuffer): { words: Words; track: Point[]; pace: Pace[] } {
+  const all = new Uint8Array(data), v = new DataView(data), mark = 'outline 1\n'; let end = mark.length;
+  if (new TextDecoder().decode(all.subarray(0, end)) !== mark) throw new Error('not an outline');
+  while (end < all.length && !(all[end] === 10 && all[end - 1] === 10)) end++;
+  const head = new TextDecoder().decode(all.subarray(mark.length, end)), track: Point[] = [], of: number[] = []; let i = end + 1;
+  if (i + 6 <= all.length) { let t = v.getInt32(i, true), n = 0; track.push([t / 4096, v.getUint16(i + 4, true) / 65535]); of.push(0); for (i += 6; i + 5 <= all.length; i += 5) { t += v.getInt16(i, true); n += all[i + 4]; track.push([t / 4096, v.getUint16(i + 2, true) / 65535]); of.push(n); } }
+  const count = (of.at(-1) ?? -1) + 1;
+  const here = (p: number) => { let a = 0, b = of.length - 1; while (a < b) { const m = (a + b) >> 1; if (of[m] < p) a = m + 1; else b = m; } return a && of[a] > of[a - 1] ? a - 1 + Math.min(1, (p - of[a - 1]) / (of[a] - of[a - 1])) : a; };
+  return { words: words(head), track, pace: paces(head, count).map((p) => ({ ...p, point: here(p.point), over: p.over && here(p.point + p.over) - here(p.point) })) };
 }
 const plain = (s: string) => s.normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase();
 /** Every word typed is somewhere in what the drawing says of itself. */

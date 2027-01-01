@@ -19,6 +19,12 @@ Every color is in `thrl-converter/src/ui/theme.ts`, once for dark and once for l
 - While the table is being read or asked, put `<sand-wait>` (`thrl-converter/src/ui/sand-wait.ts`, a ball drawing in sand) beside the words that say so, in a `class="wait"`.
 - When a button takes itself away, move the keyboard to what took its place.
 
+## The pictures on the Drawings tab
+
+The browser makes them, not the table. For each drawing it doesn't know yet it asks for `/files/NAME?outline`, one at a time and the cards on the
+screen first, and keeps the result (`thrl-converter/src/ui/shelf.ts`). The table works the outline out while it reads the file, so nothing extra
+is stored and it can't differ from its drawing. The table handles one file at a time and answers 503 meanwhile: then the page asks again.
+
 ## Sharing a drawing
 
 "Share a drawing" on the Drawings tab, and "Share" in a drawing's own window, get a file ready for the directory at

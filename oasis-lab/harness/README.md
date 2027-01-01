@@ -39,6 +39,7 @@ On a Mac, or when the harness runs on another computer: put its address in `tool
 | Ours: homing with a sensor the elbow doesn't switch, and after power cuts | `python3 home_test.py` |
 | Ours: MCP on the table itself | `python3 mcp_test.py`; the official client: `companion/test_direct.py` |
 | Ours: slow and silent connections | `python3 slow_test.py` |
+| Ours: the small outlines behind the page's pictures, also while it draws | `python3 outline_test.py [folder with drawings]` |
 | Ours: start again and again, the motors must move | `python3 stall_test.py 8181 420` |
 | Picture of the sand from a trace | `python3 -I sand.py <trace.jsonl> <out.svg>` |
 

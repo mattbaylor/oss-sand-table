@@ -8,12 +8,12 @@ import { cards } from '@thrl/ui/drawing-card';
 import '@thrl/ui/sand-wait';
 import { base } from '@thrl/ui/style';
 import { pictureOf } from '@thrl/ui/sand-picture';
-import { forget, keep, keyOf, know, recall, type Item, type Known } from '@thrl/ui/shelf';
+import { forget, keep, keyOf, knowOutline, recall, type Item, type Known } from '@thrl/ui/shelf';
 import { fresh, MOST, type List } from './playlist-form';
 import './playlist-form';
 import './picker';
 import './share-form';
-import { ask, call, form, tableName, tell } from './table';
+import { ask, call, form, Refused, tableName, tell } from './table';
 
 interface Doing { state: string; playing: string; speed: number; list?: { name: string } }
 interface Card extends Item { known?: Known; url?: string; time?: number }
@@ -70,20 +70,25 @@ export class TableDrawings extends LitElement {
   }
   private with(i: Item, known: Known): Card { return { ...i, known, url: known.picture && URL.createObjectURL(known.picture), time: this.time(known) }; }
   private sort() { this.cards = [...this.cards!].sort((a, b) => this.name(a).localeCompare(this.name(b))); }
-  /** The files this browser doesn't know yet, one at a time and what is on the screen first. While the table draws, it gets most of the time to itself. */
+  /** The drawings this browser doesn't know yet: an outline of each, one at a time and what is on the screen first. The next one comes while this one's picture is made.
+   *  While the table draws, it gets most of the time to itself. When it is busy with another file it is asked again. */
   private async read(mine: number) {
-    const missed = this.missed = new Set<string>(); await this.updateComplete;
+    const missed = this.missed = new Set<string>(), asked = new Set<string>(), tries = new Map<string, number>(), rest = (ms: number) => new Promise((r) => setTimeout(r, ms)); let drawn: Promise<unknown> = Promise.resolve(); await this.updateComplete;
+    const finish = async (k: Known) => { k.picture = await pictureOf(k.track); if (mine !== this.turn) return; void keep(k); this.cards = this.cards!.map((x) => (x.name === k.name ? this.with(x, k) : x)); };
     for (;;) {
-      const left = this.cards!.filter((c) => !c.known && !missed.has(c.name)), c = left.find((x) => this.inView.has(x.name)) ?? left[0]; if (!c) break;
-      const began = performance.now();
+      const left = this.cards!.filter((c) => !c.known && !asked.has(c.name)), c = left.find((x) => this.inView.has(x.name)) ?? left[0]; if (!c) break;
+      const began = performance.now(); asked.add(c.name);
       try {
-        const text = await (await call('GET', `/files/${c.name}`)).text(); if (mine !== this.turn) return;
-        const k = know(c, text); k.picture = await pictureOf(k.track); if (mine !== this.turn) return;
-        void keep(k); this.cards = this.cards!.map((x) => (x.name === c.name ? this.with(x, k) : x));
-      } catch { missed.add(c.name); this.requestUpdate(); /* its card does without a picture */ }
-      const took = performance.now() - began; await new Promise((r) => setTimeout(r, this.doing?.playing ? Math.max(1000, 3 * took) : 20)); while (document.hidden && mine === this.turn) await new Promise((r) => setTimeout(r, 500));
+        const k = knowOutline(c, await (await call('GET', `/files/${c.name}?outline`)).arrayBuffer()); await drawn; if (mine !== this.turn) return;
+        drawn = finish(k).catch(() => { missed.add(c.name); this.requestUpdate(); });
+      } catch (e) {
+        if (mine !== this.turn) return; const n = (tries.get(c.name) ?? 0) + 1, busy = !(e instanceof Refused) || e.status === 503; tries.set(c.name, n);
+        if (busy && n < 20) { asked.delete(c.name); await rest(Math.min(3000, 400 * n)); } else { missed.add(c.name); this.requestUpdate(); /* its card does without a picture */ }
+      }
+      if (this.doing?.playing) await rest(Math.max(300, 2 * (performance.now() - began))); while (document.hidden && mine === this.turn) await rest(500);
       if (mine !== this.turn) return;
     }
+    await drawn;
     if (mine === this.turn) this.sort();      // titles are known now
   }
 
