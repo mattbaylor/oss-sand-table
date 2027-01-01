@@ -6,7 +6,8 @@ export const base = css`
   button, input, select, textarea { font: inherit; color: var(--text); }
   button, .button { background: var(--button); border: 1px solid var(--edge); border-radius: 7px; color: var(--text); padding: 6px 12px; cursor: pointer; white-space: nowrap; }
   button:hover:not(:disabled) { background: var(--hover); }
-  button.main { background: var(--sand); border-color: var(--sand); color: var(--ink); font-weight: 600; } button.main:hover:not(:disabled) { background: var(--sand-hover); }
+  a.button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+  button.main, a.button.main { background: var(--sand); border-color: var(--sand); color: var(--ink); font-weight: 600; } button.main:hover:not(:disabled), a.button.main:hover { background: var(--sand-hover); }
   button[aria-pressed=true], button[aria-pressed=true]:hover:not(:disabled) { background: var(--sand); border-color: var(--sand); color: var(--ink); }
   button.plain { background: none; border-color: transparent; padding: 4px 8px; color: var(--dim); } button.plain:hover { color: var(--text); }
   button:disabled, button.main:disabled, select:disabled, input:disabled { opacity: 1; background: none; border: 1px dashed var(--edge); color: var(--dim); cursor: default; }
