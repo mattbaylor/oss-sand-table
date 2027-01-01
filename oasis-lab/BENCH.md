@@ -92,7 +92,8 @@ only the ball. Keep a hand near the plug.
 3. After ten minutes the table's underside must be no more than warm.
 
 ## C. The first setup, judged from the ball
-**Before flashing**, let stock draw something and stop it when the ball is **about halfway out, or further**.
+**Before flashing**, get the ball **halfway out, or a little further**, and the sand smooth. The best way: let stock do a full wipe, and pull the power plug when the ball is there.
+Stock may move the ball when the power comes back, so look again, and repeat it if the ball is closer in. With the table already plugged into the computer, stop stock there instead of pulling the plug.
 Then make the fresh backup (A7) and flash without cutting the power, because stock may home when it starts. If the ball is nearer to the middle, don't begin: on a table that was never set up, the firmware doesn't know yet which way is out. Put stock back and let
 it draw again. Nobody has to open the table. Once a table has been set up, the page offers to bring the ball out: 2,200 steps outwards, which is safe from the sensor's place past the middle on, and doesn't need the sensor.
 

@@ -73,6 +73,7 @@ Not yet, please: see the top of this page. This is for when it's ready, and for 
 Read [BACKOUT.md](oasis-lab/BACKOUT.md) and [BENCH.md](oasis-lab/BENCH.md) first.
 
 - Make the backup first, twice. It is the only way back, and it holds your table's private key: keep it private and out of git.
+- Get the ball and the sand ready. Let the original firmware do a full wipe, and pull the power plug when the ball is halfway out from the middle or a little further, never closer in. The first setup needs the ball that far out because the firmware can't tell yet which way is out, and smooth sand lets you see how the ball moves. The original firmware may move the ball when the power comes back, so look again before you install, and repeat this if the ball is closer in.
 - The arm starts locked. The first setup measures your table with you watching, because no two are alike, and unlocks it only when everything fits.
 - The ball goes to the middle, never through it. Past it the elbow meets a one-way catch.
 - There is no warranty: if it breaks your table, that is your loss. Sections 15 and 16 of the [license](LICENSE) say so in full.
