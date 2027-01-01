@@ -7,6 +7,8 @@ style from `thrl-converter` (also its `node_modules`, through a link), so that t
     TABLE=https://ADDRESS:8443 npm run dev      work on it against a running table; sign in as usual
     npm run editor    rebuild the light editor (from thrl-converter) into the firmware, served at /editor
 
+The icon is the one of thrl.ing, put inside the page while it is built (`thrl-converter/icon.ts`): `site/public/icon.svg`, and `thrl-converter/icon-180.png` for a phone's home screen. Change both together.
+
 ## Colors and controls
 
 Every color is in `thrl-converter/src/ui/theme.ts`, once for dark and once for light; the browser's setting picks. They are the colors of thrl.ing. Use the names, never a color of your own:

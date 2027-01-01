@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
+import { icon } from '../../thrl-converter/icon';
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 const notice = `<head>\n<!--\n${readFileSync(at('../../thrl-converter/web-notice.txt'), 'utf8')}-->`;
@@ -20,7 +21,7 @@ const oneFile: Plugin = {
 const { TABLE } = process.env;
 /** `--mode window` builds the window of the emulated table instead (../emulated-table). It never goes into the firmware. */
 export default defineConfig(({ mode }) => ({
-  plugins: [oneFile], build: { modulePreload: false, target: 'es2022', rollupOptions: mode === 'window' ? { input: at('window.html') } : {} },
+  plugins: [icon(true), oneFile], build: { modulePreload: false, target: 'es2022', rollupOptions: mode === 'window' ? { input: at('window.html') } : {} },
   resolve: { alias: { '@thrl': at('../../thrl-converter/src') }, preserveSymlinks: true, dedupe: ['lit'] },
   server: { host: '127.0.0.1', port: 5201, fs: { strict: false }, proxy: TABLE ? { '^/(session|login|logout|password|live|files|play|pause|resume|stop|home|speed|dim|led|status|wifi|bench|keys|hooks|matter|update|editor)': { target: TABLE, secure: false, changeOrigin: true, headers: { origin: TABLE } } } : undefined },
 }));
