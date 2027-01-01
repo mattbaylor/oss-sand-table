@@ -214,7 +214,7 @@ static void open_setup(void)
 {
     if (!setup) {
         radio_setup(true);
-        ESP_LOGI(TAG, "setup: join WiFi '%s' with password %s, then open https://192.168.4.1", ap_name, ap_pass);
+        printf("setup: join WiFi '%s' with password %s, then open https://192.168.4.1\n", ap_name, ap_pass);     /* only to the USB port, not into GET /log */
     }
     setup = true;
     setup_end = secs() + SETUP_S;

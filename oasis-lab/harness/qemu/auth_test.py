@@ -8,7 +8,7 @@ shutil.copy(OUT + "fw.bin", OUT + "first.bin")
 with Table(8082, "auth", 170, IMG="first.bin", KEEP="1") as t:
     ck = t.check; s = t.up(); ck("first start asks for a code", s == {"access": "none", "code": True, "has_password": False}, s)
     closed = [t.call(m, p)[0] for m, p in (("GET", "/status"), ("GET", "/files"), ("GET", "/files/a.thr"), ("PUT", "/files/a.thr"), ("DELETE", "/files/a.thr"), ("POST", "/play?file=a.thr"), ("POST", "/home"),
-      ("POST", "/led?mode=off"), ("GET", "/wifi"), ("GET", "/wifi/scan"), ("POST", "/wifi"), ("GET", "/keys"), ("POST", "/keys/add"), ("GET", "/bench"), ("POST", "/bench/setup?ball=out"), ("POST", "/bench/unlock"), ("POST", "/password"), ("POST", "/logout"))]
+      ("POST", "/led?mode=off"), ("GET", "/wifi"), ("GET", "/wifi/scan"), ("POST", "/wifi"), ("GET", "/keys"), ("POST", "/keys/add"), ("GET", "/log"), ("GET", "/bench"), ("POST", "/bench/setup?ball=out"), ("POST", "/bench/unlock"), ("POST", "/password"), ("POST", "/logout"))]
     ck("everything else needs a sign-in", set(closed) == {401}, closed)
     ck("a made-up session or key is refused", t.call("GET", "/status", Cookie="s=" + "a" * 32)[0] == 401 and t.call("GET", "/status", Authorization="Bearer " + "a" * 32)[0] == 401)
     c = http.client.HTTPConnection("127.0.0.1", 9082, timeout=10); c.request("GET", "/status"); r = c.getresponse(); ck("plain HTTP only points at HTTPS", r.status == 302 and r.headers["Location"] == "https://127.0.0.1/", (r.status, r.headers["Location"]))
