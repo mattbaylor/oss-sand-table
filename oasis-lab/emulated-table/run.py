@@ -8,7 +8,7 @@ the sand. It also has what they could do with their hands: hold the button, pull
 
 The window has no sign-in, because whoever can see a table may read the code off its ring. So it is for this computer only: see compose.yaml.
 Python's own library only."""
-import array, hashlib, http.server, json, math, os, random, signal, socket, subprocess, sys, threading, time
+import array, hashlib, http.client, http.server, json, math, os, random, signal, socket, ssl, subprocess, sys, threading, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE, os.path.join(HERE, "../harness/qemu")]
 import measures
 env = os.environ.get
@@ -16,6 +16,8 @@ DATA, IMAGE, PAGE = env("TABLE_DATA", "/data"), env("TABLE_IMAGE", "/opt/table/f
 QEMU, BIOS = env("QEMU", "/opt/qemu/qemu-system-xtensa"), env("QEMU_BIOS", "/opt/qemu/pc-bios")
 WINDOW, HTTPS, INNER = 8480, 8443, 18443               # inside the container
 SHOWN_AT = int(env("TABLE_PORT", "8443"))              # where the firmware's page is for the person's browser
+# In a GitHub codespace each port has an address of its own, and GitHub lets only the codespace's owner in
+CLOUD = {p: f"{env('CODESPACE_NAME')}-{p}.{env('GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN') or 'app.github.dev'}" for p in (WINDOW, HTTPS)} if env("CODESPACE_NAME") else {}
 FLASH, STATE, BUTTON = (os.path.join(DATA, n) for n in ("flash.bin", "table.json", "button"))
 FAULTS = ("", "jam0:4000", "jam1:300", "jam1:900", "jam1:5000", "rev0", "rev1", "swap", "sensor0", "sensor1", "elbowblind")
 RIM = 100.0                                            # mm from the middle that the window draws as 1
@@ -132,7 +134,7 @@ class Table:
                 s.news.notify_all(); k % (5 * HZ) or s.save()
     def tell(s): s.turn += 1; s.news.notify_all()
     def about(s):
-        m = s.m; return {"on": bool(s.q), "why": s.why, "fault": m["fault"], "caught": bool(m.get("caught")), "seed": m["seed"], "port": SHOWN_AT, "held": max(0, round(s.held - time.time(), 1)),
+        m = s.m; return {"on": bool(s.q), "why": s.why, "fault": m["fault"], "caught": bool(m.get("caught")), "seed": m["seed"], "port": SHOWN_AT, "url": f"https://{CLOUD[HTTPS]}/" if CLOUD else "", "held": max(0, round(s.held - time.time(), 1)),
             "measures": {k: round(m[k], 1) for k in ("switch", "play", "half", "ring", "arm")}}
 
 def door():
@@ -163,11 +165,65 @@ def copy(a, b):
     with open(a, "rb") as f, open(b + ".new", "wb") as g: g.write(f.read())
     os.replace(b + ".new", b)
 
+def from_here(h, port, method):
+    """In a codespace: only our own pages may ask. GitHub's tunnel may put localhost in place of the real Host and Origin, also for a page elsewhere, so what counts is
+    Sec-Fetch-Site, which the browser fills in itself and the tunnel leaves alone. A link from elsewhere may open a page, no more."""
+    names = {CLOUD[port], f"localhost:{port}", f"127.0.0.1:{port}"}; site = h.get("Sec-Fetch-Site", "none"); origin = h.get("Origin")
+    return h.get("Host") in names and (origin is None or origin.split("://")[-1] in names) and (site in ("same-origin", "none") or method == "GET" and h.get("Sec-Fetch-Mode") == "navigate")
+
+class Porch(http.server.BaseHTTPRequestHandler):
+    """Stands before the firmware's page in a codespace, in place of door(). GitHub's tunnel ends the browser's HTTPS, and the firmware answers only to its own name over its
+    own HTTPS. So this asks the firmware anew, as a browser on this computer would. The firmware's sign-in works as ever."""
+    protocol_version = "HTTP/1.1"; timeout = 60; idle = []; few = threading.BoundedSemaphore(4)      # the firmware has room for 7 callers
+    tls = ssl.create_default_context(); tls.check_hostname = False; tls.verify_mode = ssl.CERT_NONE    # its certificate is its own, and the way there doesn't leave the container
+    def log_message(s, *a): pass
+    def no(s, code, why):
+        b = json.dumps({"error": why}).encode(); s.close_connection = True; s.send_response(code); s.send_header("Content-Type", "application/json"); s.send_header("Content-Length", str(len(b))); s.send_header("Connection", "close"); s.end_headers(); s.wfile.write(b)
+    def ask(s, body):
+        h = {k: s.headers[k] for k in ("Accept", "Content-Type", "Authorization", "If-None-Match", "Mcp-Session-Id", "Mcp-Protocol-Version") if k in s.headers}
+        h["Host"] = f"localhost:{HTTPS}"
+        if "Origin" in s.headers: h["Origin"] = f"https://localhost:{HTTPS}"
+        mine = [c.strip() for c in s.headers.get("Cookie", "").split(";") if c.strip().startswith("s=")]      # the tunnel's own cookies are longer than the firmware reads
+        if mine: h["Cookie"] = mine[0]
+        while True:
+            try: c, old = s.idle.pop(), True
+            except IndexError: c, old = http.client.HTTPSConnection("127.0.0.1", INNER, timeout=60, context=s.tls), False
+            try: c.request(s.command, s.path, body, h); return c, c.getresponse()
+            except (OSError, http.client.HTTPException):
+                c.close()
+                if not old: raise
+    def pass_on(s):
+        n = s.headers.get("Content-Length", "0")
+        if not from_here(s.headers, HTTPS, s.command): return s.no(403, "wrong site")
+        if "Transfer-Encoding" in s.headers or not n.isdigit(): return s.no(411, "say how long it is")
+        if int(n) > 32 << 20: return s.no(413, "too long")
+        body = s.rfile.read(int(n)) if int(n) else None
+        s.few.acquire(); waits = True
+        try:
+            try: c, r = s.ask(body)
+            except (OSError, http.client.HTTPException): return s.no(502, "The table doesn't answer. Is it plugged in?")
+            live = r.headers.get_content_type() == "text/event-stream"
+            if live: s.few.release(); waits = False                 # it stays open as long as the page does, and the firmware counts those itself
+            try:
+                whole = r.length is not None or s.command == "HEAD"; s.send_response_only(r.status); s.send_header("Date", s.date_time_string())
+                for k, v in r.getheaders():
+                    if k.lower() not in ("connection", "keep-alive", "transfer-encoding", "date", "server"): s.send_header(k, v)
+                if not whole: s.send_header("Connection", "close"); s.close_connection = True      # the end of the connection is the end of the answer
+                s.end_headers()
+                while d := r.read1(65536): s.wfile.write(d)
+                if r.length: raise OSError("cut off")
+                if live: c.close()
+                else: s.idle.append(c)
+            except (OSError, http.client.HTTPException): c.close(); s.close_connection = True
+        finally: waits and s.few.release()
+    do_GET = do_POST = do_PUT = do_DELETE = do_HEAD = do_PATCH = do_OPTIONS = pass_on
+
 class Window(http.server.BaseHTTPRequestHandler):
-    protocol_version = "HTTP/1.1"; watchers = threading.BoundedSemaphore(WATCHERS); timeout = 60
+    protocol_version = "HTTP/1.1"; watchers = threading.BoundedSemaphore(WATCHERS); watching = 0; timeout = 60
     def log_message(s, *a): pass
     def here(s):
         """Only pages of this address, opened by this address. Otherwise any website in the same browser could pull the plug, or read the ring's code."""
+        if CLOUD: return from_here(s.headers, WINDOW, s.command)
         host = s.headers.get("Host", ""); name = host.rsplit(":", 1)[0] if not host.endswith("]") else host
         return name in ("localhost", "127.0.0.1", "[::1]") and s.headers.get("Origin", "http://" + host) == "http://" + host
     def send(s, code, body, kind="application/json"):
@@ -180,9 +236,12 @@ class Window(http.server.BaseHTTPRequestHandler):
         if s.path == "/": return s.send(200, open(PAGE, "rb").read(), "text/html; charset=utf-8")
         if s.path != "/see": return s.send(404, {"error": "no such page"})
         if not s.watchers.acquire(blocking=False): return s.send(503, {"error": "too many windows are open"})
+        with TABLE.lock: Window.watching += 1
         try: s.see()
         except OSError: pass
-        finally: s.watchers.release(); s.close_connection = True
+        finally:
+            with TABLE.lock: Window.watching -= 1
+            s.watchers.release(); s.close_connection = True
     def see(s):
         s.send_response(200); s.send_header("Content-Type", "text/event-stream"); s.send_header("Cache-Control", "no-store"); s.send_header("Connection", "close"); s.end_headers()
         t = TABLE; turn = sand = None; at = 0; was = None; said = time.time()
@@ -220,9 +279,20 @@ class Window(http.server.BaseHTTPRequestHandler):
         else: return s.send(404, {"error": "no such thing"})
         s.send(200, {"ok": True})
 
+def awake():
+    """GitHub stops a codespace after half an hour without a word in its terminal, and the first setup takes about as long. So say something while someone watches the ball move, and only then:
+    the hours are limited."""
+    was = None
+    while True:
+        time.sleep(300)
+        with TABLE.lock: now = (TABLE.sand, TABLE.cut, len(TABLE.line))
+        if now != was and Window.watching: say("drawing, and someone is watching")
+        was = now
+
 class Server(http.server.ThreadingHTTPServer): daemon_threads = True
 if __name__ == "__main__":
     TABLE = Table(); server = Server(("", WINDOW), Window)
     def stop(*a): threading.Thread(target=server.shutdown).start()
-    signal.signal(signal.SIGTERM, stop); signal.signal(signal.SIGINT, stop); threading.Thread(target=TABLE.beat, daemon=True).start(); threading.Thread(target=door, daemon=True).start(); TABLE.on()
-    say(f"look at the table on http://localhost:{env('WINDOW_PORT', '8480')}, and use it on https://localhost:{SHOWN_AT}"); server.serve_forever(); TABLE.off()
+    signal.signal(signal.SIGTERM, stop); signal.signal(signal.SIGINT, stop); threading.Thread(target=TABLE.beat, daemon=True).start(); threading.Thread(target=Server(("", HTTPS), Porch).serve_forever if CLOUD else door, daemon=True).start(); TABLE.on()
+    if CLOUD: threading.Thread(target=awake, daemon=True).start()
+    say(f"look at the table on https://{CLOUD[WINDOW]}" if CLOUD else f"look at the table on http://localhost:{env('WINDOW_PORT', '8480')}, and use it on https://localhost:{SHOWN_AT}"); server.serve_forever(); TABLE.off()

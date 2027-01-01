@@ -18,6 +18,9 @@ services:
       TABLE_PORT: ${TABLE_PORT:-8443}
       # the measures of the first table; without it they are drawn by lot
       TABLE_SEED: ${TABLE_SEED:-}
+      # set only in a GitHub codespace: see run.py
+      CODESPACE_NAME: ${CODESPACE_NAME:-}
+      GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: ${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-}
     volumes:
       - table:/data
     read_only: true

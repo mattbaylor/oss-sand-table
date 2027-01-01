@@ -102,14 +102,49 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The image is only built and tried here. Nothing publishes it.
       - name: Build the container and start it
         run: docker compose -f oasis-lab/emulated-table/compose.yaml up --build --wait --wait-timeout 90
       - name: Sign in by the ring's code, pull the plug, break something
         run: python3 -u oasis-lab/emulated-table/test.py quick
+      - name: The same image as GitHub runs it in a codespace
+        run: python3 -u oasis-lab/emulated-table/codespace_test.py
       - name: What the table said
         if: always()
         run: docker compose -f oasis-lab/emulated-table/compose.yaml logs --tail 200
+      - name: Keep the image that was tried, for the next job
+        if: github.event_name != 'pull_request'
+        run: docker save sand-table-emulator | gzip > emulated-table.tar.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: emulated-table
+          path: emulated-table.tar.gz
+          compression-level: 0
+          retention-days: 1
+
+  # So that a codespace has the emulated table in a minute and needn't build it. Never from a pull request: only main, a release, or "Run workflow".
+  # The tag is the branch's or the release's name. The image holds its own source, in /usr/src.
+  publish-emulated-table:
+    name: Publish the emulated table
+    if: github.event_name != 'pull_request'
+    needs: emulated-table
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      packages: write
+    steps:
+      - name: Push the image that was tried
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          IMAGE: ghcr.io/${{ github.repository }}/emulated-table
+        run: |
+          gh run download ${{ github.run_id }} --name emulated-table
+          docker load < emulated-table.tar.gz
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          docker tag sand-table-emulator "$IMAGE:${GITHUB_REF_NAME//\//-}"
+          docker push "$IMAGE:${GITHUB_REF_NAME//\//-}"
 
   release:
     name: Draft release

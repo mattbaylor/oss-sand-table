@@ -30,7 +30,12 @@ There is a drawing with light to open in `thrl-converter/examples/`.
 
 ## Try the table, without a table
 
-The real firmware runs on an emulated table, with a page that shows the ball, the sand and the light. With Docker:
+The real firmware runs on an emulated table, with a page that shows the ball, the sand and the light. One click starts your own, with nothing to install:
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/mattbaylor/oss-sand-table?devcontainer_path=.devcontainer%2Femulated-table%2Fdevcontainer.json&quickstart=1)
+
+It runs in your GitHub account, on the free hours that come with it, and only you can open it. The first start takes a minute or two.
+[What it uses, and how to stop it](oasis-lab/emulated-table/README.md#in-your-browser-with-one-click). Or on your own computer, with Docker:
 
 ```bash
 docker compose -f oasis-lab/emulated-table/compose.yaml up --build      # then open http://localhost:8480

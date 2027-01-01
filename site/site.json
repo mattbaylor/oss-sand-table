@@ -2,6 +2,7 @@
   "name": "thrl.ing",
   "address": "https://thrl.ing/",
   "repository": "https://github.com/mattbaylor/oss-sand-table",
+  "emulator": "https://codespaces.new/mattbaylor/oss-sand-table?devcontainer_path=.devcontainer%2Femulated-table%2Fdevcontainer.json&quickstart=1",
   "drawings": "https://github.com/mattbaylor/thrl-drawings",
   "tips": "https://ko-fi.com/mattbaylor",
   "stats": "https://stats.rehosted.us",

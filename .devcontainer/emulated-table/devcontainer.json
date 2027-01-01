@@ -1,0 +1,13 @@
+// The emulated table in a GitHub codespace: the button in README.md opens this. No image is named, so it is GitHub's own, which its computers have ready and which has Docker.
+// So the editor opens at once, and its terminal shows how far the table is. The table runs in its own container in there, from the same compose.yaml as on a computer.
+// Both ports stay private: GitHub lets in only the one who opened the codespace. The window has no sign-in of its own, so leave it that way.
+{
+  "name": "Emulated sand table",
+  "forwardPorts": [8480, 8443],
+  "portsAttributes": {
+    "8480": { "label": "The table, as you see it", "onAutoForward": "openBrowserOnce" },
+    "8443": { "label": "The table's own page", "protocol": "http", "onAutoForward": "silent" }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" },
+  "postAttachCommand": "bash oasis-lab/emulated-table/codespace.sh"
+}
