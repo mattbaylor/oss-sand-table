@@ -47,7 +47,7 @@ export class SandView extends LitElement {
 
   static override styles = css`
     /* the table is shown in the dark, whatever the page around it: that is how its light looks */ :host { display: block; position: relative; aspect-ratio: 1; border-radius: 50%; background: var(--night, #140b2e); overflow: hidden; } canvas { position: absolute; inset: 0; width: 100%; height: 100%; } /* no ring: the sand fills the circle */ :host(:not([ring])) canvas { transform: scale(1.11); } #top { cursor: crosshair; touch-action: manipulation; }
-    p { position: absolute; inset: 40% 10%; text-align: center; color: #ece7dd; }`;
+    /* on its own ground: the markers and lines are still drawn behind it */ p { position: absolute; inset: auto 10%; top: 50%; transform: translateY(-50%); margin: 0; padding: 12px 16px; border-radius: 10px; background: var(--night, #140b2e); text-align: center; color: #ece7dd; pointer-events: none; }`;
   override render() {
     return html`<canvas id="gl" width=${N} height=${N} aria-hidden="true"></canvas>
       <canvas id="top" width=${N} height=${N} role="img" aria-label="The drawing in the sand, with its light" @click=${this.pick} @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @pointercancel=${this.up}></canvas>

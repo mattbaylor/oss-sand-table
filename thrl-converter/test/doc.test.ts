@@ -34,6 +34,14 @@ describe.each(files)('%s', (name, data) => {
     if (d.svg) good(rearrange({ ...d, light: bakeLook(d, STARTERS[3].make(d)) }, { start: 'centre', end: 'rim', size: 0.7, turn: 20, rim: false }));
   }, 60000);
 });
+it('keeps accepted suggestions when an SVG is laid out again', () => {
+  const e = EXAMPLES.find((x) => x.name.endsWith('.svg'))!, d = rearrange(openFile(e.name, new TextEncoder().encode(e.text())), { turn: 20 }), far = (x: Doc) => Math.max(...x.points.map((p) => p[1]));
+  const small = suggest(d, STOCK).find((f) => f.id === 'shrink')!.doc; expect(small.svg!.opt.size * small.svg!.opt.within).toBeCloseTo(0.96, 6);
+  const same = (a: Doc, b: Doc) => { expect(a.points.length).toBe(b.points.length); a.points.forEach((p, i) => { expect(p[0]).toBeCloseTo(b.points[i][0], 6); expect(p[1]).toBeCloseTo(b.points[i][1], 6); }); };
+  same(rearrange(small, {}), small); expect(far(rearrange(small, { size: 0.8 }))).toBeLessThanOrEqual(0.9601); expect(far(rearrange(small, { within: 1 }))).toBeCloseTo(1, 3);
+  const flipped: Doc = { ...small, points: small.points.map((p) => [-p[0], p[1]] as const), svg: { ...small.svg!, opt: { ...small.svg!.opt, flip: true, turn: -20 } } }; same(rearrange(flipped, {}), flipped);
+  const other = rearrange(small, { turn: -10 }); same(rearrange(flipped, { turn: 10 }), { ...other, points: other.points.map((p) => [-p[0], p[1]] as const) });
+});
 it('says what is wrong with a file it cannot use', () => {
   expect(() => openFile('x.thr', new TextEncoder().encode('hello'))).toThrow(/No drawing/);
   expect(() => openFile('x.svg', new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"><text>a</text></svg>'))).toThrow(/No lines/);

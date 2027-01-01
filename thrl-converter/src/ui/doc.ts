@@ -17,8 +17,10 @@ export interface Doc {
   light: Light; ring: Ring;
   /** the ball table of the file that was opened: speeds and rests, kept as they are and saved again */
   ball: readonly Ball[];
-  svg?: { art: SvgArt; opt: SvgOptions; joins: { hops: number; hop: number; rim: number; retraced: number } };
+  svg?: { art: SvgArt; opt: Laid; joins: { hops: number; hop: number; rim: number; retraced: number } };
 }
+/** How an SVG is laid out, with the accepted suggestions that have to outlast a new layout: `within`, how much of the table it may use, and `flip`, mirrored. */
+export interface Laid extends SvgOptions { within: number; flip: boolean }
 const some = (n: number, one: string, more: string) => (n === 1 ? one : more.replace('#', String(n)));
 
 export function openFile(name: string, data: Uint8Array): Doc {
@@ -27,7 +29,7 @@ export function openFile(name: string, data: Uint8Array): Doc {
   if (kind === 'json') return openProject(new TextDecoder().decode(data));
   const head = new TextDecoder().decode(data.subarray(0, 1000));
   if (kind === 'svg' || /<svg[\s>]/i.test(head)) {
-    const art = readSvg(new TextDecoder().decode(data)), opt: SvgOptions = { start: 'rim', end: 'stay', rim: true, size: 1, turn: 0 };
+    const art = readSvg(new TextDecoder().decode(data)), opt: Laid = { start: 'rim', end: 'stay', rim: true, size: 1, turn: 0, within: 1, flip: false };
     return { ...common, info: { title: art.title || file }, notes: art.notes, ...arrange(art, opt) };
   }
   if (/^#@ thrl: 1\r?\n/.test(head)) {
@@ -49,12 +51,12 @@ export function openFile(name: string, data: Uint8Array): Doc {
   return { ...doc, light: lit(doc, cues) };
 }
 /** The picture's upper edge goes to theta 0, which is at the top of the table. */
-export function arrange(art: SvgArt, opt: SvgOptions) {
-  const r = layOut(art, { ...opt, turn: opt.turn - 90 }), j = r.joined;
-  return { points: r.points, how: r.how, svg: { art, opt, joins: { hops: j.hops, hop: j.hopLength, rim: j.rimLength, retraced: j.retraced } } };
+export function arrange(art: SvgArt, opt: Laid) {
+  const r = layOut(art, { ...opt, turn: (opt.flip ? -opt.turn : opt.turn) - 90 }), j = r.joined;
+  return { points: opt.flip || opt.within < 1 ? r.points.map((p): Point => [opt.flip ? -p[0] : p[0], p[1] * opt.within]) : r.points, how: r.how, svg: { art, opt, joins: { hops: j.hops, hop: j.hopLength * opt.within, rim: j.rimLength * opt.within, retraced: j.retraced * opt.within } } };
 }
 /** Lay the SVG out again, keeping light changes at the same share of the way along the line. */
-export function rearrange(d: Doc, change: Partial<SvgOptions>): Doc {
+export function rearrange(d: Doc, change: Partial<Laid>): Doc {
   const next = arrange(d.svg!.art, { ...d.svg!.opt, ...change }), a = along(d.points), b = along(next.points), cues = new Map<number, readonly Cue[]>();
   for (const k of [...d.cues.keys()].sort((x, y) => x - y)) {
     let i = -1;
