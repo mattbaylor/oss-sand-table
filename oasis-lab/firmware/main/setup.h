@@ -11,7 +11,7 @@
 #include <stdbool.h>
 
 #define FIND_OUT 1180.0f        /* the ball begins at least halfway out, a person says. Halfway is 1707 steps. We count on no more than 35 mm */
-#define FIND_CIRCLES 60         /* no more than this, with the first one that motion.c draws. One more comes at the very end. Usually about 24, and 3 when .fold is known */
+#define FIND_CIRCLES 75         /* no more than this, with the first one that motion.c draws. One more comes at the very end. Usually about 24, about 33 after one wrong answer, and 3 when .fold is known */
 
 typedef enum { SAID_NONE, SAID_YES, SAID_NO, SAID_YELLOW2, SAID_YELLOW, SAID_SAME, SAID_BLUE, SAID_BLUE2, SAID_THERE, SAID_AGAIN } answer_t;
 typedef enum {
@@ -32,11 +32,11 @@ typedef struct {
     bool proven;                /* the ball came closer, so the elbow's motor turns the right way */
     bool blue;                  /* the color of the circle at .at */
     int circles;
-    enum { P_BEGIN, P_SENSE, P_ROLL, P_CHECK, P_HUNT, P_NEAR, P_OUT, P_BACK, P_LAST } part;
+    enum { P_BEGIN, P_SENSE, P_ROLL, P_CHECK, P_HUNT, P_NEAR, P_OUT, P_BACK, P_AFRESH, P_LAST } part;
     /* the rest is its own business */
     float last, from, low, high, still, far, near, tried;
     float fold, sum;            /* fold: how far from the sensor's place the middle is, if this table is known to have one. Else 0 */
-    int tries, rounds, side, times;
+    int tries, rounds, again, side, times;
     bool unsure;
 } find_t;
 

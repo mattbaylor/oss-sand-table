@@ -1027,7 +1027,8 @@ static const char *look_for_middle(bool *wrong)
         default:
             do {
                 ask_t what = next == F_STILL ? ASK_STILL : ASK_PAIR;
-                doing = next == F_STILL ? "Turning once, close to the middle" : f.blue ? "Drawing a blue circle" : "Drawing a yellow circle";
+                doing = f.part == P_AFRESH ? "Going back out to larger circles, because the answers don't fit together yet"
+                      : next == F_STILL ? "Turning once, close to the middle" : f.blue ? "Drawing a blue circle" : "Drawing a yellow circle";
                 show(what, f.blue);
                 err = circle_at(origin, f.at, f.proven);
                 a = err || next == F_DRAW ? SAID_NONE : ask(what);

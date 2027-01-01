@@ -47,6 +47,7 @@ const HINTS: [string, string][] = [
   ['The ball rolls in and', `It rolls slowly, for up to a minute. ${PAST}`],
   ['The ball rolls', 'It rolls slowly, for up to a minute. If it rolls outwards instead, press Stop.'],
   ['Looking for the sensor', PAST],
+  ['Going back out', 'One of the answers must have been a slip. That is fine: the ball rolls outwards, draws a large circle, and comes in again. If it leaves its circle, press Stop.'],
   ['Turning once around the middle', 'This takes about 40 seconds. The ball should stay in one place. If it draws a circle you can see, press Stop.'],
   ['Turning once', 'One takes about 40 seconds. If the ball wanders off, press Stop.'],
   ['Drawing a', 'One takes about 40 seconds. If the ball leaves its circle, press Stop.'],
@@ -79,6 +80,8 @@ export class ArmSetup extends LitElement {
   private light = Promise.resolve();
   /** the answer that was tapped, until the table has taken it */
   @state() private chosen = '';
+  /** the question whose no would end the setup and keep the arm locked: that takes a second tap */
+  @state() private ending = -1;
   /** goes up when something is sent, so that an older word from the table doesn't replace a newer one */
   private turn = 0;
   /** how high the last question was: what comes after it takes the same room, so that nothing jumps */
@@ -121,7 +124,11 @@ export class ArmSetup extends LitElement {
     this.led = (led + 43) % 43; const mine = this.led;
     this.light = this.light.then(async () => { if (mine === this.led) await tell(`/bench/light?led=${mine}`).then(() => { this.wrong = ''; }, (e: Error) => { this.wrong = e.message; }); });
   }
-  private async answer(is: string, no: number) { if (this.sending || this.chosen || Date.now() - this.since < 400) return; this.chosen = is; await this.light; if (this.chosen) await this.send(`/bench/answer?no=${no}&is=${is}`, no); }
+  private async answer(is: string, no: number) {
+    if (this.sending || this.chosen || Date.now() - this.since < 400) return;
+    if (is === 'no' && ENDS.includes(this.bench?.ask ?? '') && this.ending !== no) { this.ending = no; this.since = Date.now(); await this.updateComplete; this.renderRoot.querySelector<HTMLElement>('#question')?.focus(); return; }
+    this.chosen = is; await this.light; if (this.chosen) await this.send(`/bench/answer?no=${no}&is=${is}`, no);
+  }
   /** A question takes the place of the buttons before it, so the keyboard goes to it. */
   protected override updated(_: PropertyValues) {
     const b = this.bench, runs = !!b?.busy && b.step > 0; if (b && runs !== this.runs) { this.runs = runs; this.dispatchEvent(new CustomEvent('setup-runs', { detail: runs, bubbles: true, composed: true })); }
@@ -142,6 +149,8 @@ export class ArmSetup extends LitElement {
   }
   private question(b: Bench) {
     const q = QUESTIONS[b.ask];
+    if (this.ending === b.no) return html`<div id="ask"><h4 id="question" tabindex="-1">Are you sure?</h4><p>With a no the setup ends here and the arm stays locked, because this firmware may not suit this table.</p>
+      <div class="answers"><button data-is="no" aria-pressed=${this.chosen === 'no' ? 'true' : nothing} @click=${() => this.answer('no', b.no)}>Yes, end the setup</button><button data-is="back" @click=${() => { if (!this.chosen) { this.ending = -1; this.since = Date.now(); } }}>Ask me again</button></div></div>`;
     return html`<div id="ask"><h4 id="question" tabindex="-1">${q.title}</h4><p>${q.help}</p>
       ${b.ask === 'light' ? html`<div class="pick"><button aria-label="Back one light" @click=${() => this.pick(this.led - 1)}>Back</button><input type="range" min="0" max="42" .value=${String(this.led)} aria-label="Light" @input=${(e: Event) => this.pick(Number((e.target as HTMLInputElement).value))}><button aria-label="Next light" @click=${() => this.pick(this.led + 1)}>Next</button></div>` : nothing}
       <div class="answers">${q.answers.map(([is, text]) => html`<button class=${q.answers.length === 1 ? 'main' : ''} data-is=${is} aria-pressed=${this.chosen === is ? 'true' : nothing} @click=${() => this.answer(is, b.no)}>${text}</button>`)}</div>
@@ -169,5 +178,7 @@ export class ArmSetup extends LitElement {
 }
 /** A lost packet can keep a request waiting for most of a minute. Giving it up lets the next one begin on a fresh connection. */
 const now = () => ask<Bench>('/bench', AbortSignal.timeout(6000));
+/** Questions where a no means that the table doesn't fit. */
+const ENDS = ['together', 'distance', 'middle'];
 const LOST = 'Lost touch with the table. Trying again.';
 declare global { interface HTMLElementTagNameMap { 'arm-setup': ArmSetup } }
