@@ -96,6 +96,7 @@ typedef struct {
     int step;                   /* of the setup: 1 to SETUP_STEPS, and 0 while none runs. The page names them */
     bool quick;                 /* the sensor will say where the middle is, so the setup takes about 3 circles and skips step 6 */
     const char *doing;
+    float part;                 /* of the move that runs now: how much is done, 0 to 1. Below 0 when none runs or it is over in a moment. A move that the sensor ends may stop early */
     char result[160];
 } bench_t;
 bench_t motion_bench(void);

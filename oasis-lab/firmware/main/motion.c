@@ -84,6 +84,7 @@ static volatile ask_t asking;           /* the question on the page. Nothing mov
 static volatile answer_t given;
 static float went;              /* how far in a first setup that was broken off had taken the elbow, below 0. 0 = nothing to go back from */
 static bool limited;
+static volatile float part = -1;        /* how much of this move is done, 0 to 1, for the page. Below 0: too short to say */
 static char result[160] = "";
 /* True while elbow() really is the angle from folded. Homing makes it true. It survives a power cut through the flash (settle()).
  * It becomes false whenever a motor may have slipped or jammed, because then we count steps the arm never made. */
@@ -318,8 +319,10 @@ static int jog(int m, float dist, float speed, int until)
 {
     float done = 0, v = 0, len = fabsf(dist), dir = dist < 0 ? -1 : 1, from[2] = { pos[0], pos[1] };
     int seen = 0;
+    part = len / speed < 3 ? -1 : 0;
     while (done < len) {
         tick();
+        part = part < 0 ? part : done / len;
         if (want_stop) {
             return -1;
         }
@@ -363,6 +366,7 @@ static const char *whole_turn(float speed)
     float from[2] = { pos[0], pos[1] }, v = 0;
     for (float done = 0; done < STEPS_REV;) {
         tick();
+        part = done / STEPS_REV;
         if (want_stop) {
             return STOPPED;
         }
@@ -728,6 +732,7 @@ static answer_t ask(ask_t what)
     }
     given = SAID_NONE;
     ask_no++;
+    part = -1;
     asking = what;
     for (int led = -1; !given && !want_stop;) {
         tick();
@@ -767,6 +772,7 @@ static const char *learn_mark(bool *wrong)
     bool was = gpio_get_level(PIN_HOME);
     for (float done = 0, end = STEPS_REV / 2; done < STEPS_REV;) {
         tick();
+        part = done / STEPS_REV;
         if (want_stop) {
             return STOPPED;
         }
@@ -1401,7 +1407,8 @@ void motion_init(void)
 bench_t motion_bench(void)
 {
     bench_t b = { .unlocked = unlocked, .ready = ready, .once = once, .busy = job != 0, .sensor = gpio_get_level(PIN_HOME), .button = !gpio_get_level(PIN_BUTTON), .known = motion_known(),
-                  .let_go = lroundf(-edge), .strayed = strayed, .fold = lroundf(fold), .ask = asking, .no = ask_no, .circles = circles, .step = step, .quick = sensor_fold() > 0, .doing = doing };
+                  .let_go = lroundf(-edge), .strayed = strayed, .fold = lroundf(fold), .ask = asking, .no = ask_no, .circles = circles, .step = step, .quick = sensor_fold() > 0, .doing = doing,
+                  .part = state == M_HOMING && (!asking || asking == ASK_ROLL) ? part : -1 };
     strlcpy(b.result, result, sizeof b.result);
     return b;
 }

@@ -76,11 +76,12 @@ class Watch:
             if i > 0 and b'"ledc"' in l: s.low = min(s.low, float(l[i + 4:-1]))
         return s.low
 
+done = []
 def person(t, stop_at=None, leave=None):
     """Answers what the page asks, until the setup ends, or comes to the question `leave`."""
-    seen = [None, None]; no = 0; before = None; drawn = 0; was = "yellow"; slip = CASE == "slip"; asked = []; w = Watch(t)
+    done.clear(); seen = [None, None]; no = 0; before = None; drawn = 0; was = "yellow"; slip = CASE == "slip"; asked = []; w = Watch(t)
     while True:
-        b = t.wait("/bench", lambda b: not b["busy"] or b["ask"] and b["no"] != no, 420); w.look()
+        b = t.wait("/bench", lambda b: done.append((b["doing"], b.get("percent"), b["ask"])) or not b["busy"] or b["ask"] and b["no"] != no, 420); w.look()
         if b is None: t.check("it goes on", False, t.call("GET", "/bench")); return None, asked, w.low
         if not b["busy"]: return b, asked, w.low
         q, no = b["ask"], b["no"]; asked.append(q); time.sleep(.3); r, a = ball(t)
@@ -180,7 +181,8 @@ with Table(PORT, NAME, 3500, IMG=img, KEEP="1", **env) as t:
     ck = t.check; t.up(); t.login(); b = t.call("GET", "/bench")[1]; ck("a new table is locked and knows nothing", not b["unlocked"] and not b["ready"] and not b["known"], b)
     ck("so it can't unlock, home, or begin with the ball just anywhere", [t.call("POST", p)[0] for p in ("/bench/unlock", "/home", "/bench/setup?ball=left", "/bench/setup?ball=", "/bench/answer?no=0&is=yes", "/bench/light?led=1")] == [409, 409, 409, 400, 409, 409])
     T = time.time(); ck("starts", t.call("POST", "/bench/setup?ball=out")[0] == 200); b, asked, low = person(t, stop_at=(9 if b["quick"] else 11) if CASE == "stop" else None); print(f"'{mine(b)}' after {(time.time() - T) / 60:.0f} minutes, {b and b['circles']} circles; elbow at most {-low:.0f} steps past the middle")
-    ck("never as far as the catch", low > -CATCH and not t.catch(), round(low))
+    ck("never as far as the catch", low > -CATCH and not t.catch(), round(low)); half = [p for d, p, a in done if d.startswith("Drawing the first") and not a and p is not None]; ck("the page can show how much of a long move is done", half and min(half) < 15 and max(half) > 85 and half == sorted(half), half[:3] + half[-3:])
+    ck("and while it asks there is none", all(p is None for d, p, a in done if a and a != "roll"))
     if CASE == "stop":
         ck("Stop ends it, and nothing is wrong", b["result"] == "stopped" and t.call("GET", "/status")[1]["fault"] == "" and not b["unlocked"], b); ck("it knows the way back out", b["known"]); now = last(t)["e"]; time.sleep(1)
         t.q.terminate(); t.q.wait(); t.c = None; time.sleep(.5); env["OASIS_HOME"] = f"{at:.0f}:{half:.0f}:{now:.0f}"; u = Table(PORT, NAME, 400, IMG=img, KEEP="1", **env); t.q = u.q; t.up(); t.login()
