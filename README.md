@@ -10,7 +10,8 @@ A sand table draws pictures by rolling a ball through sand. This project has thr
 Everything runs on the table and in the browser. Nothing talks to the maker's servers.
 
 > **The firmware is new, and it can damage the arm.** So far it runs on one real table. The short setup, for a table whose sensor is already known, has worked there.
-> The steps of the full first setup, which every other table needs, have run there too, but not yet from start to finish in one go. Stay with your table during it, with a hand near the plug, and read
+> The steps of the full first setup, which every other table needs, have run there too, but not yet from start to finish in one go.
+> What happens when a motor sticks has only run on an emulated table, because it can't be tried on a fully working one. Stay with your table during it, with a hand near the plug, and read
 > [BENCH.md](oasis-lab/BENCH.md) and [BACKOUT.md](oasis-lab/BACKOUT.md) first. The editor and the file format need no table.
 
 This is not made or endorsed by Grounded, the maker of the Oasis Mini. Much of what we know about the table comes from
