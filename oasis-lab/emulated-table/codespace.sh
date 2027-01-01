@@ -1,13 +1,18 @@
 #!/bin/bash
 # Copyright (C) 2026 Matt Baylor
 # SPDX-License-Identifier: GPL-3.0-only
-# What the terminal of a GitHub codespace runs, each time someone opens it: build the table if there is none yet, start it, say where it is, and then show what it says.
+# What the terminal of a GitHub codespace runs, each time someone opens it: fetch the table if there is none yet, or build it if this branch has none to fetch, start it, say where it is, and then show what it says.
 # What the table says also keeps the codespace awake: see awake() in run.py.
 set -euo pipefail
 cd "$(dirname "$0")"
 say() { printf '\n   %s\n' "$@"; }
 LOG="${TMPDIR:-/tmp}/sand-table-build.log"; AT="https://$CODESPACE_NAME-8480.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-app.github.dev}"
 for _ in {1..30}; do docker info > /dev/null 2>&1 && break; sleep 1; done      # Docker starts a moment after the codespace does
+READY="ghcr.io/mattbaylor/oss-sand-table/emulated-table:$(git branch --show-current 2> /dev/null | tr / -)"      # .github/workflows/build.yml puts it there
+if ! docker image inspect sand-table-emulator > /dev/null 2>&1 && git diff --quiet HEAD 2> /dev/null; then
+  say "Fetching your sand table: the emulated chip, the firmware and the pages." ""
+  docker pull "$READY" && docker tag "$READY" sand-table-emulator || say "There is none ready-made for this branch."
+fi
 if ! docker image inspect sand-table-emulator > /dev/null 2>&1; then
   say "Building your sand table: the emulated chip, the firmware and the pages." "This happens only the first time and takes about ten minutes. You can leave this open and come back." ""
   docker compose build > "$LOG" 2>&1 & B=$!; T=$SECONDS

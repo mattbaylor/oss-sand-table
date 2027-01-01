@@ -8,13 +8,16 @@ Use it to try the project before you own a table, or to try a change to the firm
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/mattbaylor/oss-sand-table?devcontainer_path=.devcontainer%2Femulated-table%2Fdevcontainer.json&quickstart=1)
 
 This makes a [codespace](https://docs.github.com/en/codespaces/about-codespaces/what-are-codespaces): a computer at GitHub that belongs to your account. You need a GitHub account and nothing else. Keep the smallest machine it offers, press "Create codespace" and wait
-about ten minutes, while it builds everything from this source. An editor opens, and the text at the bottom of it shows how far it is. Then the table's window opens by itself, or the text gives its address if your browser holds back new windows.
+a minute or two. An editor opens, and the text at the bottom of it shows how far it is. Then the table's window opens by itself, or the text gives its address if your browser holds back new windows.
 
 - **What it costs:** GitHub gives every personal account [free hours each month](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces): 120, and the smallest machine uses two of them per hour. Without a payment method on your account it simply stops there.
   With one, GitHub may charge you beyond that, unless you set a budget of zero.
 - **Who can see it:** only you, signed in to GitHub. Leave both ports private, because the window has no sign-in of its own.
 - **Stopping it:** it stops by itself after half an hour in which nothing happens, and the button brings the same table back. While the ball is moving and the window is open it stays awake. To be rid of it, delete it on
   [github.com/codespaces](https://github.com/codespaces); GitHub does that too after 30 days without use, unless you changed that.
+
+It fetches [the image](https://github.com/mattbaylor/oss-sand-table/pkgs/container/oss-sand-table%2Femulated-table) that our checks built from this source and tried. On a branch of your own there is none, so it builds one there, which takes about ten minutes.
+After a change in the codespace, `docker compose -f oasis-lab/emulated-table/compose.yaml up -d --build` in its terminal puts your version in.
 
 ## On your own computer
 
