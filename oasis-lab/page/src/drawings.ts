@@ -6,6 +6,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { matches, nice, runTime, secondsLeft, titles } from '@thrl/core/drawing';
 import { cards } from '@thrl/ui/drawing-card';
 import '@thrl/ui/sand-wait';
+import { sure } from '@thrl/ui/are-you-sure';
 import { base } from '@thrl/ui/style';
 import { pictureOf } from '@thrl/ui/sand-picture';
 import { forget, keep, keyOf, knowOutline, recall, type Item, type Known } from '@thrl/ui/shelf';
@@ -98,8 +99,8 @@ export class TableDrawings extends LitElement {
     const files = [...this.pick.files ?? []]; this.pick.value = ''; this.warnings = [];
     try { for (const f of files) { const name = tableName(f.name); if (!name) throw new Error(`${f.name} isn't a .thr or .thrl file.`); this.note = `Sending ${f.name}…`; const r = await (await call('PUT', `/files/${name}`, f)).json() as { warning?: string }; await forget(name); if (r.warning) this.warnings = [...this.warnings, `${f.name} is on the table, but ${r.warning}.`]; } } finally { await this.load(); }
   });
-  private discard(c: Card) {
-    if (!confirm(`Remove ${this.name(c)} from the table?`)) return; this.sheet.close();
+  private async discard(c: Card) {
+    if (!await sure({ title: `Remove ${this.name(c)}?`, text: 'It will be gone from the table. You can add it again from its file.', yes: 'Remove it', no: 'Keep it', bad: true })) return; this.sheet.close();
     void this.do(async () => { await call('DELETE', `/files/${c.name}`); await forget(c.name); this.picked = this.picked.filter((n) => n !== c.name); await this.load(); await this.updateComplete; this.renderRoot.querySelector<HTMLElement>('#find')?.focus(); });
   }
   private async draw(c: Card) { this.sheet.close(); if (await this.do(() => tell(`/play?file=${c.name}`))) this.dispatchEvent(new Event('drawn')); }

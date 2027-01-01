@@ -6,6 +6,7 @@ import { angles } from '../core/light';
 import type { RGB } from '../core/thrl';
 import { openFile, type Doc } from '../ui/doc';
 import type { SandView } from '../ui/sand-view';
+import { sure } from '../ui/are-you-sure';
 import { base } from '../ui/style';
 import { Expected, gap, Pace, type Gap, type Now, type Table } from './compare';
 import { colours, fileName, patiently, Refused, stoppedAt, TableLink, type Drawing, type Hello, type Settings, type Wire } from './feed';
@@ -119,8 +120,8 @@ export class LiveView extends LitElement {
     if (d.problems.length) { this.error = `This drawing can't be sent yet: ${d.problems[0]}.`; return; }
     this.deliver(fileName(d.title), d.text);
   };
-  private deliver(name: string, text: string) {
-    if (this.drawing?.playing && !confirm(`The table is drawing ${this.drawing.file}. Stop it and draw ${name} instead?`)) return;
+  private async deliver(name: string, text: string) {
+    if (this.drawing?.playing && !await sure({ title: 'Stop the drawing?', text: `The table is drawing ${this.drawing.file}. It stops, and draws ${name === this.drawing.file ? 'yours' : name} instead.`, yes: 'Stop and send', no: 'Keep drawing' })) return;
     void this.tell('Sending the drawing', async (l) => { if (this.drawing?.playing) await l.say('stop'); await patiently(() => l.send(name, text)); await patiently(() => l.say('play', { file: name })); },
       { label: `Send ${name} again`, run: () => this.deliver(name, text) });
   }

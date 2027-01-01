@@ -5,6 +5,7 @@ import { customElement, query, state } from 'lit/decorators.js';
 import { angles } from '@thrl/core/light';
 import type { RGB } from '@thrl/core/thrl';
 import type { SandView } from '@thrl/ui/sand-view';
+import { sure } from '@thrl/ui/are-you-sure';
 import { base } from '@thrl/ui/style';
 import { sun } from '@thrl/ui/theme';
 import { Track } from '@thrl/ui/track';
@@ -81,7 +82,7 @@ export class TableWindow extends LitElement {
       <p class="dim">A change takes the power away for a moment. The firmware should notice what is wrong and stop.</p>
       <h2>Another table</h2>
       <p>No two tables are alike, so this one got its measures by lot. A new one has other measures and remembers nothing.</p>
-      <div class="buttons"><button ?disabled=${this.busy || !a} @click=${() => { if (confirm('This throws away the table with its password, setup and drawings. Go on?')) void this.do('/new'); }}>Take a new table</button></div>
+      <div class="buttons"><button ?disabled=${this.busy || !a} @click=${async () => { if (await sure({ title: 'Take a new table?', text: 'This throws the old one away, with its password, setup and drawings.', yes: 'Take a new one', no: 'Keep this one', bad: true })) void this.do('/new'); }}>Take a new table</button></div>
       ${a ? html`<details><summary>This table's measures (the setup has to find them out)</summary><dl>
         <dt>Seed, to get the same table again</dt><dd>${a.seed}</dd><dt>Arm, both parts</dt><dd>${a.measures.arm} mm</dd><dt>LED 1, from the shoulder's mark</dt><dd>${a.measures.ring}°</dd><dt>Shoulder's mark, width</dt><dd>${Math.round(2 * a.measures.half)} steps</dd>
         <dt>Elbow lets go of the sensor, past the middle</dt><dd>${a.measures.switch} steps</dd><dt>Play in the elbow</dt><dd>${a.measures.play} steps</dd></dl></details>` : nothing}</aside>`;

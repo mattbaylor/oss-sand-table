@@ -13,6 +13,7 @@ import { measure, suggest, withNow, type Fix } from './fixes';
 import type { LightTimeline } from './light-timeline';
 import type { Mark, SandView } from './sand-view';
 import { Track } from './track';
+import { sure } from './are-you-sure';
 import { base } from './style';
 import { sun } from './theme';
 import './sand-view';
@@ -127,10 +128,10 @@ export class ThrlApp extends LitElement {
 
   // ---- files ----
   private async take(file?: File) { if (file) { if (file.size > 40e6) { this.error = 'That file is over 40 MB, too large for a drawing.'; return; } this.load(file.name, new Uint8Array(await file.arrayBuffer())); } }
-  load(name: string, data: Uint8Array) {
+  async load(name: string, data: Uint8Array) {
     try {
       const doc = openFile(name, data);
-      if (this.unsaved && !confirm('Open another drawing? The light you have made here is not saved.')) return;
+      if (this.unsaved && !await sure({ title: 'Open another drawing?', text: 'The light you have made here is not saved, and would be lost.', yes: 'Open it', no: 'Stay here', bad: true })) return;
       this.past = []; this.next = []; this.doc = this.saved = doc; this.trial = undefined; this.leds = new Set(); this.picked = new Map(); this.touch = undefined; this.said = ''; this.error = ''; this.playing = false; this.spot = -1; const has = frames(doc.light) > 0; this.tab = has ? 'light' : 'arm'; if (has && this.room > 0.3) this.room = 0.25;
       this.machine = has || doc.cues.size || doc.ball.length ? CUSTOM : STOCK; this.t = this.all.line.end;
     } catch (e) { this.error = (e as Error).message; }

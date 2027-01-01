@@ -7,7 +7,7 @@ PORT = sys.argv[1] if len(sys.argv) > 1 else "8270"; bad = 0
 def ck(w, ok, i=""):
     global bad; bad += not ok; print("ok   " if ok else "FAIL ", w, i, flush=True)
 with sync_playwright() as p:
-    b = p.chromium.launch(channel="chrome"); c = b.new_context(ignore_https_errors=True, viewport={"width": 390, "height": 760}, has_touch=True); g = c.new_page(); errs = []; g.on("pageerror", lambda e: errs.append(str(e))); g.on("dialog", lambda d: d.accept())
+    b = p.chromium.launch(channel="chrome"); c = b.new_context(ignore_https_errors=True, viewport={"width": 390, "height": 760}, has_touch=True); g = c.new_page(); errs = []; g.on("pageerror", lambda e: errs.append(str(e))); boxes = []; g.on("dialog", lambda d: (boxes.append(d.message), d.accept()))
     g.goto(f"https://127.0.0.1:{PORT}/"); said = lambda: (g.text_content(".said") or "") if g.locator(".said").count() else ""
     def until(f, s=10):
         t = time.time()
@@ -36,11 +36,15 @@ with sync_playwright() as p:
     g.click("#lock"); ck("unlock is refused, and says why", until(lambda: "set up first" in said(), 4), said())
     g.click("summary:has-text('Version')"); g.set_input_files("#bin", {"name": "x.bin", "mimeType": "application/octet-stream", "buffer": b"no firmware" * 500}); g.click("text=Update the table"); head = lambda: g.text_content("new-version h1") or ""
     ck("a wrong program file is refused, in the table's words", until(lambda: "not on the table" in head(), 15) and "program for this table" in g.text_content("new-version section"), head()); g.click("text=Back to Settings")
-    g.click("nav button >> text=Drawings"); g.click("[aria-label='Remove Page test']"); ck("and removed", until(lambda: row.count() == 0, 6), [e.text_content() for e in g.locator("[role=alert]").all()]); 
+    g.click("nav button >> text=Drawings"); g.click("[aria-label='Remove Page test']"); Q = g.locator("are-you-sure dialog")
+    ck("removing asks first, in the page's own words", until(lambda: "Remove Page test?" in Q.inner_text(), 3), Q.inner_text()[:90].replace("\n", " | ")); ck("the keyboard is on the button that changes nothing", g.evaluate("document.querySelector('are-you-sure').shadowRoot.activeElement?.id") == "no")
+    g.keyboard.press("Enter"); ck("Keep it keeps it", until(lambda: Q.count() == 0, 3) and row.count() == 1); g.click("[aria-label='Remove Page test']"); g.keyboard.press("Escape"); ck("Escape too", until(lambda: Q.count() == 0, 3) and row.count() == 1)
+    ck("and the keyboard is back where it was", g.evaluate("(() => { let e = document.activeElement; while (e?.shadowRoot?.activeElement) e = e.shadowRoot.activeElement; return e?.ariaLabel; })()") == "Remove Page test")
+    g.click("[aria-label='Remove Page test']"); g.click("are-you-sure #yes"); ck("and removed", until(lambda: row.count() == 0, 6), [e.text_content() for e in g.locator("[role=alert]").all()]); 
     if len(sys.argv) > 2:
         want = open(sys.argv[2], "rb").read(80)[48:].split(b"\0")[0].decode(); g.click("nav button >> text=Settings"); g.click("summary:has-text('Version')"); g.set_input_files("#bin", sys.argv[2]); g.click("text=Update the table")
         ck("an update has the page to itself, and names the version", until(lambda: want in head()) and g.locator("nav").count() == 0 and g.locator("table-settings").count() == 0, head()); ck("it is sent, and the table restarts", until(lambda: "Restarting" in (g.text_content("new-version li.now") or ""), 90))
         ck("back, it asks to sign in", until(lambda: g.locator("#pw").count(), 60)); g.fill("#pw", "harness-owner"); g.press("#pw", "Enter"); ck("it tries the new one out", until(lambda: "more seconds" in (g.text_content("new-version li.now") or ""), 20)); ck("and says what the table runs now", until(lambda: "now runs version " + want in head(), 60), head())
         g.click("text=Open the table's page"); ck("then the page is back", until(lambda: g.locator("table-now").count(), 15))
-    ck("no script errors", not errs, errs); b.close()
+    ck("no script errors", not errs, errs); ck("never the browser's own box", not boxes, boxes); b.close()
 print("RESULT page", "PASS" if not bad else f"{bad} FAILED")
