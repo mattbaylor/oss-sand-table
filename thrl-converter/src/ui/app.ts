@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { css, html, LitElement, nothing, svg } from 'lit';
 import { customElement, query, state } from 'lit/decorators.js';
+import { live } from 'lit/directives/live.js';
 import { atSetting, CUSTOM, STOCK, type ArmReport, type Machine, type Spot } from '../core/arm';
 import { alter, angles, clear, copy, count, frames, lightAt, MAX_LEDS, OASIS_MINI, nearest, paste, picks, put, relayout, remove, Ruler, SAME, slide, thin, valueAt, type Channel, type Clip, type Light, type Picked, type Ring, type Value } from '../core/light';
 import { INFO, writeThr, type Cue, type Info } from '../core/thrl';
 import { read, write } from '../core/thrl1';
 import { Timeline } from '../core/timeline';
-import type { SvgOptions } from '../core/svg';
-import { EXAMPLES, lit, openFile, places, rearrange, saveProject, STARTERS, type Doc } from './doc';
+import { EXAMPLES, lit, openFile, places, rearrange, saveProject, STARTERS, type Doc, type Laid } from './doc';
 import { measure, suggest, withNow, type Fix } from './fixes';
 import type { LightTimeline } from './light-timeline';
 import type { Mark, SandView } from './sand-view';
@@ -354,14 +354,14 @@ export class ThrlApp extends LitElement {
       <div class="buttons"><button class="main" @click=${() => { this.showLine = false; this.change(withNow(f, this.doc!)); }}>Use this</button><button @click=${() => { this.showLine = false; this.withDoc(() => { this.trial = undefined; }); }}>Keep mine</button></div></div>`;
   }
   private svgPart(d: Doc) {
-    const { opt, joins, art } = d.svg!, set = (c: Partial<SvgOptions>, key: string) => this.change(rearrange(d, c), key), val = (e: Event) => (e.target as HTMLSelectElement).value;
+    const { opt, joins, art } = d.svg!, size = opt.size * opt.within, set = (c: Partial<Laid>, key: string) => this.change(rearrange(d, c), key), val = (e: Event) => (e.target as HTMLSelectElement).value;
     return html`<h2>From the SVG</h2><p>${art.strokes.length === 1 ? 'One line, so nothing had to be joined.' : html`${art.strokes.length} shapes in one line. ${joins.hops ? html`${joins.hops} visible ${joins.hops === 1 ? 'join' : 'joins'}, ${(joins.hop * 98.4).toFixed(0)} mm in all.` : 'No visible joins.'}`} ${joins.hops ? html`<button class="plain" @click=${() => { this.showJoins = !this.showJoins; }}>${this.showJoins ? 'Hide joins' : 'Show joins'}</button>` : nothing}</p>
-      <div class="grid"><label for="st">Start</label><select id="st" @change=${(e: Event) => set({ start: val(e) as SvgOptions['start'] }, '')}>${[['rim', 'At the rim'], ['centre', 'At the center'], ['drawing', 'On the first shape']].map(([v, l]) => html`<option value=${v} ?selected=${opt.start === v}>${l}</option>`)}</select>
-        <label for="en">Finish</label><select id="en" @change=${(e: Event) => set({ end: val(e) as SvgOptions['end'] }, '')}>${[['stay', 'Where the line ends'], ['rim', 'At the rim'], ['centre', 'At the center']].map(([v, l]) => html`<option value=${v} ?selected=${opt.end === v}>${l}</option>`)}</select>
-        <label for="sz">Size</label><span><input id="sz" type="range" min="0.3" max="1" step="0.01" .value=${String(opt.size)} @change=${(e: Event) => set({ size: Number(val(e)) }, 'size')}> ${Math.round(opt.size * 100)}%</span>
+      <div class="grid"><label for="st">Start</label><select id="st" @change=${(e: Event) => set({ start: val(e) as Laid['start'] }, '')}>${[['rim', 'At the rim'], ['centre', 'At the center'], ['drawing', 'On the first shape']].map(([v, l]) => html`<option value=${v} ?selected=${opt.start === v}>${l}</option>`)}</select>
+        <label for="en">Finish</label><select id="en" @change=${(e: Event) => set({ end: val(e) as Laid['end'] }, '')}>${[['stay', 'Where the line ends'], ['rim', 'At the rim'], ['centre', 'At the center']].map(([v, l]) => html`<option value=${v} ?selected=${opt.end === v}>${l}</option>`)}</select>
+        <label for="sz">Size</label><span><input id="sz" type="range" min="0.3" max="1" step="0.01" .value=${live(size.toFixed(2))} @change=${(e: Event) => { const v = Number(val(e)), within = v > opt.within + 1e-6 ? 1 : opt.within; set({ size: v / within, within }, 'size'); }}> ${Math.round(size * 100)}%</span>
         <label for="tu">Turn</label><span><input id="tu" type="range" min="-180" max="180" step="5" .value=${String(opt.turn)} @change=${(e: Event) => set({ turn: Number(val(e)) }, 'turn')}> ${opt.turn}°</span>
         <span></span><label><input type="checkbox" .checked=${opt.rim} @change=${(e: Event) => set({ rim: (e.target as HTMLInputElement).checked }, '')}> May run along the rim</label></div>
-      <p><small>Changing these lays the shapes out again and drops accepted suggestions other than the small eye. Light keyframes stay the same share of the way along.</small></p>`;
+      <p><small>Changing these lays the shapes out again and keeps accepted suggestions.${opt.within < 1 ? ` A size over ${Math.round(opt.within * 100)}% takes the drawing back to the rim.` : ''} Light keyframes stay the same share of the way along.</small></p>`;
   }
 
   private speedPick() { return html`<label><select aria-label="Playing speed" @change=${(e: Event) => { this.rate = Number((e.target as HTMLSelectElement).value); }}>${[[0, 'All in 30 seconds'], [1, 'Real time'], [10, '10×'], [60, '60×'], [200, '200×'], [600, '600×']].map(([v, l]) => html`<option value=${v} ?selected=${this.rate === v}>${l}</option>`)}</select></label>`; }
