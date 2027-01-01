@@ -49,10 +49,20 @@ def ref(name):
     for r in ("refs/remotes/origin/" + name, "refs/heads/" + name, name):
         if c := git("rev-parse", "--verify", "-q", r + "^{commit}", ok=True): return c
     raise Stop(f"there is no branch or commit {name}")
+CLASH = re.compile(r"^<<<<<<< [^\n]*\n(.*?)^=======\n(.*?)^>>>>>>> [^\n]*\n", re.M | re.S)
 def settle(how):
-    """After a merge or a pick that stopped: conflicts only in the packed pages don't count, because they are built again. Else take it back."""
-    c = (git("diff", "--name-only", "--diff-filter=U") or "").split()
-    if c and all(x.endswith(".html.gz") for x in c): git("checkout", "--theirs", "--", *c); git("add", "--", *c); git("-c", "core.editor=true", how, "--continue"); return True
+    """After a merge or a pick that stopped: conflicts only in the packed pages don't count, because they are built again.
+    For others a person may have written down what belongs there: clashes/<name>.settled beside the .clash file that this makes. Else take it back."""
+    c = (git("diff", "--name-only", "--diff-filter=U") or "").split(); any_ = bool(c)
+    for x in [x for x in c if not x.endswith(".html.gz")]:
+        git("checkout", "--conflict=merge", "--", x); f = WORK / x; t = f.read_text(errors="replace") if f.exists() else ""; spots = CLASH.findall(t)
+        for ours, theirs in spots:
+            k = DIR / "clashes" / hashlib.sha256(f"{ours}=======\n{theirs}".encode()).hexdigest()[:16]
+            if not k.with_suffix(".settled").exists(): k.parent.mkdir(exist_ok=True); k.with_suffix(".clash").write_text(f"{x}\n<<<<<<<\n{ours}=======\n{theirs}>>>>>>>\n"); say(f"{x} clashes: {k}.clash"); spots = []; break
+            t = CLASH.sub(lambda _: k.with_suffix(".settled").read_text(), t, count=1)
+        if not spots: break
+        f.write_text(t); git("add", "--", x); c.remove(x)
+    if any_ and all(x.endswith(".html.gz") for x in c): c and (git("checkout", "--theirs", "--", *c), git("add", "--", *c)); git("-c", "core.editor=true", how, "--continue"); return True
     git(how, "--abort", ok=True); return False
 def mark(): return hashlib.sha256("\n".join(l for l in git("ls-tree", "-r", "HEAD", "--", *PARTS).splitlines() if not l.endswith(".html.gz")).encode()).hexdigest()[:16]
 
@@ -164,6 +174,8 @@ def main(a):
     into, out = assemble(urgent, tag, next_); m = mark()
     x = [int(n) for n in re.findall(r"\d+", tag)]; version = f"{x[0]}.{x[1]}.{x[2] + 1}-try.{time.strftime('%m%d%H%M')}" if urgent else f"{next_version}-daily.{TODAY.replace('-', '')}"     # 31 characters at most
     main_now = git("rev-parse", "origin/main"); since = last.get("main") or git("rev-parse", tag + "^{commit}")
+    n = 2; first = version
+    while not urgent and (HAND / f"sand-table-{TODAY}-{version}.bin").exists(): version = f"{first}.{n}"; n += 1        # a second one on the same day has a name of its own
     subjects = [] if urgent else (git("log", "--no-merges", "--format=%s", f"{since}..{main_now}", "--", *PARTS, ok=True) or "").splitlines()
     say(("The last release, " + tag + ", plus:") if urgent else "main, plus:", ", ".join(e["branch"] for e in into if not e.get("in_main")) or "nothing"); [say("Left out:", b, "because", why) for b, why in out]
     # Against the last file, or the release if there has been none since

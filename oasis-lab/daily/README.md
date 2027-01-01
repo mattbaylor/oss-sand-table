@@ -13,6 +13,7 @@ It never talks to a table, and it never pushes, tags or publishes. A person load
 ## What it does
 
 1. Puts the source together in a folder of its own (`~/sand-table-daily/daily` or `urgent`). A branch that doesn't fit with the ones before it is left out, and the note says so.
+   Where two branches clash, the run writes a `.clash` file in `~/sand-table-daily/clashes`. What belongs there goes in a `.settled` file of the same name, and from then on both fit.
 2. Builds the pages, the firmware for the emulated table and the firmware for a real one. The version reads `1.1-daily.20270102` or `1.0.3-try.01021430`, and the table shows it under Settings, Version.
 3. Runs the tests, on [emulated tables](../harness/README.md): the first setup, homing, a dead, stuck or unfelt sensor, a stuck motor, power cuts, and the page in a real browser.
    `swap_test.py` goes from the last release to this build, back and forth again. Settings, drawings, keys and the arm's place must stay each time, also after a power cut.
