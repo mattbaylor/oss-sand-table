@@ -84,7 +84,7 @@ bool motion_ball(float *theta, float *rho);     /* from where the motors are dri
  * motion.c says what keeps the elbow away from the catch, and what that can't cover.
  *
  * The arm can't be seen, only the ball. So the first setup asks a person what the ball did, and finds the middle by circles that get smaller. */
-typedef enum { ASK_NOTHING, ASK_LIGHT, ASK_TOGETHER, ASK_DISTANCE, ASK_CLOSER, ASK_ROLL, ASK_PAIR, ASK_STILL, ASK_MIDDLE, ASK_FURTHER, ASK_RISK, ASK_BLIND } ask_t;
+typedef enum { ASK_NOTHING, ASK_LIGHT, ASK_TOGETHER, ASK_DISTANCE, ASK_CLOSER, ASK_ROLL, ASK_PAIR, ASK_STILL, ASK_MIDDLE, ASK_FURTHER, ASK_RISK, ASK_BLIND, ASK_SHORT } ask_t;
 #define SETUP_STEPS 7
 typedef struct {
     bool unlocked, ready, once, busy, sensor, button;      /* once: a setup was finished on this table at some time, so the way out is known */

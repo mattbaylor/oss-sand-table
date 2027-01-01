@@ -935,16 +935,32 @@ static float sense_low;         /* as lowest(), when the place was known as the 
 /* The same for a table that has lost its arm's place: there is no limit to count to, only the sensor stops the arm. So the person taps as the ball passes the middle,
  * hears what is at stake, and says yes before the ball goes on to about where the sensor should be, and again for every BLIND steps after that. A tap is no
  * measure: it may come a hundred steps late. So after BLINDS yeses, or a no, it is 0 and the circles find the middle, and then the limit of look() holds.
- * Nobody taps at all: then it is as before, and only the sensor ends the move. */
+ * Nobody taps: the ball rolls no further than it can without coming near the catch, and stops with a question. From halfway out that is the way to the middle. After
+ * `near` it is a little more, because the ball has just come 2200 steps out from the catch at the worst. Who says that it isn't at the middle yet has seen that
+ * it has PIECE steps left and more. Who says that it has gone past, gets the circles. So without a yes the arm never comes near its catch, whatever the sensor does. */
+#define PIECE 350
+#define CATCH 494
 #define BLIND 17
 #define BLINDS 5
 static int past_a_tap(float origin)
 {
-    ask_no++;
-    given = SAID_NONE;
-    asking = ASK_ROLL;
-    int r = jog(1, sense_low - elbow() - 1, ROLL, 0);
-    asking = ASK_NOTHING;
+    float way = near ? 2200 - CATCH + PIECE : STEPS_REV / 6;
+    int r;
+    for (;;) {
+        ask_no++;
+        given = SAID_NONE;
+        asking = ASK_ROLL;
+        r = jog(1, fmaxf(-way, sense_low - elbow() - 1), ROLL, 0);
+        asking = ASK_NOTHING;
+        if (r) {
+            break;
+        }
+        went = elbow() - origin;
+        if (elbow() <= sense_low || ask(ASK_SHORT) != SAID_YES) {
+            return want_stop ? -1 : 0;
+        }
+        way = PIECE;
+    }
     if (r != 2) {
         return r;
     }

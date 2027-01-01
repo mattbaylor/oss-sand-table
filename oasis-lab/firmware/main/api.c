@@ -492,7 +492,7 @@ static void settled(void *arg)
 
 static bool query(httpd_req_t *r, const char *key, char *out, size_t n);
 
-static const char *const ASKS[] = { "", "light", "together", "distance", "closer", "roll", "pair", "still", "middle", "further", "risk", "blind" };      /* as ask_t */
+static const char *const ASKS[] = { "", "light", "together", "distance", "closer", "roll", "pair", "still", "middle", "further", "risk", "blind", "short" };      /* as ask_t */
 static const char *const ANSWERS[] = { "", "yes", "no", "yellow2", "yellow", "same", "blue", "blue2", "there", "again" };     /* as answer_t */
 
 static esp_err_t get_bench(httpd_req_t *r)
