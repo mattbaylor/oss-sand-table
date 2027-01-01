@@ -7,7 +7,7 @@ import { base } from '@thrl/ui/style';
 import { ask, form, tell } from './table';
 
 /** What GET /bench says. The table does the setup and asks; this page only shows its question and sends the answer. */
-export interface Bench { unlocked: boolean; ready: boolean; busy: boolean; sensor: boolean; known: boolean; let_go: number; fold: number; ask: string; no: number; step: number; circles: number; doing: string; result: string }
+export interface Bench { unlocked: boolean; ready: boolean; busy: boolean; sensor: boolean; known: boolean; let_go: number; fold: number; ask: string; no: number; step: number; circles: number; quick: boolean; doing: string; result: string }
 interface Question { title: string; help: string; answers: [string, string][]; again?: boolean }
 const yesNo = (yes: string, no: string): [string, string][] => [['yes', yes], ['no', no]];
 const QUESTIONS: Record<string, Question> = {
@@ -31,6 +31,11 @@ const STEPS: Step[] = [
   { name: 'Until it just moves', look: 'A little further out, then a little further in. The middle is halfway.', drawing: svg`<circle cx="32" cy="32" r="7" stroke="#3ddc68" fill="#3ddc68"/><path d="M14 32H4m46 0h10" stroke="#3ddc68"/>` },
   { name: 'Past the middle and back', look: 'The ball goes about 14 mm past the middle and comes back. Then the table checks itself.' },
 ];
+/** Where the sensor is known to respond to the elbow, it finds the middle, and step 6 is left out. */
+const QUICK: Record<number, Step> = {
+  4: { name: 'To the sensor and back', look: 'The ball rolls in, and about 14 mm past the middle. There the sensor responds. If the ball goes clearly further than 15 mm past the middle, press Stop: the sensor may not work, and going on could damage the table.' },
+  5: { name: 'The middle', look: 'With a green light. The ball comes back to the middle and turns there.', drawing: STEPS[4]?.drawing },
+};
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The first setup: the ball rolls to the middle and draws circles there, and the person says what they see. */
@@ -86,10 +91,10 @@ export class ArmSetup extends LitElement {
   /** The steps: a check on what is done, and for the one that runs, what to look at. It says so already while the ball draws. */
   private steps(b: Bench) {
     if (b.step !== this.step) { this.moved = this.step > 0 && b.step > 0; this.step = b.step; }
-    return html`<p class="heard" role="status">${this.moved && b.step > 1 ? `Step ${b.step - 1} is done. ` : ''}Step ${b.step} of ${STEPS.length}: ${STEPS[b.step - 1]?.name}</p>
-      <ol class="steps">${STEPS.map((s, i) => { const n = i + 1, state = n < b.step ? 'done' : n === b.step ? 'now' : 'later', { look, drawing } = s;
-        return keyed(`${n}${state}`, html`<li class="${state} ${this.moved && (n === b.step || n === b.step - 1) ? 'changed' : ''}" aria-current=${state === 'now' ? 'step' : 'false'}>
-          ${state === 'done' ? html`<svg class="check" viewBox="0 0 24 24" role="img" aria-label="Done"><path d="M4 13l5.5 5.5L20 6"/></svg>` : html`<span class="number">${n}</span>`}
+    return html`<p class="heard" role="status">${this.moved && b.step > 1 ? `Step ${b.step - (b.quick && b.step === 7 ? 2 : 1)} is done. ` : ''}Step ${b.quick && b.step === 7 ? 6 : b.step} of ${STEPS.length - (b.quick ? 1 : 0)}: ${(b.quick && QUICK[b.step] || STEPS[b.step - 1])?.name}</p>
+      <ol class="steps">${STEPS.map((all, i) => { const n = i + 1, s = b.quick && QUICK[n] || all, state = n < b.step ? 'done' : n === b.step ? 'now' : 'later', { look, drawing } = s; if (b.quick && n === 6) return nothing;
+        return keyed(`${n}${state}`, html`<li class="${state} ${this.moved && (n === b.step || n === b.step - 1 || b.quick && b.step === 7 && n === 5) ? 'changed' : ''}" aria-current=${state === 'now' ? 'step' : 'false'}>
+          ${state === 'done' ? html`<svg class="check" viewBox="0 0 24 24" role="img" aria-label="Done"><path d="M4 13l5.5 5.5L20 6"/></svg>` : html`<span class="number">${b.quick && n === 7 ? 6 : n}</span>`}
           <div><strong>${s.name}</strong>${state === 'now' ? html`<p>${look}</p>` : nothing}</div>${state === 'now' && drawing ? html`<svg class="look" viewBox="0 0 64 64" aria-hidden="true">${drawing}</svg>` : nothing}</li>`); })}</ol>`;
   }
   private question(b: Bench) {
@@ -101,7 +106,7 @@ export class ArmSetup extends LitElement {
   }
   private begin(b: Bench) {
     const left = b.known && !this.touched;
-    return html`<p>Do this once on a new table, after a repair, or when drawings are no longer centered. The ball rolls to the middle and draws a few circles, 20 at most, and you say what you see. It takes about a quarter of an hour. Nothing moves until you answer, and Stop always works.</p>
+    return html`<p>Do this once on a new table, after a repair, or when drawings are no longer centered. ${b.quick ? 'The ball rolls past the middle until the sensor responds, comes back, and turns in the middle. You say whether it stays there. It takes about five minutes.' : 'The ball rolls to the middle and draws about 20 circles, and you say what you see. It takes about half an hour.'} Nothing moves until you answer, and Stop always works.</p>
       <p>Smooth the sand first, and stay with the table.</p>
       ${b.known ? html`<label class="check"><input type="checkbox" .checked=${this.touched} @change=${(e: Event) => { this.touched = (e.target as HTMLInputElement).checked; }}> The arm was taken apart or turned by hand since it last moved</label>` : nothing}
       <p>${left ? 'The table brings the ball out by itself.' : html`<strong>The ball has to be at least halfway out from the middle.</strong> If it is closer in, don't start: with the table off and open, turn the outer arm until the ball is out there.`}</p>
@@ -111,7 +116,7 @@ export class ArmSetup extends LitElement {
     const b = this.bench;
     const now = !b ? 'Asking the table…' : b.busy ? (b.ask ? '' : `${b.doing || 'Moving'}…`) : b.result === 'done' ? 'Done. The table knows its middle, and the arm is unlocked.' : b.result === 'stopped' ? 'Stopped. Nothing was changed.' : b.result && b.result !== 'scanned' ? `It ended: ${b.result}.` : '';
     return html`<p role="status">${now}</p>${this.wrong ? html`<p class="bad" role="alert">${this.wrong}</p>` : nothing}
-      ${!b ? nothing : b.ask in QUESTIONS && b.ask ? this.question(b) : b.busy ? html`<p class="dim">${b.circles ? `Circle ${b.circles} of at most 20. One takes about 40 seconds. If the ball leaves its circle, press Stop.` : 'Keep your eyes on the ball. If it leaves its circle, press Stop.'}</p>` : this.begin(b)}
+      ${!b ? nothing : b.ask in QUESTIONS && b.ask ? this.question(b) : b.busy ? html`<p class="dim">${b.circles ? `Circle ${b.circles}${b.quick ? ' of about 3' : ''}. One takes about 40 seconds. If the ball leaves its circle, press Stop.` : 'Keep your eyes on the ball. If it leaves its circle, press Stop.'}</p>` : this.begin(b)}
       ${b?.busy ? html`<p><button id="stop-setup" @click=${() => this.send('/bench/stop')}>Stop the setup</button></p>` : nothing}
       ${b?.busy ? this.steps(b) : nothing}`;
   }

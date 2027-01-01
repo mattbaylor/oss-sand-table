@@ -23,10 +23,14 @@ typedef struct {
     double unequal;             /* mm between the two links */
     double at;                  /* where the elbow switches the sensor; 0: by lot */
     double least;               /* share of runs that must find the middle; below 0: none may */
+    double quick;               /* the elbow is known to switch the sensor, this far past the middle */
 } kind_t;
 static const kind_t kinds[] = {
     { "careful", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .99 },
     { "careful, a table like ours", LOOKS, 4, .4, .7, 0, false, false, false, 0, 460, .99 },
+    { "careful, done here before", LOOKS, 4, .4, .7, 0, false, false, false, 0, 460, .99, 460 },
+    { "careful, done before, then repaired", LOOKS, 4, .4, .7, 0, false, false, false, 0, 430, .99, 460 },
+    { "poor eyes, 5% wrong, done before", LOOKS, 8, .8, 1.2, .05, false, false, false, 0, 460, .9, 460 },
     { "careful, sensor blind to the elbow", LOOKS, 4, .4, .7, 0, false, true, false, 0, 0, -1 },
     { "careful, links 1.4 mm apart", LOOKS, 4, .4, 1.6, 0, false, false, false, 1.4, 0, .97 },
     { "poor eyes, 5% wrong", LOOKS, 8, .8, 1.2, .05, false, false, false, 0, 0, 0 },
@@ -96,7 +100,7 @@ int main(int argc, char **argv)
     for (k = kinds; k < kinds + sizeof kinds / sizeof *kinds; k++) {
         int found = 0, crashed = 0, sensed = 0, unmatched = 0; long circles = 0; double worst = 0;
         for (int i = 0; i < N; i++) {
-            find_t f; find_do_t d = find_begin(&f);
+            find_t f; find_do_t d = find_begin(&f, k->quick);
             out = folded = u(FIND_OUT, 3400); lets_go = k->at ? k->at + gauss() * 3 : u(380, 460); deepest = folded; sensor = false; seen = size();
             int n = 0; double circle = seen;
             while (d != F_FOUND && d != F_FAILED && ++n < 200) {
@@ -109,6 +113,7 @@ int main(int argc, char **argv)
                     if (d == F_CLOSER) { seen = size(); d = find_next(&f, says(F_CLOSER, before, seen, 0)); }
                     continue;
                 }
+                if (d == F_SENSE) { go(-1e5); sensor = false; f.at = folded - out; d = find_next(&f, SAID_YES); continue; }
                 if (d == F_LOOK) {
                     double m = out + f.at, low = m - f.reach; bool here = !k->blind && low <= -lets_go && m > -lets_go;
                     deepest = fmin(deepest, here ? -lets_go : low);

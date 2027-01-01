@@ -794,6 +794,26 @@ static const char *circle_at(float origin, float at, bool proven)
     return err;
 }
 
+/* How far from the sensor's place the middle is, when this table's elbow is known to switch the sensor: because a first setup has been done on it, and nothing
+ * wrong was seen since. Then the setup needs about 3 circles. Else 0, and a person has to find the middle with some 20, because on a table whose sensor doesn't
+ * notice the elbow, sense() would fold the arm into its catch. KNOWN_FOLD (cmake, from the environment) says so for a single table that someone has
+ * measured. NEVER set it in a build for others. */
+#ifndef KNOWN_FOLD
+#define KNOWN_FOLD 0
+#endif
+static float sensor_fold(void) { return ready ? fold : KNOWN_FOLD; }
+
+/* DANGEROUS, like homing, and for the same reason allowed only after sensor_fold() said yes: inwards, past the middle, until the sensor responds. */
+static const char *sense(float origin, find_t *f)
+{
+    search_low = elbow() - STEPS_REV / 2;
+    int r = jog(1, -STEPS_REV / 2, 2 * ROLL, 0);
+    went = elbow() - origin;
+    limited = false;
+    f->at = went;
+    return want_stop ? STOPPED : r == 1 ? NULL : "the sensor didn't respond where it should. It may not be working, and going further could damage the table, so this firmware doesn't suit this table";
+}
+
 /* From the middle on: where does the elbow switch the sensor? This is homing's dangerous move, with the middle seen by a person.
  * It ends f->reach beyond the middle, and setup.c asks for no more than LOOK_PAST. Found: the arm stays there. Not found: back to the middle. */
 static const char *look(float origin, find_t *f, answer_t *a)
@@ -864,9 +884,9 @@ static const char *look_for_middle(bool *wrong)
         return err;
     }
     find_t f;
-    for (find_do_t next = find_begin(&f); next != F_FOUND;) {
+    for (find_do_t next = find_begin(&f, sensor_fold()); next != F_FOUND;) {
         answer_t a = SAID_NONE;
-        int now = next == F_LOOK ? 7 : f.part == P_NEAR ? 5 : f.part == P_OUT || f.part == P_BACK || f.part == P_SURE ? 6 : 4;
+        int now = next == F_LOOK ? 7 : next == F_SENSE ? 4 : f.part == P_NEAR || f.part == P_SENSE ? 5 : f.part == P_OUT || f.part == P_BACK ? 6 : 4;
         step = now > step ? now : step;         /* it may have to look again, but a check on the page stays */
         switch (next) {
         case F_ROLL:
@@ -876,6 +896,12 @@ static const char *look_for_middle(bool *wrong)
             break;
         case F_CLOSER:
             a = ask(ASK_CLOSER);
+            break;
+        case F_SENSE:
+            doing = "The ball rolls in and a little past the middle, until the sensor responds";
+            show(ASK_ROLL, false);
+            err = sense(origin, &f);
+            a = SAID_YES;
             break;
         case F_LOOK:
             doing = "Looking for the sensor's place past the middle";
@@ -1215,7 +1241,7 @@ void motion_init(void)
 bench_t motion_bench(void)
 {
     bench_t b = { .unlocked = unlocked, .ready = ready, .busy = job != 0, .sensor = gpio_get_level(PIN_HOME), .button = !gpio_get_level(PIN_BUTTON), .known = motion_known(),
-                  .let_go = lroundf(-edge), .fold = lroundf(fold), .ask = asking, .no = ask_no, .circles = circles, .step = step, .doing = doing };
+                  .let_go = lroundf(-edge), .fold = lroundf(fold), .ask = asking, .no = ask_no, .circles = circles, .step = step, .quick = sensor_fold() > 0, .doing = doing };
     strlcpy(b.result, result, sizeof b.result);
     return b;
 }

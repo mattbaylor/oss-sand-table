@@ -93,6 +93,7 @@ typedef struct {
     ask_t ask;
     int no, circles;            /* the question's number; circles drawn */
     int step;                   /* of the setup: 1 to SETUP_STEPS, and 0 while none runs. The page names them */
+    bool quick;                 /* the sensor will say where the middle is, so the setup takes about 3 circles and skips step 6 */
     const char *doing;
     char result[160];
 } bench_t;

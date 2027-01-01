@@ -15,18 +15,21 @@
 #include <math.h>
 #include <string.h>
 #define KEEP 180.0f             /* the first roll ends at least this far from the middle */
-#define LONG .8f                /* of the way it came: the next roll, when more than half is left */
-#define SHORT 300.0f            /* 9 mm: any other roll */
+#define LONG .5f                /* of the way it came: the next roll, when more than half is left */
+#define SHORT 200.0f            /* 6 mm: any other roll */
 #define APART 130.0f            /* 4 mm: between two circles that are compared near the middle */
-#define REACH 300.0f            /* the circles around a place go no further in than this */
+#define REACH 200.0f            /* the circles around a place go no further in than this */
 #define WIDTH 180.0f            /* the middle is on a stretch this long: near enough to let the ball turn there */
 #define NEAR 30.0f              /* 0.9 mm: from place to place in search of one where the ball stands still */
 #define EDGE 14.0f              /* 0.4 mm: from place to place until the ball begins to move */
 #define EDGES 7
 #define LEAST 40.0f             /* the ball has to stand still in two places next to each other. One could be a slip */
-#define ROUNDS 3
+#define ROUNDS 2
+#define AGREE 16.0f             /* 0.5 mm: the middle is found twice, and both have to agree this well. That keeps the arm off the catch more than anything else here */
+#define WIDE 70.0f              /* who sees the ball stand still over more than this, 2 mm, measures less exactly: a third time */
+#define NARROW 50.0f            /* still in only two places: also a third time, in case one was a slip */
 #define LOOK 475.0f             /* how far past the middle to look for the sensor. As LOOK_PAST in motion.c */
-#define NO_MORE "that would be more than 20 circles, and the middle isn't sure yet. Smooth the sand and start over"
+#define NO_MORE "that would be more than 60 circles, and the middle isn't sure yet. Smooth the sand and start over"
 
 static find_do_t failed(find_t *f, const char *why)
 {
@@ -37,12 +40,6 @@ static find_do_t failed(find_t *f, const char *why)
 static find_do_t turn(find_t *f, find_do_t what, float at)
 {
     if (f->circles >= FIND_CIRCLES) {
-        if (f->part == P_OUT || f->part == P_BACK) {        /* the ball stood still here, and that is good enough for a look that stays well off the catch */
-            f->at = f->part == P_OUT ? (f->still + at - EDGE) / 2 : f->at < f->still ? (f->far + f->at) / 2 : f->still;
-            f->part = P_LAST;
-            f->reach = LOOK;
-            return F_LOOK;
-        }
         return failed(f, NO_MORE);
     }
     f->circles++;
@@ -61,9 +58,10 @@ static find_do_t roll(find_t *f, float to)
     return F_ROLL;
 }
 
-find_do_t find_begin(find_t *f)
+find_do_t find_begin(find_t *f, float fold)
 {
     memset(f, 0, sizeof *f);
+    f->fold = fold;
     f->circles = 1;
     f->part = P_BEGIN;
     f->at = -200;
@@ -148,37 +146,35 @@ static find_do_t edge(find_t *f, bool still)
     if (f->far - f->near < LEAST) {
         return once_more(f);
     }
-    f->part = P_LOOK;
-    f->at = (f->far + f->near) / 2;
+    float middle = (f->far + f->near) / 2, stretch = f->far - f->near;
+    if (f->times && fabsf(middle - f->sum / f->times) > AGREE) {
+        f->sum = f->times = 0;
+        return once_more(f);
+    }
+    f->sum += middle;
+    f->times++;
+    f->unsure |= stretch > WIDE || stretch < NARROW || f->rounds;
+    if (f->times < (f->unsure ? 3 : 2)) {
+        f->part = P_OUT;
+        f->still = f->sum / f->times;
+        return turn(f, F_STILL, f->still + EDGE);
+    }
+    f->part = P_LAST;
+    f->at = f->sum / f->times;
     f->reach = LOOK;
     return F_LOOK;
 }
 
-/* Each end once more, half a place further in. Still there: was the end itself right? */
-static find_do_t surely(find_t *f, bool still)
+/* A table whose elbow is known to switch the sensor: the sensor says where the middle is, and the person only confirms it. Near the remembered distance, in case
+ * something was moved a little in a repair. Never so far out that the sensor's place would be beyond LOOK. */
+static find_do_t confirm(find_t *f)
 {
-    float *end = f->side > 0 ? &f->far : &f->near;
-    if (f->tries == 0 && still) {
-        f->tries = 1;
-        return turn(f, F_STILL, *end);
+    static const float places[] = { 0, -15, 15, -30, -45, -60, -75, -90 };
+    if (f->tries >= (int)(sizeof places / sizeof *places)) {
+        return failed(f, "the ball doesn't stand still where the sensor says the middle is. Smooth the sand and start over");
     }
-    if (f->tries && still) {
-        if (f->tries++ > 3) {
-            return once_more(f);
-        }
-        *end += f->side * EDGE;
-        return turn(f, F_STILL, *end);
-    }
-    *end -= f->side * (f->tries ? EDGE / 4 : EDGE * 3 / 4);
-    if (f->side > 0) {
-        f->side = -1;
-        f->tries = 0;
-        return turn(f, F_STILL, f->near + EDGE / 2);
-    }
-    f->at = (f->far + f->near) / 2;
-    f->part = P_LAST;
-    f->reach = LOOK;
-    return F_LOOK;
+    f->part = P_SENSE;
+    return turn(f, F_STILL, f->from + places[f->tries++]);
 }
 
 find_do_t find_next(find_t *f, answer_t a)
@@ -192,10 +188,25 @@ find_do_t find_next(find_t *f, answer_t a)
         }
         if (a == SAID_YES) {
             f->proven = true;
+            if (f->fold > 0) {
+                f->part = P_SENSE;
+                return F_SENSE;
+            }
             return roll(f, KEEP - FIND_OUT);
         }
         f->part = P_CHECK;
         { float at = f->at; f->at = 0; return turn(f, F_CIRCLE, at); }
+    case P_SENSE:
+        if (!f->from) {
+            f->from = f->at + f->fold;
+            return confirm(f);
+        }
+        if (a != SAID_YES) {
+            return confirm(f);
+        }
+        f->part = P_LAST;
+        f->reach = LOOK;
+        return F_LOOK;
     case P_ROLL:
         if (a == SAID_THERE) {
             return hunt(f);
@@ -230,21 +241,9 @@ find_do_t find_next(find_t *f, answer_t a)
     }
     case P_HUNT: return hunting(f, a, bigger);
     case P_NEAR: return nearby(f, a == SAID_YES);
-    case P_LOOK:
-        if (a == SAID_YES) {
-            return F_FOUND;
-        }
-        f->part = P_SURE;
-        f->side = 1;
-        f->tries = 0;
-        return turn(f, F_STILL, f->far - EDGE / 2);
     case P_LAST:
-        if (a != SAID_YES && f->reach < LOOK) {
-            return failed(f, NO_MORE);
-        }
         f->wrong = a != SAID_YES;
-        return a == SAID_YES ? F_FOUND : failed(f, "the elbow doesn't switch the sensor where it should, so this firmware doesn't suit this table");
-    case P_SURE: return surely(f, a == SAID_YES);
+        return a == SAID_YES ? F_FOUND : failed(f, "the sensor didn't respond where it should. It may not be working, and going further could damage the table, so this firmware doesn't suit this table");
     default:     return edge(f, a == SAID_YES);
     }
 }

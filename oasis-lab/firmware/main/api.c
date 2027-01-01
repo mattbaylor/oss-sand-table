@@ -495,6 +495,7 @@ static esp_err_t get_bench(httpd_req_t *r)
     cJSON_AddNumberToObject(j, "no", b.no);
     cJSON_AddNumberToObject(j, "step", b.step);
     cJSON_AddNumberToObject(j, "circles", b.circles);
+    cJSON_AddBoolToObject(j, "quick", b.quick);
     cJSON_AddStringToObject(j, "doing", b.doing);
     cJSON_AddStringToObject(j, "result", b.result);
     cJSON *in = cJSON_AddObjectToObject(j, "inputs");
