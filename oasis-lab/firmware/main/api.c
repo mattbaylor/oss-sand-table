@@ -500,6 +500,7 @@ static esp_err_t get_bench(httpd_req_t *r)
     bench_t b = motion_bench();
     cJSON *j = cJSON_CreateObject();
     cJSON_AddBoolToObject(j, "unlocked", b.unlocked);
+    cJSON_AddBoolToObject(j, "once", b.once);
     cJSON_AddBoolToObject(j, "ready", b.ready);
     cJSON_AddBoolToObject(j, "busy", b.busy);
     cJSON_AddBoolToObject(j, "sensor", b.sensor);
@@ -553,7 +554,7 @@ static esp_err_t post_bench(httpd_req_t *r)
         if (!strcmp(s, "left") && !motion_known()) {
             return fail(r, "409 Conflict", "the table doesn't know where the arm is. The ball has to be at least halfway out");
         }
-        if (*s == 'n' && !motion_bench().ready) {
+        if (*s == 'n' && !motion_bench().once) {
             return fail(r, "409 Conflict", "this table was never set up, so it doesn't know which way is out. The ball has to be at least halfway out");
         }
         return motion_setup(*s == 'l' ? BALL_LEFT : *s == 'n' ? BALL_NEAR : BALL_OUT) ? ok(r) : fail(r, "409 Conflict", "the arm is busy");

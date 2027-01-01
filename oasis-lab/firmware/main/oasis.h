@@ -87,7 +87,7 @@ bool motion_ball(float *theta, float *rho);     /* from where the motors are dri
 typedef enum { ASK_NOTHING, ASK_LIGHT, ASK_TOGETHER, ASK_DISTANCE, ASK_CLOSER, ASK_ROLL, ASK_PAIR, ASK_STILL, ASK_MIDDLE } ask_t;
 #define SETUP_STEPS 7
 typedef struct {
-    bool unlocked, ready, busy, sensor, button;
+    bool unlocked, ready, once, busy, sensor, button;      /* once: a setup was finished on this table at some time, so the way out is known */
     bool known;                 /* the way out is known, so a first setup may begin with the ball anywhere */
     int let_go, fold;           /* steps past folded where the elbow switches the sensor off, and on again */
     int strayed;                /* steps the last homing found the elbow away from where the count had it */

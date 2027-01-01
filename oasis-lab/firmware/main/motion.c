@@ -73,6 +73,8 @@ static volatile int job;                /* 2 first setup, 4 scan */
 #define PAST_MAX 480.0f         /* another Mini has its catch at 494 to 547 */
 #define PAST_MORE 20.0f         /* once this table has homed: how far beyond the place where its own sensor let go */
 #define PAST_END 490.0f         /* and never further than this, wherever its sensor lets go */
+#define LEARN_MORE 40.0f        /* the same for the setup's own homing, which may find the sensor a little further in than look() did. With 20 a real table stopped
+                                 * 1 or 2 steps short of it on 2027-01-01. Never beyond LOOK_PAST, which look() may use as well */
 #define LOOK_PAST 475.0f        /* the first setup looks for that place no further than this past the middle that a person saw */
 #define PAST_ROUGH 475.0f       /* nor than this when the count may be off by TRACK */
 static float fold = 460;        /* from where the elbow lets the sensor come on to folded. The first setup measures it. It was built in before that */
@@ -110,6 +112,7 @@ static float elbow(void) { return pos[1] - COUPLE * pos[0]; }
  * some 16 steps: while the arm moves, track() writes it down.
  * After a run fast enough to slip (motion_doubt()) the count may be a little off. It still holds as the limit, and the next homing counts anew.
  * And if someone turns the arm by hand while the power is off, the count is wrong and nothing here can tell. */
+static bool learning;           /* the setup's own homing at its end: the count is right, so this run tells what `fold` is */
 static float tight;             /* the power went while the place was being written, so it may be this much older: that much less far in, until the next homing */
 static float lowest(void)
 {
@@ -118,6 +121,9 @@ static float lowest(void)
     }
     if (!sure) {
         return INFINITY;
+    }
+    if (learning) {
+        return -fminf(LOOK_PAST, LEARN_MORE - edge);
     }
     float far = edge < 0 ? PAST_MORE - edge : PAST_MAX;
     return -(doubt ? fminf(PAST_ROUGH, far + 5) - tight : fminf(PAST_END, far));
@@ -395,7 +401,6 @@ static const char *elbow_returns(void)
  * The order matters. Before the elbow goes in, the shoulder steps have seen the sensor go off, on, off and on again. So a sensor
  * that is dead or stuck is found while nothing can break yet. Keep those checks in front of the elbow move. */
 static float let_go;            /* where that was, in the count of the moment */
-static bool learning;           /* the count is right, so this run tells what `fold` is */
 static int strayed;             /* how many steps the last homing found the elbow away from where the count had it. 0 would be perfect */
 
 /* When the arm's place is known: first the elbow outwards, then the shoulder the short way to its mark.
@@ -677,6 +682,7 @@ static const char *volatile doing = "";
 static volatile int circles;
 static volatile int step;               /* 1 the light, 2 an eighth, 3 the first circle, 4 smaller ones, 5 until the ball stands still, 6 until it just moves, 7 past the middle */
 static volatile bool as_left;           /* nothing was taken apart, so the ball may be anywhere: we know the way out */
+static bool once;                      /* a setup has been finished on this table at some time, so the way out is known, whatever went wrong since */
 static volatile bool near;              /* the place is lost, and the ball is too close to the middle to begin there */
 
 static void light_at(int led)
@@ -864,10 +870,20 @@ static const char *circle_at(float origin, float at, bool proven)
 static float sensor_fold(void) { return ready ? fold : 0; }
 
 /* DANGEROUS, like homing, and for the same reason allowed only after sensor_fold() said yes: inwards, past the middle, until the sensor responds. */
+/* The shoulder comes to its mark from the side homing comes from. On a real table the elbow let the sensor go 17 to 19 steps sooner after a whole turn forwards. */
+static bool same_side(void)
+{
+    float way = fminf(50, win.width / 4);
+    return jog(0, way, SEEK_SLOW * 3, -1) || jog(0, -way, SEEK_SLOW * 3, -1);
+}
+
 static float sense_low;         /* as lowest(), when the place was known as the setup began. Else half a turn from there, and as far past the middle as look() goes */
 static const char *sense(float origin, find_t *f)
 {
     search_low = sense_low;
+    if (same_side()) {
+        return STOPPED;
+    }
     int r = jog(1, sense_low - elbow() - 1, 2 * ROLL, 0);
     const char *err = r == 1 ? NULL : "the sensor didn't respond where it should. It may not be working, and going further could damage the table, so this firmware doesn't suit this table";
     if (!err) {         /* back out to where it comes on again, because fold counts from there, and then clear of that edge: elbow_to() takes an off for a mistake */
@@ -902,6 +918,9 @@ static const char *look(float origin, find_t *f, answer_t *a)
     const char *err = elbow_to(origin, f->at);
     if (err) {
         return err;
+    }
+    if (same_side()) {
+        return STOPPED;
     }
     float middle = elbow(), reach = fminf(f->reach, LOOK_PAST);
     search_low = middle - reach - 1;
@@ -1095,6 +1114,16 @@ static void setup(void)
     mark(1, PINK);
     energize(true);
     const char *err = look_for_middle(&wrong);
+    bool responded = !searching;        /* it got to the end, so the sensor has responded to the elbow more than once: it isn't the sensor that failed */
+    /* Never leave the ball near the middle with the arm locked: the next setup on a new table has to begin halfway out, and nobody could bring it there. */
+    if (err && err != STOPPED && !want_stop && (responded || went < 0)) {
+        doing = "Bringing the ball back out";
+        float way = responded ? STEPS_REV / 6 - elbow() : -went;
+        if (way > 0 && !jog(1, way, SEEK, -1)) {
+            went = 0;
+        }
+        limited = false;
+    }
     energize(false);
     searching = false;
     if (err) {
@@ -1105,7 +1134,11 @@ static void setup(void)
             led_place(old_ring);
         }
         if (wrong && !stopped) {
-            refuse(err);
+            if (responded && ready) {
+                lock();                 /* so the short way stays open */
+            } else {
+                refuse(err);
+            }
             fault = err;
         } else {
             sure = sure || was;             /* nothing slipped, so what we knew before still holds */
@@ -1118,7 +1151,7 @@ static void setup(void)
         err = "it went well, but saving failed. Start over";
         state = M_UNHOMED;
     } else {
-        unlocked = ready = true;
+        unlocked = ready = once = true;
         state = M_IDLE;
     }
     led_dim_now(dimmer);
@@ -1327,6 +1360,7 @@ void motion_init(void)
         }
         nvs_get_u8(h, "arm_ok", &ok);
         /* Unlocked by an older version, which had no first setup but a check of its own: its built-in `fold` holds. */
+        once = nvs_get_i16(h, "fold", &in) == ESP_OK || ok == 1;
         ready = (nvs_get_i16(h, "fold", &in) == ESP_OK ? (fold = in, true) : ok == 1) && ok != LOCKED_REFUSED;
         uint16_t v;
         if (nvs_get_u16(h, "speed", &v) == ESP_OK && v >= 10 && v <= 200) {
@@ -1353,7 +1387,7 @@ void motion_init(void)
 
 bench_t motion_bench(void)
 {
-    bench_t b = { .unlocked = unlocked, .ready = ready, .busy = job != 0, .sensor = gpio_get_level(PIN_HOME), .button = !gpio_get_level(PIN_BUTTON), .known = motion_known(),
+    bench_t b = { .unlocked = unlocked, .ready = ready, .once = once, .busy = job != 0, .sensor = gpio_get_level(PIN_HOME), .button = !gpio_get_level(PIN_BUTTON), .known = motion_known(),
                   .let_go = lroundf(-edge), .strayed = strayed, .fold = lroundf(fold), .ask = asking, .no = ask_no, .circles = circles, .step = step, .quick = sensor_fold() > 0, .doing = doing };
     strlcpy(b.result, result, sizeof b.result);
     return b;
@@ -1379,7 +1413,7 @@ bool motion_known(void) { return sure || went < 0; }
 
 bool motion_setup(ball_t ball)
 {
-    if ((ball == BALL_LEFT && !motion_known()) || (ball == BALL_NEAR && !ready)) {
+    if ((ball == BALL_LEFT && !motion_known()) || (ball == BALL_NEAR && !once)) {
         return false;
     }
     as_left = ball == BALL_LEFT;

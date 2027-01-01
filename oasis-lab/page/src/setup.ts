@@ -7,7 +7,7 @@ import { base } from '@thrl/ui/style';
 import { ask, form, tell } from './table';
 
 /** What GET /bench says. The table does the setup and asks; this page only shows its question and sends the answer. */
-export interface Bench { unlocked: boolean; ready: boolean; busy: boolean; sensor: boolean; known: boolean; let_go: number; fold: number; ask: string; no: number; step: number; circles: number; quick: boolean; doing: string; result: string }
+export interface Bench { unlocked: boolean; ready: boolean; once: boolean; busy: boolean; sensor: boolean; known: boolean; let_go: number; fold: number; ask: string; no: number; step: number; circles: number; quick: boolean; doing: string; result: string }
 interface Question { title: string; help: string; answers: [string, string][]; again?: boolean }
 const yesNo = (yes: string, no: string): [string, string][] => [['yes', yes], ['no', no]];
 const QUESTIONS: Record<string, Question> = {
@@ -48,6 +48,7 @@ export class ArmSetup extends LitElement {
   @state() private led = 0;
   /** the arm was repaired, or something pushed it */
   @state() private touched = false;
+  @state() private halfway = false;
   private shown = -1;
   /** the step on the screen, and whether it changed while the page was open */
   private step = 0;
@@ -109,8 +110,10 @@ export class ArmSetup extends LitElement {
     return html`<p>Do this once on a new table, after a repair, or when drawings are no longer centered. ${b.quick ? 'The ball rolls past the middle until the sensor responds, comes back, and turns in the middle. You say whether it stays there. It takes about five minutes.' : 'The ball rolls to the middle and draws about 24 circles, and you say what you see. It takes about half an hour.'} Nothing moves until you answer, and Stop always works.</p>
       <p>Smooth the sand first, and stay with the table.</p>
       ${b.known ? html`<label class="check"><input type="checkbox" .checked=${this.touched} @change=${(e: Event) => { this.touched = (e.target as HTMLInputElement).checked; }}> The arm was repaired or pushed out of place since it last moved</label>` : nothing}
-      <p>${left ? 'The table brings the ball out by itself.' : html`<strong>The ball has to be at least halfway out from the middle.</strong> ${b.ready ? 'If it is closer in, the table can bring it out first. It rolls outwards then. If it rolls towards the middle instead, press Stop.' : 'If it is closer in, don\'t start: this firmware can\'t tell yet which way is out on your table. Put the table\'s own firmware back, let a drawing leave the ball near the rim, and install this one again.'}`}</p>
-      <button id="begin" class="main" ?disabled=${this.sending} @click=${() => this.send(`/bench/setup?ball=${left ? 'left' : 'out'}`)}>${left ? 'Start' : 'It is at least halfway out. Start'}</button>${left || !b.ready ? nothing : html` <button id="begin-near" ?disabled=${this.sending} @click=${() => this.send('/bench/setup?ball=near')}>It is closer in. Bring it out and start</button>`}`;
+      <p>${left || b.once ? 'The table brings the ball out by itself. It rolls outwards then. If it rolls towards the middle instead, press Stop.' : html`<strong>The ball has to be at least halfway out from the middle.</strong> If it is closer in, don't start: this firmware can't tell yet which way is out on your table. Put the table's own firmware back, let a drawing leave the ball near the rim, and install this one again.`}</p>
+      ${left || b.once ? html`<button id=${left ? 'begin' : 'begin-near'} class="main" ?disabled=${this.sending} @click=${() => this.send(`/bench/setup?ball=${left ? 'left' : 'near'}`)}>Bring the ball out and start</button>` : nothing}
+      ${left ? nothing : html`<label class="check"><input id="halfway" type="checkbox" .checked=${this.halfway} @change=${(e: Event) => { this.halfway = (e.target as HTMLInputElement).checked; }}> I can see that the ball is at least halfway out</label>
+      <button id="begin" class=${b.once ? '' : 'main'} ?disabled=${this.sending || !this.halfway} @click=${() => this.send('/bench/setup?ball=out')}>Start from where the ball is</button>`}`;
   }
   override render() {
     const b = this.bench;
