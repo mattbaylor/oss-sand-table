@@ -38,3 +38,6 @@ Known: what doesn't work yet.
 
 git, `gh` (signed in), Docker, Node, a C compiler, [uv](https://docs.astral.sh/uv/) and Chrome, on a Mac. The first run also builds the emulator, and takes longer.
 `DAILY_DIR` and `HAND_OVER` name other folders than `~/sand-table-daily` and `~/Downloads`.
+
+To start it each morning on a Mac, use launchd (`StartCalendarInterval`): a run that was due while the Mac slept starts when it wakes. Give it about an hour and a half.
+macOS doesn't let a background job write in `~/Downloads`, so point `HAND_OVER` at another folder, and put a link to that folder in Downloads.
