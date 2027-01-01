@@ -11,7 +11,7 @@
 #include <stdbool.h>
 
 #define FIND_OUT 1180.0f        /* the ball begins at least halfway out, a person says. Halfway is 1707 steps. We count on no more than 35 mm */
-#define FIND_CIRCLES 60         /* no more than this, with the first one that motion.c draws. One more comes at the very end. Usually about 22, and 3 when .fold is known */
+#define FIND_CIRCLES 60         /* no more than this, with the first one that motion.c draws. One more comes at the very end. Usually about 24, and 3 when .fold is known */
 
 typedef enum { SAID_NONE, SAID_YES, SAID_NO, SAID_YELLOW2, SAID_YELLOW, SAID_SAME, SAID_BLUE, SAID_BLUE2, SAID_THERE, SAID_AGAIN } answer_t;
 typedef enum {

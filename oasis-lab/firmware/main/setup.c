@@ -14,8 +14,8 @@
 #include "setup.h"
 #include <math.h>
 #include <string.h>
-#define KEEP 180.0f             /* the first roll ends at least this far from the middle */
-#define LONG .5f                /* of the way it came: the next roll, when more than half is left */
+#define KEEP 400.0f             /* 12 mm: the first roll ends at least this far from the middle */
+#define LONG .25f               /* of the way it came: the next roll, when more than half is left. With .5 and a KEEP of 180, who just taps reached the catch five to ten times as often */
 #define SHORT 200.0f            /* 6 mm: any other roll */
 #define APART 130.0f            /* 4 mm: between two circles that are compared near the middle */
 #define REACH 200.0f            /* the circles around a place go no further in than this */

@@ -9,8 +9,3 @@ target_compile_options(${COMPONENT_LIB} PRIVATE -Wall $<$<COMPILE_LANGUAGE:C>:-W
 if(MATTER_SRC)
     target_compile_definitions(${COMPONENT_LIB} PRIVATE OASIS_MATTER)
 endif()
-
-# One measured table only: see sensor_fold() in motion.c. Not for a release.
-if(DEFINED ENV{KNOWN_FOLD})
-    target_compile_definitions(${COMPONENT_LIB} PRIVATE KNOWN_FOLD=$ENV{KNOWN_FOLD})
-endif()

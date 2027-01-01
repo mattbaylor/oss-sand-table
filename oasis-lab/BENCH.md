@@ -105,19 +105,29 @@ Smooth the sand, open Settings, Arm, "Set up the arm", and answer what the page 
 
    From halfway out, none of these takes the elbow to the catch in an eighth of a turn. In a whole turn they could, so that comes after.
 3. **One whole circle, in two halves.** The same two questions after each half. The sensor must come on once and go off once.
-4. **Smaller circles,** 6 mm at a time, then 3. After each: smaller, bigger, or did the ball stand still? Every few circles the table draws two, a yellow and a blue one, to compare directly. No answer is wrong: each only says where to go on, and one mistaken tap is caught by the next circles.
-5. **Until the ball stands still.** When a circle gets bigger again, the middle is close. The ball turns once in a few places there, with a green light, until you say that it stayed in one place.
+4. **To the middle.** The ball rolls a little way in, and you say whether it came closer. Then it rolls on slowly, and you tap once when it looks like it is in the middle. That only has to look right. If it stops before the middle, just wait:
+   it draws a circle to see how far there is still to go, and rolls again. Then come circles around that place, yellow and blue in turn. You say which of the last two is bigger. No answer is wrong: each only says where to go on.
+5. **Until the ball stands still.** The ball turns once in a few places close to the middle, with a green light, until you say that it stayed in one place.
 6. **Until it just moves.** The ball turns a little further out each time, 0.4 mm, until you see it move, and then the same further in. Halfway between the two is the middle. This is done twice. If the two don't agree, or the answers show that small movements are hard to see, there is a third time.
-7. **Past the middle and back.** The ball goes about 12 mm beyond, until the elbow switches the sensor, and comes back. It never goes more than 475 steps (14 mm) past. If the sensor hasn't let go by
-   then, this firmware doesn't suit the table, and the arm stays locked. If it has, the ball turns once more in the middle, standing still, and you say whether it is there. A short test of the outer arm ends the setup. The table keeps what it learned (`fold`, `let_go`, where the ring begins) and unlocks. Later homings use that.
+7. **Past the middle and back.** The ball goes about 14 mm beyond, until the elbow switches the sensor, and comes back. It never goes more than 475 steps past, and the last 30 go one by one, with the sensor read after each. If the sensor hasn't let go by
+   then, it may not be working, or this firmware doesn't suit the table: the ball comes back and the arm stays locked. If it has, the ball turns once more in the middle, standing still, and you say whether it is there. A short test of the outer arm ends the setup. The table keeps what it learned (`fold`, `let_go`, where the ring begins) and unlocks. Later homings use that.
 
-**How sure is it?** `firmware/test_setup.c` tries the questions on 560,000 made-up tables and people. Someone who looks carefully gets through in practically every run, with the middle within 7 steps
-(0.2 mm) in 95% of those. Someone with poor eyes and 1 wrong answer in 20 gets through in about 96%, and the rest are told to start over. On a table like ours the sensor ends any wrong move. Where the elbow doesn't switch the sensor, a careful person doesn't reach the catch
-(at most 1 in 10,000 runs), a careless one in fewer than 1 in 1,000. **How small a movement a real eye sees in sand is a guess** (0.7 mm) until someone has done it.
+That is about 24 circles, and 60 at most.
+
+**Setting up again** is shorter, because the table knows by then that its sensor responds to the elbow: after step 3 the ball rolls in, past the middle, until the sensor responds, comes back and turns in the middle, and you say whether it stays there. About 3 circles, and five minutes.
+On that way in only the sensor ends the move, as in homing. If it failed just then, the arm would reach the catch, and Stop would hardly be in time.
+
+**How sure is it?** `firmware/test_setup.c` tries the questions on 920,000 made-up tables and people. Someone who looks carefully gets through in more than 99 of 100 runs, with the middle within 7 steps
+(0.2 mm) in 95% of those. Of people with poor eyes and 1 wrong answer in 20, a little more than half get through, and the rest are told to start over. On a table like ours the sensor ends any wrong move. Where the elbow doesn't switch the sensor, a careful person doesn't reach the catch
+(at most 1 in 10,000 runs), a careless one in fewer than 1 in 1,000. **How small a movement a real eye sees in sand is a guess** (0.7 mm).
+
+**Why it stops at 475.** Careful people on made-up tables whose sensor doesn't notice the elbow, 40,000 runs, counting the catch at 494: none reach it when the search ends at 475, 2 at 480, 162 at 485, 4,434 at 490.
+
+**Done on a real table so far:** the short way, once, on 2026-12-31, in a build that was told that table's measure. The long way has only run on the emulated table.
 
 **If it is stopped,** the table remembers the way back out, also through a power cut, and can start over from there. After opening the arm, tick the box that says so.
 
-**What the ball can't show:** where the arm itself is while the ball sits in the middle, and how close the elbow came to the catch. The 12 mm in step 6 is the only sign of that.
+**What the ball can't show:** where the arm itself is while the ball sits in the middle, and how close the elbow came to the catch. The 14 mm in step 7 is the only sign of that.
 
 ## What the arm protection can't do
 - There is one position sensor and no current sensing. While drawing, only the shoulder's mark is checked, once a turn, which can take most of a minute at full speed and longer in a slow drawing.

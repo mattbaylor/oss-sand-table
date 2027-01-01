@@ -795,13 +795,9 @@ static const char *circle_at(float origin, float at, bool proven)
 }
 
 /* How far from the sensor's place the middle is, when this table's elbow is known to switch the sensor: because a first setup has been done on it, and nothing
- * wrong was seen since. Then the setup needs about 3 circles. Else 0, and a person has to find the middle with some 20, because on a table whose sensor doesn't
- * notice the elbow, sense() would fold the arm into its catch. KNOWN_FOLD (cmake, from the environment) says so for a single table that someone has
- * measured. NEVER set it in a build for others. */
-#ifndef KNOWN_FOLD
-#define KNOWN_FOLD 0
-#endif
-static float sensor_fold(void) { return ready ? fold : KNOWN_FOLD; }
+ * wrong was seen since. Then the setup needs about 3 circles. Else 0, and a person has to find the middle with some 24, because on a table whose sensor doesn't
+ * notice the elbow, sense() would fold the arm into its catch. So never let this say anything but 0 for a table that nobody has measured. */
+static float sensor_fold(void) { return ready ? fold : 0; }
 
 /* DANGEROUS, like homing, and for the same reason allowed only after sensor_fold() said yes: inwards, past the middle, until the sensor responds. */
 static const char *sense(float origin, find_t *f)

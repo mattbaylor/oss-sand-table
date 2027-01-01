@@ -106,7 +106,7 @@ export class ArmSetup extends LitElement {
   }
   private begin(b: Bench) {
     const left = b.known && !this.touched;
-    return html`<p>Do this once on a new table, after a repair, or when drawings are no longer centered. ${b.quick ? 'The ball rolls past the middle until the sensor responds, comes back, and turns in the middle. You say whether it stays there. It takes about five minutes.' : 'The ball rolls to the middle and draws about 20 circles, and you say what you see. It takes about half an hour.'} Nothing moves until you answer, and Stop always works.</p>
+    return html`<p>Do this once on a new table, after a repair, or when drawings are no longer centered. ${b.quick ? 'The ball rolls past the middle until the sensor responds, comes back, and turns in the middle. You say whether it stays there. It takes about five minutes.' : 'The ball rolls to the middle and draws about 24 circles, and you say what you see. It takes about half an hour.'} Nothing moves until you answer, and Stop always works.</p>
       <p>Smooth the sand first, and stay with the table.</p>
       ${b.known ? html`<label class="check"><input type="checkbox" .checked=${this.touched} @change=${(e: Event) => { this.touched = (e.target as HTMLInputElement).checked; }}> The arm was taken apart or turned by hand since it last moved</label>` : nothing}
       <p>${left ? 'The table brings the ball out by itself.' : html`<strong>The ball has to be at least halfway out from the middle.</strong> If it is closer in, don't start: with the table off and open, turn the outer arm until the ball is out there.`}</p>
