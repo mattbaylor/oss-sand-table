@@ -7,34 +7,33 @@ import { base } from '@thrl/ui/style';
 import { ask, form, tell } from './table';
 
 /** What GET /bench says. The table does the setup and asks; this page only shows its question and sends the answer. */
-export interface Bench { unlocked: boolean; ready: boolean; busy: boolean; sensor: boolean; known: boolean; let_go: number; fold: number; ask: string; no: number; step: number; two: boolean; circles: number; doing: string; result: string }
+export interface Bench { unlocked: boolean; ready: boolean; busy: boolean; sensor: boolean; known: boolean; let_go: number; fold: number; ask: string; no: number; step: number; circles: number; doing: string; result: string }
 interface Question { title: string; help: string; answers: [string, string][]; again?: boolean }
 const yesNo = (yes: string, no: string): [string, string][] => [['yes', yes], ['no', no]];
 const QUESTIONS: Record<string, Question> = {
   light: { title: 'Which light is nearest the ball?', help: 'One light on the ring is pink. Move it until it is the one nearest the ball.', answers: [['yes', 'This is the nearest']] },
   together: { title: 'Did the light stay with the ball?', help: 'Both should have gone round in the same direction, by the same amount. The light may be one place off.', answers: yesNo('Yes, together', 'No') },
   distance: { title: 'Is the ball as far from the edge as before?', help: 'The line it drew should follow the ring. It should not come closer to the middle or go further out.', answers: yesNo('Yes, the same', 'No') },
-  size: { title: 'How big was that circle?', help: 'Compare it with the one the ball drew before it.', answers: [['smaller', 'Smaller'], ['still', 'The ball only turned in place'], ['bigger', 'Bigger']], again: true },
-  pair: { title: 'Which of the last two circles was bigger?', help: 'Compare the two with each other, not with the ones before. The first had a yellow light, the second a blue one. If you see no difference, they look the same.', answers: [['first', 'The first, yellow'], ['same', 'They look the same'], ['second', 'The second, blue']], again: true },
+  closer: { title: 'Did the ball come closer to the middle?', help: 'It rolled a little way, about 6 mm.', answers: yesNo('Yes, closer', 'No') },
+  roll: { title: 'Tap when the ball is in the middle', help: 'It rolls by itself, slowly. It stops when you tap. It only has to look right: the circles after this find the exact place. If it stops before the middle, just wait.', answers: [['there', 'It is in the middle']] },
+  pair: { title: 'Which of the last two circles is bigger?', help: 'The newest circle has the color that the light has now. Compare it with the one the ball drew before it.', answers: [['yellow2', 'Yellow, at least twice as big'], ['yellow', 'Yellow, a little'], ['same', 'They look the same'], ['blue', 'Blue, a little'], ['blue2', 'Blue, at least twice as big']], again: true },
   still: { title: 'Did the ball stay in one place?', help: 'It may turn, but it should not draw a circle you can see.', answers: yesNo('Yes, it stayed', 'No, it drew a circle'), again: true },
   middle: { title: 'Is the ball in the middle, and did it stay there?', help: 'This is where every drawing will count from.', answers: yesNo('Yes', 'No') },
 };
 interface Step { name: string; look: string; drawing?: TemplateResult }
-/** The steps, as motion.c counts them from 1. The ring beside the ball has the same colors: show() there. The two circles are drawn alike, so as not to suggest an answer. */
+/** The steps, as motion.c counts them from 1. The ring beside the ball has the same colors: show() there.  */
 const STEPS: Step[] = [
   { name: 'The light by the ball', look: 'Move the pink light until it is the one nearest the ball.' },
   { name: 'A short move', look: 'The ball goes an eighth of the way round. The light should stay with it.' },
   { name: 'The first circle', look: 'In two halves. The ball should keep its distance, and the light should stay with it.' },
-  { name: 'One circle at a time', look: 'With a pink light. Compare each circle with the one before it.', drawing: svg`<circle cx="32" cy="32" r="25" stroke="#ff5cc8" stroke-dasharray="4 5"/><circle cx="32" cy="32" r="16" stroke="#ff5cc8"/>` },
+  { name: 'To the middle', look: 'The ball rolls inwards, and you say when it is there. Then it draws circles, yellow and blue in turn. Compare the last two.', drawing: svg`<circle cx="32" cy="32" r="25" stroke="#ffaa00"/><circle cx="32" cy="32" r="14" stroke="#4d9dff"/>` },
   { name: 'Until the ball stands still', look: 'With a green light. The ball tries a few places close to the middle.', drawing: svg`<circle cx="32" cy="32" r="7" stroke="#3ddc68" fill="#3ddc68"/>` },
   { name: 'Until it just moves', look: 'A little further out, then a little further in. The middle is halfway.', drawing: svg`<circle cx="32" cy="32" r="7" stroke="#3ddc68" fill="#3ddc68"/><path d="M14 32H4m46 0h10" stroke="#3ddc68"/>` },
-  { name: 'Past the middle and back', look: 'The ball goes about 12 mm past the middle and comes back. Then the table checks itself.' },
+  { name: 'Past the middle and back', look: 'The ball goes about 14 mm past the middle and comes back. Then the table checks itself.' },
 ];
-/** Now and then in the step with one circle at a time. */
-const TWO = { look: 'Now two to compare. First one with a yellow light, then one with a blue light. Compare those two.', drawing: svg`<circle cx="17" cy="32" r="13" stroke="#ffaa00"/><circle cx="47" cy="32" r="13" stroke="#4d9dff"/>` };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** The first setup: the ball draws smaller and smaller circles, and the person says what they see. */
+/** The first setup: the ball rolls to the middle and draws circles there, and the person says what they see. */
 @customElement('arm-setup')
 export class ArmSetup extends LitElement {
   @state() private bench?: Bench;
@@ -88,7 +87,7 @@ export class ArmSetup extends LitElement {
   private steps(b: Bench) {
     if (b.step !== this.step) { this.moved = this.step > 0 && b.step > 0; this.step = b.step; }
     return html`<p class="heard" role="status">${this.moved && b.step > 1 ? `Step ${b.step - 1} is done. ` : ''}Step ${b.step} of ${STEPS.length}: ${STEPS[b.step - 1]?.name}</p>
-      <ol class="steps">${STEPS.map((s, i) => { const n = i + 1, state = n < b.step ? 'done' : n === b.step ? 'now' : 'later', { look, drawing } = n === 4 && b.two ? TWO : s;
+      <ol class="steps">${STEPS.map((s, i) => { const n = i + 1, state = n < b.step ? 'done' : n === b.step ? 'now' : 'later', { look, drawing } = s;
         return keyed(`${n}${state}`, html`<li class="${state} ${this.moved && (n === b.step || n === b.step - 1) ? 'changed' : ''}" aria-current=${state === 'now' ? 'step' : 'false'}>
           ${state === 'done' ? html`<svg class="check" viewBox="0 0 24 24" role="img" aria-label="Done"><path d="M4 13l5.5 5.5L20 6"/></svg>` : html`<span class="number">${n}</span>`}
           <div><strong>${s.name}</strong>${state === 'now' ? html`<p>${look}</p>` : nothing}</div>${state === 'now' && drawing ? html`<svg class="look" viewBox="0 0 64 64" aria-hidden="true">${drawing}</svg>` : nothing}</li>`); })}</ol>`;
@@ -102,7 +101,7 @@ export class ArmSetup extends LitElement {
   }
   private begin(b: Bench) {
     const left = b.known && !this.touched;
-    return html`<p>Do this once on a new table, after a repair, or when drawings are no longer centered. The ball draws smaller and smaller circles, and you say what you see. It takes about half an hour. Nothing moves until you answer, and Stop always works.</p>
+    return html`<p>Do this once on a new table, after a repair, or when drawings are no longer centered. The ball rolls to the middle and draws a few circles, 20 at most, and you say what you see. It takes about a quarter of an hour. Nothing moves until you answer, and Stop always works.</p>
       <p>Smooth the sand first, and stay with the table.</p>
       ${b.known ? html`<label class="check"><input type="checkbox" .checked=${this.touched} @change=${(e: Event) => { this.touched = (e.target as HTMLInputElement).checked; }}> The arm was taken apart or turned by hand since it last moved</label>` : nothing}
       <p>${left ? 'The table brings the ball out by itself.' : html`<strong>The ball has to be at least halfway out from the middle.</strong> If it is closer in, don't start: with the table off and open, turn the outer arm until the ball is out there.`}</p>
@@ -112,7 +111,7 @@ export class ArmSetup extends LitElement {
     const b = this.bench;
     const now = !b ? 'Asking the table…' : b.busy ? (b.ask ? '' : `${b.doing || 'Moving'}…`) : b.result === 'done' ? 'Done. The table knows its middle, and the arm is unlocked.' : b.result === 'stopped' ? 'Stopped. Nothing was changed.' : b.result && b.result !== 'scanned' ? `It ended: ${b.result}.` : '';
     return html`<p role="status">${now}</p>${this.wrong ? html`<p class="bad" role="alert">${this.wrong}</p>` : nothing}
-      ${!b ? nothing : b.ask in QUESTIONS && b.ask ? this.question(b) : b.busy ? html`<p class="dim">${b.circles ? `Circle ${b.circles}. One takes about 40 seconds. If the ball leaves its circle, press Stop.` : 'Keep your eyes on the ball. If it leaves its circle, press Stop.'}</p>` : this.begin(b)}
+      ${!b ? nothing : b.ask in QUESTIONS && b.ask ? this.question(b) : b.busy ? html`<p class="dim">${b.circles ? `Circle ${b.circles} of at most 20. One takes about 40 seconds. If the ball leaves its circle, press Stop.` : 'Keep your eyes on the ball. If it leaves its circle, press Stop.'}</p>` : this.begin(b)}
       ${b?.busy ? html`<p><button id="stop-setup" @click=${() => this.send('/bench/stop')}>Stop the setup</button></p>` : nothing}
       ${b?.busy ? this.steps(b) : nothing}`;
   }

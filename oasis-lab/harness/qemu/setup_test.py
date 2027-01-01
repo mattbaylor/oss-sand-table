@@ -6,7 +6,7 @@ setup_test.py <port> <case> [seed]     A run prints its seed; the same seed give
   good         a table like the one we measured, with sharp eyes, from locked.bin (auth_test.py). Leaves ready.bin for the other tests
   blind        the elbow never switches the sensor      early | late   it does so where the firmware shouldn't accept it
   swap rev0 rev1   motors crossed or backwards          sensor0 sensor1  sensor dead or stuck      ring   the LEDs run the other way
-  slip         as sound, but the second smaller circle gets the answer "bigger", far from the middle: it must find the way from there
+  slip         as sound, but the second comparison of two circles gets the wrong answer: it must find the way from there, or say to start over
   jam0:N jam1:N    a motor stops turning after N steps  taps   someone who always takes the first answer     stop   Stop, then on from there
 A sound run takes about half an hour, most faults a minute or two. test_setup.c tries the decisions on many more tables and people."""
 import math, os, random, shutil, sys, time
@@ -37,10 +37,10 @@ def colored(b):
     """How strongly each light stands out: by its color, where the rest of the ring is white."""
     c = [max(b[i:i + 3]) - min(b[i:i + 3]) for i in range(0, 129, 3)]; return c if max(c) > 30 else [sum(b[i:i + 3]) for i in range(0, 129, 3)]
 def lit(t):
-    """The direction the one light is in, from what the ring was sent."""
+    """The direction of the middle of the marker, which is one to five lights wide, from what the ring was sent."""
     with open(OUT + t.name + "trace.jsonl", "rb") as f:
         f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x]
-    b = bytes.fromhex(json.loads(l[-1])["bytes"]); p = colored(b); return led_angle(max(range(43), key=lambda i: p[i])), sum(x > 30 for x in p)
+    b = bytes.fromhex(json.loads(l[-1])["bytes"]); p = [x if x > 30 else 0 for x in colored(b)]; x = sum(v * math.cos(math.radians(led_angle(i))) for i, v in enumerate(p)); y = sum(v * math.sin(math.radians(led_angle(i))) for i, v in enumerate(p)); return math.degrees(math.atan2(y, x)) % 360, sum(x > 0 for x in p)
 def glow(t):
     """How many lights shine softly in white."""
     with open(OUT + t.name + "trace.jsonl", "rb") as f:
@@ -51,8 +51,8 @@ def hue(t, n=1):
     with open(OUT + t.name + "trace.jsonl", "rb") as f:
         f.seek(0, 2); k = f.tell(); f.seek(max(0, k - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x]
     b = bytes.fromhex(json.loads(l[-n])["bytes"]); g, r, b = max((b[i:i + 3] for i in range(0, 129, 3)), key=lambda x: max(x) - min(x)); return "white" if r == g == b else "pink" if r > b > g else "yellow" if r > g > b else "blue" if b > g > r else "green" if g > r == b else (r, g, b)
-STEPS = {"light": (1,), "together": (2, 3), "distance": (2, 3), "size": (4,), "pair": (4,), "still": (5, 6), "middle": (7,)}
-HUES = {"size": "pink", "pair": "blue", "still": "green"}
+STEPS = {"light": (1,), "together": (2, 3), "distance": (2, 3), "closer": (4,), "roll": (4,), "pair": (4, 5, 6, 7), "still": (5, 6, 7), "middle": (7,)}
+HUES = {"closer": ("pink",), "roll": ("pink",), "pair": ("yellow", "blue"), "still": ("green",)}
 class Watch:
     """The deepest the elbow has been, kept up while the run goes on."""
     def __init__(s, t): s.t, s.at, s.low = t, 0, out
@@ -66,13 +66,13 @@ class Watch:
 
 def person(t, stop_at=None):
     """Answers what the page asks, until the setup ends."""
-    seen = [None, None]; no = 0; slip = CASE == "slip"; asked = []; w = Watch(t)
+    seen = [None, None]; no = 0; before = None; drawn = 0; was = "yellow"; slip = CASE == "slip"; asked = []; w = Watch(t)
     while True:
         b = t.wait("/bench", lambda b: not b["busy"] or b["ask"] and b["no"] != no, 420); w.look()
         if b is None: t.check("it goes on", False, t.call("GET", "/bench")); return None, asked, w.low
         if not b["busy"]: return b, asked, w.low
         q, no = b["ask"], b["no"]; asked.append(q); time.sleep(.3); r, a = ball(t)
-        if q in HUES and hue(t) != HUES[q]: t.check("the light has the color of its question", False, (q, hue(t)))
+        if q in HUES and hue(t) not in HUES[q]: t.check("the light has the color of its question", False, (q, hue(t)))
         if b["step"] not in STEPS[q]: t.check("the page shows the right step", False, (q, b["step"]))
         if stop_at and len(asked) >= stop_at: t.call("POST", "/bench/stop"); stop_at = None; continue
         if q == "light":
@@ -81,12 +81,23 @@ def person(t, stop_at=None):
             t.check("the rest of the ring is lit too, so that the sand shows", glow(t) >= 36, glow(t)); t.check("next to the ball", off(d, a) <= ONE / 2 + .1 and n == 1, (round(off(d, a), 1), n)); say = "yes"
         elif q == "together": d, _ = lit(t); say = "yes" if off(d, a) < 1.6 * ONE else "no"; print(f"  light {off(d, a):.0f} degrees from the ball")
         elif q == "distance": say = "yes" if abs(r - seen[0]) < 3 else "no"; print(f"  {r - seen[0]:+.1f} mm")
-        elif q == "size": d = r - seen[1] + R.gauss(0, eye); say = "still" if r < .7 else "smaller" if d < 0 else "bigger"
-        elif q == "pair": d = r - first(t) + R.gauss(0, eye); say = "same" if abs(d) < (.45 if eye else .25) else "first" if d < 0 else "second"
+        elif q == "closer": say = "yes" if r < seen[1] - 1 else "no"
+        elif q == "roll":
+            say, to = "there", R.gauss(0, 60) if eye else 0
+            while CASE != "taps" and b["ask"] == "roll" and b["no"] == no and last(t)["e"] > to: time.sleep(.2); b = t.call("GET", "/bench")[1]; w.look()
+            if b["ask"] != "roll" or b["no"] != no: print("  the ball stopped before the middle"); continue
+            r, a = ball(t)
+        elif q == "pair":
+            c = hue(t); new = b["circles"] - drawn; old = first(t) if new > 1 else before; other = "blue" if c == "yellow" else "yellow"; d = r - old + R.gauss(0, eye)
+            if (c == was) != (new > 1): t.check("the colors take turns", False, (c, was, new))
+            was = c
+            say = "same" if abs(d) < (.45 if eye else .25) else (c if d > 0 else other) + ("2" if max(r, old) >= 2 * min(r, old) else "")
         elif q == "still": say = "yes" if r + R.gauss(0, eye / 3) < .7 else "no"
         else: say = "yes" if r < 1 else "no"
-        if slip and asked.count("size") == 2: slip = False; say = "bigger"; print("  a slip")
-        if CASE == "taps": say = {"size": "smaller", "pair": "first"}.get(q, "yes")
+        if slip and asked.count("pair") == 2: slip = False; say = {"yellow": "blue", "blue": "yellow", "same": c}[say.strip("2")]; print("  a slip")
+        if CASE == "taps": say = {"roll": "there", "pair": "yellow2"}.get(q, "yes")
+        if q in ("distance", "pair"): before = r
+        drawn = b["circles"]
         if q not in ("light", "together"): print(f"  {len(asked):2} {q}: ball {r:.1f} mm out, '{say}'", flush=True)
         seen = [seen[1], r]; n = t.call("POST", f"/bench/answer?no={no}&is={say}")[0]
         if n != 200: t.check("the answer is taken", False, (q, say, n))

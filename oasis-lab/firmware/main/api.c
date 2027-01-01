@@ -476,8 +476,8 @@ static void settled(void *arg)
 
 static bool query(httpd_req_t *r, const char *key, char *out, size_t n);
 
-static const char *const ASKS[] = { "", "light", "together", "distance", "size", "pair", "still", "middle" };      /* as ask_t */
-static const char *const ANSWERS[] = { "", "yes", "no", "smaller", "still", "bigger", "first", "second", "same", "again" };     /* as answer_t */
+static const char *const ASKS[] = { "", "light", "together", "distance", "closer", "roll", "pair", "still", "middle" };      /* as ask_t */
+static const char *const ANSWERS[] = { "", "yes", "no", "yellow2", "yellow", "same", "blue", "blue2", "there", "again" };     /* as answer_t */
 
 static esp_err_t get_bench(httpd_req_t *r)
 {
@@ -494,7 +494,6 @@ static esp_err_t get_bench(httpd_req_t *r)
     cJSON_AddStringToObject(j, "ask", ASKS[b.ask]);
     cJSON_AddNumberToObject(j, "no", b.no);
     cJSON_AddNumberToObject(j, "step", b.step);
-    cJSON_AddBoolToObject(j, "two", b.two);
     cJSON_AddNumberToObject(j, "circles", b.circles);
     cJSON_AddStringToObject(j, "doing", b.doing);
     cJSON_AddStringToObject(j, "result", b.result);
