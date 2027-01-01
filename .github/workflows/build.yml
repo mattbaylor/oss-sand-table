@@ -107,6 +107,8 @@ jobs:
         run: docker compose -f oasis-lab/emulated-table/compose.yaml up --build --wait --wait-timeout 90
       - name: Sign in by the ring's code, pull the plug, break something
         run: python3 -u oasis-lab/emulated-table/test.py quick
+      - name: The same image as GitHub runs it in a codespace
+        run: python3 -u oasis-lab/emulated-table/codespace_test.py
       - name: What the table said
         if: always()
         run: docker compose -f oasis-lab/emulated-table/compose.yaml logs --tail 200

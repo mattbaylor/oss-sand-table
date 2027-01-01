@@ -3,6 +3,21 @@
 A sand table without the table: the real firmware runs on an emulated chip, and a page shows what you would see standing beside it.
 Use it to try the project before you own a table, or to try a change to the firmware before it goes near a real one.
 
+## In your browser, with one click
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/mattbaylor/oss-sand-table?devcontainer_path=.devcontainer%2Femulated-table%2Fdevcontainer.json&quickstart=1)
+
+This makes a [codespace](https://docs.github.com/en/codespaces/about-codespaces/what-are-codespaces): a computer at GitHub that belongs to your account. You need a GitHub account and nothing else. Keep the smallest machine it offers, press "Create codespace" and wait
+several minutes, while it builds everything from this source. Then the window opens by itself, or the text at the bottom gives its address if your browser holds back new windows.
+
+- **What it costs:** GitHub gives every personal account [free hours each month](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces): 120, and the smallest machine uses two of them per hour. Without a payment method on your account it simply stops there.
+  With one, GitHub may charge you beyond that, unless you set a budget of zero.
+- **Who can see it:** only you, signed in to GitHub. Leave both ports private, because the window has no sign-in of its own.
+- **Stopping it:** it stops by itself after half an hour in which nothing happens, and the button brings the same table back. While the ball is moving and the window is open it stays awake. To be rid of it, delete it on
+  [github.com/codespaces](https://github.com/codespaces); GitHub does that too after 30 days without use, unless you changed that.
+
+## On your own computer
+
 You need [Docker](https://docs.docker.com/get-started/get-docker/), 8 GB of free memory for the first build and about 20 GB of disk while it runs. From the top folder of the repository:
 
 ```bash
@@ -57,6 +72,8 @@ Ports taken? Put `WINDOW_PORT=` and `TABLE_PORT=` in front of the command, and u
 
 With the container running, `python3 oasis-lab/emulated-table/test.py` goes through it as a person would, with nothing to go by but the window: the code on the ring, the first setup,
 a drawing, a power cut. It takes the table you have for it, and leaves a new one. `test.py quick` leaves out the setup and takes a few minutes.
+
+`python3 oasis-lab/emulated-table/codespace_test.py` starts a second container that believes it is in a codespace, and tries who is let in there.
 
 ## Licenses
 

@@ -11,7 +11,7 @@ import { Track } from '@thrl/ui/track';
 import '@thrl/ui/sand-view';
 
 /** What run.py says about the table as a thing. The firmware has no part in this page. */
-interface About { on: boolean; why: string; fault: string; caught: boolean; seed: number; port: number; held: number; measures: Record<'switch' | 'play' | 'half' | 'ring' | 'arm', number> }
+interface About { on: boolean; why: string; fault: string; caught: boolean; seed: number; port: number; url: string; held: number; measures: Record<'switch' | 'play' | 'half' | 'ring' | 'arm', number> }
 interface Seen { ball: [number, number]; leds: number[] }
 const FAULTS: [string, string][] = [['', 'Nothing: a sound table'], ['jam1:300', 'The elbow motor sticks in the first circle'], ['jam1:900', 'The elbow motor sticks early on'], ['jam1:5000', 'The elbow motor sticks later'], ['jam0:4000', 'The shoulder motor sticks'], ['rev0', 'The shoulder motor turns backwards'],
   ['rev1', 'The elbow motor turns backwards'], ['swap', 'The two motors are swapped'], ['sensor0', 'The sensor is dead'], ['sensor1', 'The sensor is stuck on'], ['elbowblind', "The elbow never switches the sensor"]];
@@ -61,13 +61,13 @@ export class TableWindow extends LitElement {
   }
 
   override render() {
-    const a = this.about, off = !a?.on, table = a ? `https://${location.hostname}:${a.port}/` : '';
+    const a = this.about, off = !a?.on, table = a ? a.url || `https://${location.hostname}:${a.port}/` : '';
     return html`<header class="sun"><h1>Emulated sand table</h1>${a ? html`<a class="button" href=${table} target="sand-table" rel="noopener">Open the table's own page</a>` : nothing}</header><div class="stage"><sand-view></sand-view></div><aside>
       <p>This is the table as you would see it standing over it, with its cable at the top. The lights sit under the edge, so you see only what they do to the sand. The real firmware runs inside. Nothing here can touch a real table.</p>
       <p role="status">${this.lost ? 'Lost touch with the emulator. Trying again.' : !a ? 'Looking for the table…' : a.on ? (this.held ? `The button is held for ${this.held} more seconds.` : 'The power is on.') : 'The power is off.'}</p>
       ${a?.why ? html`<p class="bad">${a.why}</p>` : nothing}${a?.caught ? html`<p class="bad" role="alert">The elbow has folded as far as its catch. On a real table that can damage the arm. If you changed the firmware, that is what to look at.</p>` : nothing}${this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing}
       <h2>The first time</h2>
-      <ol><li>Open the table's own page. The browser warns, because the table made its certificate itself. Go on anyway.</li>
+      <ol><li>Open the table's own page.${a?.url ? '' : ' The browser warns, because the table made its certificate itself. Go on anyway.'}</li>
         <li>Count how often the sand here lights up in each color, type that as the code, and choose a password.</li>
         <li>Under Settings, Arm, start the setup. It asks what you see, and this picture is where you see it. That takes about half an hour, as on a real table.</li>
         <li>Under Drawings, add a <code>.thr</code> or <code>.thrl</code> file and play it.</li></ol>
