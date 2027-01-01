@@ -20,7 +20,7 @@
 #define GAP (2 * 360.0f / NUM_LEDS)     /* with light all around, two dark LEDs on either side of the marker make it easy to find */
 
 static SemaphoreHandle_t mu;
-static led_t want = { L_SOLID, 90, 90, 1, 0.3f, 255, 180, 90 };
+static led_t want = { L_SOLID, 90, 90, 1, 0.3f, 255, 180, 90, 0 };
 static const char *const names[] = { "off", "solid", "arc", "follow" };
 
 const char *led_mode_name(lmode_t m) { return names[m]; }
