@@ -11,6 +11,8 @@ setup_test.py <port> <case> [seed]     A run prints its seed; the same seed give
                it gets this version over WiFi, and the setup brings the ball out. Needs ready.bin
   lost-no      as recover, without the update, and the person chooses the circles as the ball is in the middle: it must find the middle with them
   lost-blind   the same with a sensor that has failed, and a person who says yes each time: five yeses, then the circles, and it ends short of the catch
+  lost-far     a good sensor, and the ball began further out: it asks on the way, goes on after a yes, and the setup ends as usual
+  lost-untapped   the same failed sensor, and nobody taps: it stops and asks by itself, a no leads to the circles, and it ends short of the catch
   lean:N       the sensor's place differs by N steps with the side the shoulder came to its mark from: 17 to 19 on the real table, and v1.0.1 stopped there.
                Three setups in a row may not move the middle. Needs ready.bin
   late:N:P     a sensor at P that lets go N steps further in from the setup's own homing on. Up to 40 steps, and never beyond 475 in all, it must find it. Further:
@@ -25,10 +27,10 @@ A sound run takes about half an hour, most faults a minute or two. test_setup.c 
 import math, os, random, shutil, sys, time
 import measures
 from table import *
-PORT, CASE = int(sys.argv[1]), sys.argv[2]; SEED = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(10**6); R = random.Random(SEED); NAME = "s-" + CASE.replace(":", "-") + (f"-{SEED}" if CASE.startswith(("sound", "blind", "slip")) else "")
+PORT, CASE = int(sys.argv[1]), sys.argv[2]; SEED = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(10**6); R = random.Random(SEED); NAME = "s-" + CASE.replace(":", "-") + (f"-{SEED}" if CASE.startswith(("sound", "blind", "slip", "lost-far")) else "")
 GOOD = CASE == "good"; ONE = 360 / 43; CATCH = measures.CATCH
 switch, play, at, half, out, ring, arm = (460, 0, 1500, 89, 1300, 308.0, 98.4) if GOOD else measures.draw(R).values()
-if CASE in ("recover", "pushed", "lost-no", "lost-blind") or CASE.startswith(("lean", "late:", "again:")): switch, play, at, half, out, ring, arm = 460, 0, 1500, 89, -324, 308.0, 98.4
+if CASE in ("recover", "pushed", "lost-no", "lost-blind", "lost-untapped", "lost-far") or CASE.startswith(("lean", "late:", "again:")): switch, play, at, half, out, ring, arm = 460, 0, 1500, 89, -324, 308.0, 98.4
 eye = 0 if GOOD else .3
 if CASE == "early": switch = R.uniform(150, 270)
 if CASE == "late": switch = R.uniform(500, 520)
@@ -66,7 +68,7 @@ def hue(t, n=1):
     with open(OUT + t.name + "trace.jsonl", "rb") as f:
         f.seek(0, 2); k = f.tell(); f.seek(max(0, k - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x and b'"late":0,' in x]
     b = bytes.fromhex(json.loads(l[-n])["bytes"]); g, r, b = max((b[i:i + 3] for i in range(0, 129, 3)), key=lambda x: max(x) - min(x)); return "white" if r == g == b else "pink" if r > b > g else "yellow" if r > g > b else "blue" if b > g > r else "green" if g > r == b else (r, g, b)
-STEPS = {"light": (1,), "together": (2, 3), "distance": (2, 3), "closer": (4,), "roll": (4,), "pair": (4, 5, 6, 7), "still": (5, 6, 7), "middle": (7,), "further": (4, 5, 7), "risk": (4,), "blind": (4,)}
+STEPS = {"light": (1,), "together": (2, 3), "distance": (2, 3), "closer": (4,), "roll": (4,), "pair": (4, 5, 6, 7), "still": (5, 6, 7), "middle": (7,), "further": (4, 5, 7), "risk": (4,), "blind": (4,), "short": (4,)}
 HUES = {"closer": ("pink",), "roll": ("pink",), "pair": ("yellow", "blue"), "still": ("green",)}
 class Watch:
     """The deepest the elbow has been, kept up while the run goes on."""
@@ -100,8 +102,8 @@ def person(t, stop_at=None, leave=None):
         elif q == "distance": say = "yes" if abs(r - seen[0]) < 3 else "no"; print(f"  {r - seen[0]:+.1f} mm")
         elif q == "closer": say = "yes" if r < seen[1] - 1 else "no"
         elif q == "roll":
-            say, to = "there", R.uniform(-10, 40) if CASE == "lost-blind" else R.gauss(0, 60) if eye else 0
-            while CASE != "taps" and b["ask"] == "roll" and b["no"] == no and last(t)["e"] > to: time.sleep(.2); b = t.call("GET", "/bench")[1]; w.look()
+            say, to = "there", R.uniform(-10, 40) if CASE == "lost-blind" else R.uniform(-60, 20) if CASE == "lost-far" else R.gauss(0, 60) if eye else 0
+            while CASE != "taps" and b["ask"] == "roll" and b["no"] == no and (last(t)["e"] > to or CASE == "lost-untapped"): time.sleep(.2); b = t.call("GET", "/bench")[1]; w.look()
             if b["ask"] != "roll" or b["no"] != no: print("  the ball stopped before the middle"); continue
             r, a = ball(t)
         elif q == "pair":
@@ -110,6 +112,7 @@ def person(t, stop_at=None, leave=None):
             was = c
             say = "same" if abs(d) < (.45 if eye else .25) else (c if d > 0 else other) + ("2" if max(r, old) >= 2 * min(r, old) else "")
         elif q in ("risk", "blind"): say = "no" if CASE == "lost-no" else "yes"
+        elif q == "short": say = "yes" if last(t)["e"] > 0 else "no"
         elif q == "further": say = "no" if CASE.startswith("no-further") else "yes"
         elif q == "still": say = "yes" if r + R.gauss(0, eye / 3) < .7 else "no"
         else: say = "yes" if r < 1 else "no"
@@ -157,11 +160,12 @@ if CASE == "pushed" or CASE.startswith("again:"):
             ck("one question before the last steps, and none when the sensor is fine", 1 <= asked.count("further") <= 3 if how != "sound" else not asked.count("further"), asked); ck("finds the middle" if how == "sound" else "ends with the reason, locked", b and ((b["result"] == "done" and abs(last(t)["e"]) < 25) if how == "sound" else ("didn't respond" in b["result"] and not b["unlocked"])), b and b["result"]); t.bad += bad
     os.remove(OUT + img); t.name = "setup " + NAME; t.result(); sys.exit(bool(t.bad))
 if CASE.startswith("lost-"):
+    if CASE == "lost-far": out = 600
     img = f"setup-{NAME}.tmp"; shutil.copy(OUT + "ready.bin", OUT + img); place(img, None)
-    with Table(PORT, NAME, 3500, IMG=img, KEEP="1", OASIS_THIN="1", OASIS_HOME=f"{at}:{half}:{out}", OASIS_TABLE=f"{switch}:{CATCH}:0", **({"OASIS_FAULT": "elbowblind"} if CASE == "lost-blind" else {})) as t:
+    with Table(PORT, NAME, 3500, IMG=img, KEEP="1", OASIS_THIN="1", OASIS_HOME=f"{at}:{half}:{out}", OASIS_TABLE=f"{switch}:{CATCH}:0", **({"OASIS_FAULT": "elbowblind"} if CASE in ("lost-blind", "lost-untapped") else {})) as t:
         ck = t.check; t.up(); t.login(); t.call("POST", "/home"); time.sleep(2); b = t.call("GET", "/bench")[1]; ck("locked, and lost", not b["unlocked"] and not b["known"] and b["ready"], b); ck("the setup brings the ball out", t.call("POST", "/bench/setup?ball=near")[0] == 200); b, asked, low = person(t)
-        ck("it asks at the tap, then before every step", (asked.count("risk"), asked.count("blind")) == ((1, 5) if CASE == "lost-blind" else (1, 0)), asked[:14]); ck("never as far as the catch", low > -CATCH and not t.catch(), round(low)); ck("then the circles", b and b["circles"] > 12, b and b["circles"])
-        if CASE == "lost-no": ck("done, in the middle", b and b["result"] == "done" and b["unlocked"] and abs(last(t)["e"]) <= 25, b and (b["result"], round(last(t)["e"], 1)))
+        ck("it asks at the tap, then before every step", (asked.count("risk"), 0 if CASE == "lost-far" and asked.count("blind") <= 5 else asked.count("blind")) == {"lost-blind": (1, 5), "lost-no": (1, 0), "lost-far": (1, 0)}.get(CASE, (0, 0)) and (CASE not in ("lost-untapped", "lost-far") or "short" in asked), asked[:14]); ck("never as far as the catch", low > -CATCH and not t.catch(), round(low)); ck("then the circles" if CASE != "lost-far" else "the short way", b and (b["circles"] > 12) == (CASE != "lost-far"), b and b["circles"])
+        if CASE in ("lost-no", "lost-far"): ck("done, in the middle", b and b["result"] == "done" and b["unlocked"] and abs(last(t)["e"]) <= 25, b and (b["result"], round(last(t)["e"], 1)))
         else: ck("and a last question before every 10 steps; then it is locked", asked.count("further") == 3 and "didn't respond" in b["result"] and not b["unlocked"], (asked.count("further"), b["result"]))
     os.remove(OUT + img); t.name = "setup " + NAME; t.result(); sys.exit(bool(t.bad))
 if CASE == "recover":
