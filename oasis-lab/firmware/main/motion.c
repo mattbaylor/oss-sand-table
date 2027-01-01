@@ -609,7 +609,7 @@ static volatile answer_t given;
 static volatile int pick;               /* the light the person chose */
 static const char *volatile doing = "";
 static volatile int circles;
-static volatile int step;               /* 1 the light, 2 an eighth, 3 the first circle, 4 smaller ones, 5 two at a time, 6 standing still, 7 past the middle */
+static volatile int step;               /* 1 the light, 2 an eighth, 3 the first circle, 4 smaller ones, 5 until the ball stands still, 6 until it just moves, 7 past the middle */
 static volatile bool as_left;           /* nothing was taken apart, so the ball may be anywhere: we know the way out */
 
 static void light_at(int led)
@@ -627,7 +627,7 @@ static void mark(int leds, uint8_t r, uint8_t g, uint8_t b)
 }
 #define PINK 255, 0, 160
 
-/* The marker's color says what to look at: pink for one circle, yellow for the first of two, blue for the second, green for no circle at all.
+/* The marker's color says what to look at: pink for one circle, yellow for the first of two, blue for the second, green for a ball that may stand still.
  * Before a new color the whole ring shows it, two seconds when the kind of question changes and one for the second circle. People who didn't
  * notice the change answered the old question. */
 static void show(ask_t what, bool second)
@@ -813,8 +813,8 @@ static const char *look_for_middle(bool *wrong)
         }
         answer_t a;
         do {
-            doing = next == F_PAIR ? "Drawing the first of two circles" : next == F_STILL ? "Turning once around the middle" : "Drawing the next circle";
-            step = f.unsure ? 4 : next == F_PAIR ? 5 : next == F_STILL ? 6 : 4;
+            doing = next == F_PAIR ? "Drawing the first of two circles" : next == F_STILL ? "Turning once, close to the middle" : "Drawing the next circle";
+            step = next != F_STILL ? 4 : f.part == P_NEAR ? 5 : 6;
             show(next == F_PAIR ? ASK_PAIR : next == F_STILL ? ASK_STILL : ASK_SIZE, false);
             err = next == F_PAIR ? circle_at(origin, f.at + f.half, f.proven) : NULL;
             if (!err && next == F_PAIR) {

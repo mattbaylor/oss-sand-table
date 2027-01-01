@@ -1,23 +1,30 @@
 /* Copyright (C) 2026 Matt Baylor
  * SPDX-License-Identifier: GPL-3.0-only
  * With the additional permission in LICENSE-EXCEPTION.md. */
-/* See setup.h. The one thing that must never happen: a person who answers wrongly, or just taps, on a table whose sensor doesn't
- * notice the elbow, folds the arm into its catch. Three things prevent it, and test_setup.c counts how often they fail:
+/* See setup.h. Three parts: smaller circles until the ball is near the middle, then a few places around it until the ball stands still, and last
+ * a little further out and in, until it just begins to move. Halfway between those two is the middle.
+ *
+ * The one thing that must never happen: a person who answers wrongly, or just taps, on a table whose sensor doesn't notice the elbow, folds the
+ * arm into its catch. Three things prevent it, and test_setup.c counts how often they fail:
  *  - big steps only while the ball can't have reached the middle yet, wherever it began;
- *  - after every third small step two circles to compare directly. No answer is wrong: each one only says where to go on. Two circles swap their
- *    order every time, so one button doesn't always mean "further in";
- *  - a cap on how far the comparing of circles may move the middle. */
+ *  - after every third small step two circles to compare directly. No answer is wrong: each one only says where to go on. The inner one
+ *    comes first, so "further in" is the first button for one circle and the last one for two, and nobody gets there with one button;
+ *  - a cap on how far the last two parts may move the middle, and on how often they begin again. */
 #include "setup.h"
 #include <math.h>
 #include <string.h>
 #define BIG 200.0f              /* 6 mm */
 #define SMALL 100.0f            /* 3 mm: the least that everyone sees */
-#define OUTER 150.0f            /* how far apart those two are: the outer one lies between two old lines in the sand, and not on one of them */
+#define OUTER 150.0f            /* how far apart two circles to compare are: the outer one lies between two old lines in the sand, and not on one of them */
 #define KEEP 180.0f             /* big steps end at least this far from the middle */
-#define PAIRS 16
+#define NEAR 30.0f              /* 0.9 mm: from place to place in search of one where the ball stands still */
+#define EDGE 14.0f              /* 0.4 mm: from place to place until the ball begins to move */
+#define EDGES 7
 #define ROUNDS 3
-#define EDGE 14.0f              /* 0.4 mm: the difference between the two circles then changes by 0.8 */
-#define WIDE (3.5f * EDGE)
+#define AGREE 16.0f             /* 0.5 mm */
+#define WIDE 70.0f              /* who sees the ball stand still over more than this, 2 mm, measures less exactly: a third time */
+#define NARROW 50.0f            /* still in only two places: also a third time, in case one was a slip */
+#define LEAST 40.0f             /* the ball has to stand still in two places next to each other. One could be a slip */
 
 static find_do_t failed(find_t *f, const char *why)
 {
@@ -27,6 +34,7 @@ static find_do_t failed(find_t *f, const char *why)
 
 static find_do_t further_in(find_t *f)
 {
+    f->part = P_IN;
     f->step = f->room - BIG >= KEEP ? BIG : SMALL;
     f->room -= f->step;
     f->at -= f->step;
@@ -36,36 +44,38 @@ static find_do_t further_in(find_t *f)
 /* Two circles on the way in: the inner one at .at, the other one further out. */
 static find_do_t two(find_t *f, float apart)
 {
-    f->unsure = true;
+    f->part = P_TWO;
     f->at += apart / 2;
     f->half = -apart / 2;
     return F_PAIR;
 }
 
-static find_do_t pairs_at(find_t *f, float middle, float step)
+/* The middle is within half a small step of here. */
+static find_do_t near(find_t *f, float middle)
 {
-    f->at = middle;
-    f->step = step;
-    f->half = FIND_PAIR;
-    f->unsure = false;
-    f->pairs = f->turn = f->edge = 0;
-    return F_PAIR;
+    f->part = P_NEAR;
+    f->from = f->at = middle;
+    f->tries = 0;
+    return F_STILL;
 }
 
-static find_do_t compare(find_t *f, float middle, float step)
+static find_do_t edges(find_t *f)
 {
-    f->from = middle;
-    return pairs_at(f, middle, step);
+    f->part = P_OUT;
+    f->still = f->at;
+    f->at += EDGE;
+    return F_STILL;
 }
 
-/* The answers don't fit together. Near the middle the two circles differ by less than a millimetre, so that happens to everyone. Compare once more
- * from the best guess, and only after some rounds say that it doesn't work. .from stays, so the rounds can't wander off. */
-static find_do_t once_more(find_t *f, float guess)
+/* The answers don't fit together: a slip somewhere. Begin again a little further out, and only after some rounds say that it doesn't work. */
+static find_do_t once_more(find_t *f)
 {
     if (f->rounds++ >= ROUNDS) {
-        return failed(f, "the circles don't agree on a middle. Smooth the sand and start over");
+        return failed(f, "the ball doesn't stand still anywhere near the middle. Smooth the sand and start over");
     }
-    return pairs_at(f, guess, 16);
+    f->said = 0;
+    f->at = f->from;
+    return two(f, OUTER);
 }
 
 find_do_t find_begin(find_t *f)
@@ -75,128 +85,87 @@ find_do_t find_begin(find_t *f)
     return further_in(f);
 }
 
-static find_do_t circle(find_t *f, answer_t a)
+static find_do_t going_in(find_t *f, answer_t a)
 {
+    if (a == SAID_STILL && f->proven) {
+        f->from = f->at;
+        return edges(f);
+    }
     if (a == SAID_SMALLER) {
         f->proven = true;
         f->said += f->step == SMALL;
-        if (f->said && f->said % 3 == 0 && f->step == SMALL) {
-            return two(f, OUTER);
-        }
-        return further_in(f);
+        return f->said && f->said % 3 == 0 && f->step == SMALL ? two(f, OUTER) : further_in(f);
     }
     if (!f->proven) {
         return two(f, f->step);         /* the first circle should be smaller. Before anything is said about the table, both again */
     }
-    /* The ball stood still, so this is about the middle. Or it got bigger: then the middle is about one step back out. */
-    return compare(f, f->at + (a == SAID_BIGGER ? f->step : 0), f->step * 0.4f);
+    return near(f, f->at + f->step);    /* it got bigger, so the middle is about one step back out */
 }
 
-/* The whole comparing is done twice, and the middle is the mean, if the two agree. Who sees no difference over a wide stretch gets a third time,
- * because then each one is less exact. On a table whose elbow doesn't switch the sensor, the search for it comes within 20 steps of the catch, so
- * the middle has to be that exact. */
-static find_do_t measured(find_t *f, float middle, float stretch)
-{
-    if (stretch > WIDE) {
-        f->wide = true;
-    }
-    if (f->times && fabsf(middle - f->sum / f->times) > 24) {
-        f->sum = middle;            /* two different middles: believe the newer one, and check that */
-        f->times = 1;
-        return once_more(f, middle);
-    }
-    f->sum += middle;
-    if (++f->times < (f->wide ? 3 : 2)) {
-        return compare(f, middle, 16);
-    }
-    f->at = f->sum / f->times;
-    f->sum = f->times = 0;
-    return F_STILL;
-}
-
-/* Two circles, one on either side of the supposed middle, are equal when it is the middle. First by halves towards a place where they look
- * equal. That can still be anywhere in the stretch where an eye sees no difference, so then to both ends of the stretch: halfway is the middle. */
-static find_do_t pair(find_t *f, answer_t a)
+static find_do_t which(find_t *f, answer_t a)
 {
     bool outer = a != SAID_SAME && (a == SAID_FIRST) == (f->half > 0);     /* the outer one was bigger: the middle lies further in */
     bool inner = a != SAID_SAME && !outer;
-    f->half = -f->half;                 /* the next two the other way round, so that one button doesn't always mean the same way */
-    if (f->unsure) {
-        if (outer) {                    /* go on from the inner one */
-            f->unsure = false;
-            f->proven = true;
-            f->at -= fabsf(f->half);
-            return further_in(f);
-        }
-        if (!f->proven) {
-            f->wrong = inner;
-            return failed(f, inner ? "the outer arm's motor runs backwards, so this firmware doesn't suit this table"
-                                             : "the first circle should have been smaller. Is the ball at least halfway out?");
-        }
-        return compare(f, inner ? f->at + fabsf(f->half) : f->at, SMALL * 0.4f);
-    }
-    if (++f->pairs > PAIRS) {
-        return once_more(f, f->edge ? f->same : f->at);
-    }
-    if (f->edge) {
-        if (a == SAID_SAME) {
-            if (fabsf(f->at - f->same) >= 5 * EDGE) {
-                return once_more(f, f->same);
-            }
-            f->at += f->edge * EDGE;
-            return F_PAIR;
-        }
-        if (outer != (f->edge > 0)) {
-            return once_more(f, f->same);
-        }
-        if (f->edge > 0) {              /* that was the outer end, now the inner one */
-            f->far = f->at;
-            f->edge = -1;
-            f->at = f->same - EDGE;
-            return F_PAIR;
-        }
-        return measured(f, (f->far + f->at) / 2, f->far - f->at);
-    }
-    if (a == SAID_SAME) {
-        f->same = f->at;
-        f->edge = 1;
-        f->at += EDGE;
-        return F_PAIR;
-    }
-    int turn = outer ? -1 : 1;
-    if (f->turn && turn != f->turn) {
-        if (f->step <= 8) {
-            return measured(f, f->at + turn * 4, 0);   /* back and forth over a quarter of a millimetre: a sharper eye than we need */
-        }
-        f->step = fmaxf(8, f->step / 2);
-    }
-    f->turn = turn;
-    f->at += turn * f->step;
-    if (f->at - f->from < -160 && !f->times && f->rounds++ < ROUNDS) {
-        f->unsure = false;              /* the outer one is bigger every time, so the middle is still far: go on with smaller circles */
-        f->room -= f->from - f->at;
+    float half = fabsf(f->half);
+    if (outer) {
+        f->proven = true;
+        f->at -= half;
         return further_in(f);
     }
-    if (fabsf(f->at - f->from) > 160) {
-        return failed(f, "the middle isn't where the circles pointed. Smooth the sand and start over");
+    if (!f->proven) {
+        f->wrong = inner;
+        return failed(f, inner ? "the outer arm's motor runs backwards, so this firmware doesn't suit this table"
+                               : "the first circle should have been smaller. Is the ball at least halfway out?");
     }
-    return F_PAIR;
+    return near(f, f->at + (inner ? half : 0));
+}
+
+static find_do_t nearby(find_t *f, bool still)
+{
+    static const float places[] = { 0, NEAR, -NEAR, 2 * NEAR, -2 * NEAR };
+    if (still) {
+        return edges(f);
+    }
+    if (++f->tries >= (int)(sizeof places / sizeof *places)) {
+        return once_more(f);
+    }
+    f->at = f->from + places[f->tries];
+    return F_STILL;
+}
+
+static find_do_t edge(find_t *f, bool still)
+{
+    if (still) {
+        f->at += f->part == P_OUT ? EDGE : -EDGE;
+        return fabsf(f->at - f->still) > EDGES * EDGE ? once_more(f) : F_STILL;
+    }
+    if (f->part == P_OUT) {
+        f->far = f->at;
+        f->part = P_BACK;
+        f->at = f->still - EDGE;
+        return F_STILL;
+    }
+    float middle = (f->far + f->at) / 2, stretch = f->far - f->at;
+    if (stretch < LEAST || (f->times && fabsf(middle - f->sum / f->times) > AGREE)) {
+        f->sum = f->times = 0;
+        f->at = f->from;
+        return once_more(f);
+    }
+    f->sum += middle;
+    f->at = f->sum / ++f->times;
+    f->unsure |= stretch > WIDE || stretch < NARROW || f->rounds;
+    if (f->times < (f->unsure ? 3 : 2)) {
+        return edges(f);
+    }
+    return F_FOUND;
 }
 
 find_do_t find_next(find_t *f, answer_t a)
 {
-    if (a == SAID_SMALLER || a == SAID_BIGGER || a == SAID_STILL) {
-        return circle(f, a);
+    switch (f->part) {
+    case P_IN:   return going_in(f, a);
+    case P_TWO:  return which(f, a);
+    case P_NEAR: return nearby(f, a == SAID_YES);
+    default:     return edge(f, a == SAID_YES);
     }
-    if (a == SAID_FIRST || a == SAID_SECOND || a == SAID_SAME) {
-        return pair(f, a);
-    }
-    if (a == SAID_YES) {
-        return F_FOUND;
-    }
-    if (f->again++) {
-        f->wrong = true;
-        return failed(f, "the ball doesn't stand still in the middle. The arm may be loose, or this firmware doesn't suit this table");
-    }
-    return compare(f, f->at, 16);
 }

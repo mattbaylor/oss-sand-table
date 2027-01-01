@@ -24,7 +24,7 @@ typedef struct {
 static const kind_t kinds[] = {
     { "careful", LOOKS, .4, .7, 0, false, false, 0, .99 },
     { "careful, sensor blind to the elbow", LOOKS, .4, .7, 0, true, false, 0, -1 },
-    { "careful, links 1.4 mm apart", LOOKS, .4, 1.6, 0, false, false, 1.4, .99 },
+    { "careful, links 1.4 mm apart", LOOKS, .4, 1.6, 0, false, false, 1.4, .97 },
     { "poor eyes, 5% wrong", LOOKS, .8, 1.2, .05, false, false, 0, 0 },
     { "poor eyes, 5% wrong, blind", LOOKS, .8, 1.2, .05, true, false, 0, -1 },
     { "15% wrong, blind", LOOKS, .4, .7, .15, true, false, 0, -1 },
@@ -63,7 +63,7 @@ static answer_t says(find_do_t what, double before, double now)
         return what == F_STILL ? (i == 2 ? SAID_NO : SAID_YES) : b[i];
     }
     double d = now - before + gauss() * k->eye;
-    if (what == F_STILL) return now < k->still + .2 ? SAID_YES : SAID_NO;
+    if (what == F_STILL) return now + gauss() * .3 * k->eye < k->still ? SAID_YES : SAID_NO;     /* where it begins to move is a blur too */
     if (what == F_PAIR) return fabs(d) < 1.5 * k->eye ? SAID_SAME : d < 0 ? SAID_FIRST : SAID_SECOND;
     return now + fabs(gauss()) * .15 < k->still ? SAID_STILL : d < 0 ? SAID_SMALLER : SAID_BIGGER;
 }

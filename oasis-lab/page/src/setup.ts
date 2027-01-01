@@ -15,7 +15,7 @@ const QUESTIONS: Record<string, Question> = {
   together: { title: 'Did the light stay with the ball?', help: 'Both should have gone round in the same direction, by the same amount. The light may be one place off.', answers: yesNo('Yes, together', 'No') },
   distance: { title: 'Is the ball as far from the edge as before?', help: 'The line it drew should follow the ring. It should not come closer to the middle or go further out.', answers: yesNo('Yes, the same', 'No') },
   size: { title: 'How big was that circle?', help: 'Compare it with the one the ball drew before it.', answers: [['smaller', 'Smaller'], ['still', 'The ball only turned in place'], ['bigger', 'Bigger']], again: true },
-  pair: { title: 'Which of the last two circles was bigger?', help: 'Compare the two with each other, not with the ones before. The first had a yellow light, the second a blue one. When the middle is close they look alike, and then "the same" is the right answer.', answers: [['first', 'The first, yellow'], ['same', 'They look the same'], ['second', 'The second, blue']], again: true },
+  pair: { title: 'Which of the last two circles was bigger?', help: 'Compare the two with each other, not with the ones before. The first had a yellow light, the second a blue one. If you see no difference, they look the same.', answers: [['first', 'The first, yellow'], ['same', 'They look the same'], ['second', 'The second, blue']], again: true },
   still: { title: 'Did the ball stay in one place?', help: 'It may turn, but it should not draw a circle you can see.', answers: yesNo('Yes, it stayed', 'No, it drew a circle'), again: true },
   middle: { title: 'Is the ball in the middle, and did it stay there?', help: 'This is where every drawing will count from.', answers: yesNo('Yes', 'No') },
 };
@@ -26,10 +26,12 @@ const STEPS: Step[] = [
   { name: 'A short move', look: 'The ball goes an eighth of the way round. The light should stay with it.' },
   { name: 'The first circle', look: 'In two halves. The ball should keep its distance, and the light should stay with it.' },
   { name: 'One circle at a time', look: 'With a pink light. Compare each circle with the one before it.', drawing: svg`<circle cx="32" cy="32" r="25" stroke="#ff5cc8" stroke-dasharray="4 5"/><circle cx="32" cy="32" r="16" stroke="#ff5cc8"/>` },
-  { name: 'Two circles at a time', look: 'First one with a yellow light, then one with a blue light. Compare those two.', drawing: svg`<circle cx="17" cy="32" r="13" stroke="#ffaa00"/><circle cx="47" cy="32" r="13" stroke="#4d9dff"/>` },
-  { name: 'No circle at all', look: 'The light is green. The ball should turn in one place.', drawing: svg`<circle cx="32" cy="32" r="7" stroke="#3ddc68" fill="#3ddc68"/>` },
+  { name: 'Until the ball stands still', look: 'With a green light. The ball tries a few places close to the middle.', drawing: svg`<circle cx="32" cy="32" r="7" stroke="#3ddc68" fill="#3ddc68"/>` },
+  { name: 'Until it just moves', look: 'A little further out, then a little further in. The middle is halfway.', drawing: svg`<circle cx="32" cy="32" r="7" stroke="#3ddc68" fill="#3ddc68"/><path d="M14 32H4m46 0h10" stroke="#3ddc68"/>` },
   { name: 'Past the middle and back', look: 'The ball goes about 12 mm past the middle and comes back. Then the table checks itself.' },
 ];
+/** Now and then in the step with one circle at a time. */
+const TWO = { look: 'Now two to compare. First one with a yellow light, then one with a blue light. Compare those two.', drawing: svg`<circle cx="17" cy="32" r="13" stroke="#ffaa00"/><circle cx="47" cy="32" r="13" stroke="#4d9dff"/>` };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** The first setup: the ball draws smaller and smaller circles, and the person says what they see. */
@@ -85,9 +87,8 @@ export class ArmSetup extends LitElement {
   /** The steps: a check on what is done, and for the one that runs, what to look at. It says so already while the ball draws. */
   private steps(b: Bench) {
     if (b.step !== this.step) { this.moved = this.step > 0 && b.step > 0; this.step = b.step; }
-    const again: Step = { ...STEPS[4], look: `Now two to compare. ${STEPS[4].look}` };     /* now and then in step 4 */
     return html`<p class="heard" role="status">${this.moved && b.step > 1 ? `Step ${b.step - 1} is done. ` : ''}Step ${b.step} of ${STEPS.length}: ${STEPS[b.step - 1]?.name}</p>
-      <ol class="steps">${STEPS.map((s, i) => { const n = i + 1, state = n < b.step ? 'done' : n === b.step ? 'now' : 'later', { look, drawing } = n === 4 && b.two ? again : s;
+      <ol class="steps">${STEPS.map((s, i) => { const n = i + 1, state = n < b.step ? 'done' : n === b.step ? 'now' : 'later', { look, drawing } = n === 4 && b.two ? TWO : s;
         return keyed(`${n}${state}`, html`<li class="${state} ${this.moved && (n === b.step || n === b.step - 1) ? 'changed' : ''}" aria-current=${state === 'now' ? 'step' : 'false'}>
           ${state === 'done' ? html`<svg class="check" viewBox="0 0 24 24" role="img" aria-label="Done"><path d="M4 13l5.5 5.5L20 6"/></svg>` : html`<span class="number">${n}</span>`}
           <div><strong>${s.name}</strong>${state === 'now' ? html`<p>${look}</p>` : nothing}</div>${state === 'now' && drawing ? html`<svg class="look" viewBox="0 0 64 64" aria-hidden="true">${drawing}</svg>` : nothing}</li>`); })}</ol>`;

@@ -51,7 +51,7 @@ def hue(t, n=1):
     with open(OUT + t.name + "trace.jsonl", "rb") as f:
         f.seek(0, 2); k = f.tell(); f.seek(max(0, k - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x]
     b = bytes.fromhex(json.loads(l[-n])["bytes"]); g, r, b = max((b[i:i + 3] for i in range(0, 129, 3)), key=lambda x: max(x) - min(x)); return "white" if r == g == b else "pink" if r > b > g else "yellow" if r > g > b else "blue" if b > g > r else "green" if g > r == b else (r, g, b)
-STEPS = {"light": (1,), "together": (2, 3), "distance": (2, 3), "size": (4,), "pair": (4, 5), "still": (6,), "middle": (7,)}
+STEPS = {"light": (1,), "together": (2, 3), "distance": (2, 3), "size": (4,), "pair": (4,), "still": (5, 6), "middle": (7,)}
 HUES = {"size": "pink", "pair": "blue", "still": "green"}
 class Watch:
     """The deepest the elbow has been, kept up while the run goes on."""
@@ -83,6 +83,7 @@ def person(t, stop_at=None):
         elif q == "distance": say = "yes" if abs(r - seen[0]) < 3 else "no"; print(f"  {r - seen[0]:+.1f} mm")
         elif q == "size": d = r - seen[1] + R.gauss(0, eye); say = "still" if r < .7 else "smaller" if d < 0 else "bigger"
         elif q == "pair": d = r - first(t) + R.gauss(0, eye); say = "same" if abs(d) < (.45 if eye else .25) else "first" if d < 0 else "second"
+        elif q == "still": say = "yes" if r + R.gauss(0, eye / 3) < .7 else "no"
         else: say = "yes" if r < 1 else "no"
         if slip and asked.count("size") == 2: slip = False; say = "bigger"; print("  a slip")
         if CASE == "taps": say = {"size": "smaller", "pair": "first"}.get(q, "yes")
