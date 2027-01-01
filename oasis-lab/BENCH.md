@@ -48,14 +48,19 @@ until the first setup has been done again. `lowest()` and `refuse()` in `motion.
 | The firmware knows where the elbow is | It doesn't, so homing has only the sensor |
 |---|---|
 | After any homing since the power came on | The first homing after this version is installed |
-| At the end of the first setup, when a person has found the middle | After a power cut while the arm was moving |
-| After a power cut at rest: the place is saved two seconds after the arm stops, and wiped before it moves again | After a fault, or a run faster than 15 mm/s, because the elbow may have slipped |
+| At the end of the first setup, when a person has found the middle | After a fault, or when the elbow was stopped by force. Then nothing moves: the arm is locked until the setup is done again |
+| After a power cut at rest, also in a rest within a drawing: the place is saved two seconds after the arm stops, and wiped before it moves again | |
+| After a power cut while it moves: the place is written down every 16 steps (`place.c`), and homing counts its limit from there | |
+| After a run faster than 15 mm/s. The elbow may have slipped a little, so the next homing counts anew | |
 
 **When it knows where the arm is, homing brings the ball out to 19 mm first** and then turns the shoulder the short way to its mark. That leaves a short line in the sand. It is there because a motor that
 sticks while the shoulder turns makes the elbow fold: from the middle that could reach the catch, from 19 mm out it can't (`to_mark()` in `motion.c`). If the mark isn't there, it stops and says that the arm isn't
-where it was left. Starting again then searches a whole turn.
+where it was left. The arm is then locked, and the setup finds everything anew.
 
-If someone turns only the elbow by hand while the power is off, the saved place is wrong. Turned outwards, homing stops early and locks the arm for nothing: do the first setup again.
+**Until 2026-12-31** homing after a power cut in the middle of a drawing went inwards by half a turn at most, with only the sensor to stop it. From the rim, at the widest reach, that is too short: a real table stopped there, with
+the ball 10 mm past the middle. From anywhere else a failed sensor would have let it fold into the catch. `home_test.py cut` tries both.
+
+If something pushes the elbow while the power is off, the saved place is wrong. Turned outwards, homing stops early and locks the arm for nothing: do the first setup again.
 Turned inwards, the limit comes later than it should, and the sensor has to do its work.
 
 **Two inputs nobody has explained.** GPIO 5 and 11 look like inputs in the original firmware. They could be a sensor at the elbow, the motor drivers' fault lines, or nothing. `GET /bench` shows under `inputs` how often each was high
@@ -88,7 +93,8 @@ only the ball. Keep a hand near the plug.
 
 ## C. The first setup, judged from the ball
 **Before flashing**, let stock draw something and stop it when the ball is **about halfway out, or further**.
-Then make the fresh backup (A7) and flash without cutting the power, because stock may home when it starts. If the ball is nearer to the middle, don't begin.
+Then make the fresh backup (A7) and flash without cutting the power, because stock may home when it starts. If the ball is nearer to the middle, don't begin: on a table that was never set up, the firmware doesn't know yet which way is out. Put stock back and let
+it draw again. Nobody has to open the table. Once a table has been set up, the page offers to bring the ball out: 2,200 steps outwards, which is safe from the sensor's place past the middle on, and doesn't need the sensor.
 
 Smooth the sand, open Settings, Arm, "Set up the arm", and answer what the page asks. The page lists these seven steps and checks them off. Nothing moves until you answer. Allow half an hour, and stay with the table.
 

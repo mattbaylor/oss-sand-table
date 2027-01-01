@@ -4,6 +4,7 @@
 /* Web page and API, over HTTPS only. For the local network; never expose it beyond that.
  * Everything but the page and sign-in needs the owner's session or a program's key. */
 #include "oasis.h"
+#include "place.h"
 #include <dirent.h>
 #include <math.h>
 #include <stdio.h>
@@ -15,6 +16,7 @@
 #include "cJSON.h"
 #include "esp_heap_caps.h"
 #include "esp_http_server.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_app_desc.h"
 #include "esp_app_format.h"
@@ -45,6 +47,20 @@ const char *api_state(mstate_t s)
     return st[s];
 }
 
+/* Why the table last started, so that nobody has to guess after an arm was found unhomed. */
+static const char *why_started(void)
+{
+    switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "power on";        /* also when a program on the USB port resets the chip */
+    case ESP_RST_BROWNOUT: return "power too low";
+    case ESP_RST_SW: return "restarted by itself";
+    case ESP_RST_PANIC: return "crash";
+    case ESP_RST_INT_WDT: case ESP_RST_TASK_WDT: case ESP_RST_WDT: return "hung";
+    case ESP_RST_USB: return "usb";
+    default: return "other";
+    }
+}
+
 void api_status(char *b, size_t size)
 {
     mstatus_t m = motion_status();
@@ -54,10 +70,10 @@ void api_status(char *b, size_t size)
     snprintf(b, size, "{\"state\":\"%s\",\"fault\":\"%s\",\"playing\":\"%s\",\"progress\":%.4f,\"point\":%.3f,\"resting\":%s,\"note\":\"%s\","
              "\"theta\":%.4f,\"rho\":%.4f,\"speed\":%.1f,\"reach\":%.1f,\"led\":{\"mode\":\"%s\",\"dir\":%.1f,\"width\":%.1f,"
              "\"falloff\":%.2f,\"bright\":%.2f,\"color\":\"#%02x%02x%02x\",\"dim\":%.2f,\"on\":%s},"
-             "\"list\":{\"name\":\"%s\",\"doing\":\"%s\",\"at\":%d,\"count\":%d,\"next\":\"%s\",\"wait_s\":%d},\"time\":%lld,\"heap_low\":%u,\"heap\":%u}", api_state(m.state), m.fault ? m.fault : "",
+             "\"started\":\"%s\",\"up\":%lld,\"list\":{\"name\":\"%s\",\"doing\":\"%s\",\"at\":%d,\"count\":%d,\"next\":\"%s\",\"wait_s\":%d},\"time\":%lld,\"heap_low\":%u,\"heap\":%u}", api_state(m.state), m.fault ? m.fault : "",
              p.name, p.progress, p.place, m.resting ? "true" : "false", p.note, m.theta, m.rho, m.speed, kin_reach * 100, led_from_pattern() ? "pattern" : led_mode_name(l.mode),
              l.dir, l.width, l.falloff, l.bright, l.r, l.g, l.b, led_dimmer(), led_lit() ? "true" : "false",
-             q.name, q.doing, q.at, q.count, q.next, q.wait_s,
+             why_started(), esp_timer_get_time() / 1000000, q.name, q.doing, q.at, q.count, q.next, q.wait_s,
              time(NULL) > 1767225600 ? (long long)time(NULL) : 0,         /* 0 until the clock is set */
              (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)esp_get_free_heap_size());
 }
@@ -489,6 +505,7 @@ static esp_err_t get_bench(httpd_req_t *r)
     cJSON_AddBoolToObject(j, "sensor", b.sensor);
     cJSON_AddBoolToObject(j, "button", b.button);
     cJSON_AddBoolToObject(j, "known", b.known);
+    cJSON_AddNumberToObject(j, "place_us", place_us);
     cJSON_AddNumberToObject(j, "let_go", b.let_go);      /* how far past folded the sensor let go, in steps; 0 = not homed yet */
     cJSON_AddNumberToObject(j, "fold", b.fold);
     cJSON_AddStringToObject(j, "ask", ASKS[b.ask]);
@@ -528,13 +545,16 @@ static esp_err_t post_bench(httpd_req_t *r)
     char m[8], s[8];
     const char *c = r->uri + strlen("/bench/");
     if (!strncmp(c, "setup?", 6)) {
-        if (!query(r, "ball", s, sizeof s) || (strcmp(s, "left") && strcmp(s, "out"))) {
-            return fail(r, "400 Bad Request", "ball=out (at least halfway out) or ball=left (as the table left it) is required");
+        if (!query(r, "ball", s, sizeof s) || (strcmp(s, "left") && strcmp(s, "out") && strcmp(s, "near"))) {
+            return fail(r, "400 Bad Request", "ball=out (at least halfway out), near (closer in) or left (as the table left it) is required");
         }
         if (!strcmp(s, "left") && !motion_known()) {
             return fail(r, "409 Conflict", "the table doesn't know where the arm is. The ball has to be at least halfway out");
         }
-        return motion_setup(*s == 'l') ? ok(r) : fail(r, "409 Conflict", "the arm is busy");
+        if (*s == 'n' && !motion_bench().ready) {
+            return fail(r, "409 Conflict", "this table was never set up, so it doesn't know which way is out. The ball has to be at least halfway out");
+        }
+        return motion_setup(*s == 'l' ? BALL_LEFT : *s == 'n' ? BALL_NEAR : BALL_OUT) ? ok(r) : fail(r, "409 Conflict", "the arm is busy");
     }
     if (!strncmp(c, "light?", 6)) {
         char *e;

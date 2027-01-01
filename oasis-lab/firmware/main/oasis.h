@@ -100,7 +100,8 @@ typedef struct {
 bench_t motion_bench(void);
 int motion_input(int i, uint32_t n[3], float (*at)[3]);        /* the two unknown inputs: see motion.c */
 bool motion_known(void);
-bool motion_setup(bool as_left);                /* false: the ball is at least halfway out. true: nothing was taken apart, and it is where we left it */
+typedef enum { BALL_OUT, BALL_LEFT, BALL_NEAR } ball_t;      /* at least halfway out; where the table left it, and nothing was taken apart; closer in, on a table that was set up before */
+bool motion_setup(ball_t ball);
 bool motion_light(int led);                     /* first question only: light this LED instead */
 bool motion_answer(int no, answer_t a);         /* false when it doesn't fit the question, or that one was answered already */
 bool motion_scan(void);                         /* unlocked only: map where the home sensor is on, about seven minutes */

@@ -1,9 +1,10 @@
 # Copyright (C) 2026 Matt Baylor
 # SPDX-License-Identifier: GPL-3.0-only
 """The sensor scan: the map it makes of the emulated sensor, how far the elbow goes, and Stop.   scan_test.py [port]"""
-import sys, time
+import shutil, sys, time
 from table import *
-t = Table(int((sys.argv + ["8184"])[1]), "scan", 560, IMG=os.environ.get("IMG", "ready.bin"), OASIS_HOME="1500:89:300"); ck = t.check
+shutil.copy(OUT + os.environ.get("IMG", "ready.bin"), OUT + "scan.bin"); place("scan.bin", 300)
+t = Table(int((sys.argv + ["8184"])[1]), "scan", 560, IMG="scan.bin", OASIS_HOME="1500:89:300"); ck = t.check
 with t:
     t.up(); t.login(); ck("starts", t.call("POST", "/bench/scan")[0] == 200); time.sleep(1); t.call("PUT", "/files/a.thr", b"0 0\n1 .5\n"); ck("nothing else meanwhile", [t.call("POST", p)[0] for p in ("/play?file=a.thr", "/home", "/bench/scan")] == [409] * 3)
     b = t.wait("/bench", lambda b: not b["busy"], 480); m = b["map"]; A = [r for r in m if r[1] == 9999]; B = [r for r in m if r[0] == 9999]; print(m)

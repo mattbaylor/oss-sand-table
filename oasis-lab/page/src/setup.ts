@@ -46,7 +46,7 @@ export class ArmSetup extends LitElement {
   /** an answer is on its way */
   @state() private sending = false;
   @state() private led = 0;
-  /** the arm was opened, or its ball was moved by hand */
+  /** the arm was repaired, or something pushed it */
   @state() private touched = false;
   private shown = -1;
   /** the step on the screen, and whether it changed while the page was open */
@@ -108,9 +108,9 @@ export class ArmSetup extends LitElement {
     const left = b.known && !this.touched;
     return html`<p>Do this once on a new table, after a repair, or when drawings are no longer centered. ${b.quick ? 'The ball rolls past the middle until the sensor responds, comes back, and turns in the middle. You say whether it stays there. It takes about five minutes.' : 'The ball rolls to the middle and draws about 24 circles, and you say what you see. It takes about half an hour.'} Nothing moves until you answer, and Stop always works.</p>
       <p>Smooth the sand first, and stay with the table.</p>
-      ${b.known ? html`<label class="check"><input type="checkbox" .checked=${this.touched} @change=${(e: Event) => { this.touched = (e.target as HTMLInputElement).checked; }}> The arm was taken apart or turned by hand since it last moved</label>` : nothing}
-      <p>${left ? 'The table brings the ball out by itself.' : html`<strong>The ball has to be at least halfway out from the middle.</strong> If it is closer in, don't start: with the table off and open, turn the outer arm until the ball is out there.`}</p>
-      <button id="begin" class="main" ?disabled=${this.sending} @click=${() => this.send(`/bench/setup?ball=${left ? 'left' : 'out'}`)}>${left ? 'Start' : 'It is at least halfway out. Start'}</button>`;
+      ${b.known ? html`<label class="check"><input type="checkbox" .checked=${this.touched} @change=${(e: Event) => { this.touched = (e.target as HTMLInputElement).checked; }}> The arm was repaired or pushed out of place since it last moved</label>` : nothing}
+      <p>${left ? 'The table brings the ball out by itself.' : html`<strong>The ball has to be at least halfway out from the middle.</strong> ${b.ready ? 'If it is closer in, the table can bring it out first. It rolls outwards then. If it rolls towards the middle instead, press Stop.' : 'If it is closer in, don\'t start: this firmware can\'t tell yet which way is out on your table. Put the table\'s own firmware back, let a drawing leave the ball near the rim, and install this one again.'}`}</p>
+      <button id="begin" class="main" ?disabled=${this.sending} @click=${() => this.send(`/bench/setup?ball=${left ? 'left' : 'out'}`)}>${left ? 'Start' : 'It is at least halfway out. Start'}</button>${left || !b.ready ? nothing : html` <button id="begin-near" ?disabled=${this.sending} @click=${() => this.send('/bench/setup?ball=near')}>It is closer in. Bring it out and start</button>`}`;
   }
   override render() {
     const b = this.bench;

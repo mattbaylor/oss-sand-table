@@ -138,7 +138,7 @@ with Table(PORT, NAME, 3500, IMG=img, KEEP="1", **env) as t:
     elif CASE == "taps": ck("tapping gets nowhere", b["result"] != "done" and not b["unlocked"], b["result"])
     else:
         s = t.call("GET", "/status")[1]; ck("it refuses this table, and says so", "this table" in b["result"] and not b["unlocked"] and s["fault"] == b["result"], b["result"]); ck("and stays locked", [t.call("POST", p)[0] for p in ("/bench/unlock", "/home")] == [409, 409])
-if GOOD and not t.bad: os.replace(OUT + img, OUT + "ready.bin")
+if GOOD and not t.bad: place(img, 2000); os.replace(OUT + img, OUT + "ready.bin")        # where the emulated arm stands when a test names no place
 else: os.remove(OUT + img)
 if not t.bad and not os.environ.get("KEEP_TRACE"): os.remove(OUT + t.name + "trace.jsonl")
 t.name = "setup " + NAME; t.result(); sys.exit(bool(t.bad))
