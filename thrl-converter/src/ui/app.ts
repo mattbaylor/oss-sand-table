@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Matt Baylor
 // SPDX-License-Identifier: GPL-3.0-only
 import { css, html, LitElement, nothing, svg } from 'lit';
-import { customElement, property, query, state } from 'lit/decorators.js';
+import { customElement, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { atSetting, CUSTOM, STOCK, type ArmReport, type Machine, type Spot } from '../core/arm';
 import { alter, angles, clear, copy, count, frames, lightAt, MAX_LEDS, OASIS_MINI, nearest, paste, picks, put, relayout, remove, Ruler, SAME, slide, thin, valueAt, type Channel, type Clip, type Light, type Picked, type Ring, type Value } from '../core/light';
@@ -20,6 +20,10 @@ import './light-panel';
 import './light-timeline';
 import './tag-field';
 import type { TagField } from './tag-field';
+import { LISTED } from '../core/share';
+
+/** The editor on a table may read the tags in use. The one on the website may not ask for anything (vite.config.ts). */
+const TAGS_FROM = import.meta.env.MODE === 'live' ? LISTED : '';
 
 type Tab = 'arm' | 'light' | 'save';
 const time = (s: number) => { s = Math.round(s); return s < 90 ? `${s} s` : s < 600 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : s < 3570 ? `${Math.round(s / 60)} min` : `${Math.floor(Math.round(s / 60) / 60)} h ${Math.round(s / 60) % 60} min`; };
@@ -33,8 +37,6 @@ const SPOTS: Record<Spot['kind'], [one: string, more: string]> = {
 
 @customElement('thrl-app')
 export class ThrlApp extends LitElement {
-  /** where the tags in use are listed; empty where the page may not ask for anything */
-  @property() tagsFrom = '';
   @state() private doc?: Doc;
   @state() private trial?: Fix;
   @state() private tab: Tab = 'arm';
@@ -435,7 +437,7 @@ export class ThrlApp extends LitElement {
   private saveTab() {
     const d = this.doc!, a = this.all, f = this.file, n = frames(d.light), names: Record<(typeof INFO)[number], string> = { title: 'Title', by: 'By', about: 'About', license: 'License', warning: 'Warning', tags: 'Tags' };
     const set = (k: keyof Info, v: string) => this.change({ ...d, info: { ...d.info, [k]: v } }, k);
-    return html`<h2>About this drawing</h2><div class="grid">${INFO.map((k) => k === 'tags' ? html`<span>${names[k]}</span><tag-field quiet .value=${d.info[k] ?? ''} .from=${this.tagsFrom} @change=${(e: Event) => set(k, (e.target as TagField).value)}></tag-field>` : html`<label for=${k}>${names[k]}</label><input id=${k} type="text" maxlength="180" .value=${d.info[k] ?? ''} placeholder=${k === 'license' ? 'such as CC-BY-4.0' : k === 'warning' ? 'such as fast flashing light' : ''} @input=${(e: Event) => set(k, (e.target as HTMLInputElement).value)}>`)}</div><p class="dim"><small>The warning is optional. If something in the drawing could bother somebody, such as fast flashing light, a few words here might help them. It never changes how the drawing plays. Tags are words to find the drawing by. Pick ones already in use where they fit, so that drawings of a kind are found together.</small></p>
+    return html`<h2>About this drawing</h2><div class="grid">${INFO.map((k) => k === 'tags' ? html`<span>${names[k]}</span><tag-field quiet .value=${d.info[k] ?? ''} .from=${TAGS_FROM} @change=${(e: Event) => set(k, (e.target as TagField).value)}></tag-field>` : html`<label for=${k}>${names[k]}</label><input id=${k} type="text" maxlength="180" .value=${d.info[k] ?? ''} placeholder=${k === 'license' ? 'such as CC-BY-4.0' : k === 'warning' ? 'such as fast flashing light' : ''} @input=${(e: Event) => set(k, (e.target as HTMLInputElement).value)}>`)}</div><p class="dim"><small>The warning is optional. If something in the drawing could bother somebody, such as fast flashing light, a few words here might help them. It never changes how the drawing plays. Tags are words to find the drawing by. Pick ones already in use where they fit, so that drawings of a kind are found together.</small></p>
       <h2>Save</h2><div class="stack">${f.problems.length ? html`<div class="card bad"><p>This can't be saved as .thrl:</p>${f.problems.slice(0, 5).map((p) => html`<p>${p}</p>`)}</div>` : nothing}
         <button class="main" ?disabled=${f.problems.length > 0} @click=${() => this.save('thrl')}>Save .thrl</button><p class="dim">${f.rows ? html`The line and its light, for a table that reads THRL: ${n.toLocaleString()} keyframes in ${f.rows.toLocaleString()} light rows, ${f.bytes < 1e6 ? `${Math.ceil(f.bytes / 1e3)} kB` : `${(f.bytes / 1e6).toFixed(1)} MB`}. It opens here again too.` : 'The line. It has no light yet, so the table keeps the light it has.'}${d.cues.size ? html` <span class="bad">Ball speeds and rests set on this page are left out of a .thrl file. Save the project to keep them.</span>` : ''}</p>
         <button @click=${() => this.save('json')}>Save project</button><p class="dim">Everything as it is here, to carry on later. ${this.unsaved ? 'Your light is not saved yet.' : ''}</p>

@@ -61,12 +61,12 @@ Give `chosen`, a set of LED numbers, to show the ring as well, where people choo
 
 `sand-wait.ts`, `<sand-wait>`: a ball drawing in a small dish of sand, for while something is being read. It is a picture only, so say in words beside it what is going on. It stands still for who asked for less motion. A `<drawing-card waiting>` shows it until there is a picture.
 
-`tag-field.ts`, `<tag-field>`: the tags of a drawing, one at a time, with the ones the directory already has offered first. `value` is the text of a `tags` line, and `change` says that it changed. Give `from`, the address of the directory's list, where the page may ask for it. `src/core/tags.ts` decides what to offer.
-
 `sand-picture.ts`, `pictureOf(track)`: the picture for a card, as a webp. Feed it the track that `points(text)` or `know()` gives.
 
 `shelf.ts`: keeps what was read and drawn in the browser (`recall`, `know`, `keep`, `forget`), so each file is fetched once.
 `src/core/drawing.ts` has the rest, and needs no browser: `words` and `points` of a file, `matches` for a search, `nice` and `titles` for names, `secondsLeft` and `runTime` for how long it takes.
+
+`tag-field.ts`, `<tag-field>`: the tags of a drawing, one at a time, with the ones the directory already has offered first. `value` is the text of a `tags` line, and `change` says that it changed. Give `from`, the address of the directory's list, where the page may ask for it. `src/core/tags.ts` decides what to offer.
 
 ## Live version
 
