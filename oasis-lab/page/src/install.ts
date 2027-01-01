@@ -79,7 +79,7 @@ export class NewVersion extends LitElement {
     return html`<section class=${e && !e.good ? 'bad' : ''}><div class="head">${e ? e.good ? html`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="var(--done)"/><path d="M6 12.5l4 4L18 8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>` : nothing : html`<sand-wait></sand-wait>`}
         <div><h1 tabindex="-1">${title}</h1><p>${e ? e.text : this.stage < 3 ? html`<strong>Don't unplug the table.</strong> This takes about a minute.` : 'Almost there.'}</p></div></div>
       <p class="heard" role="status">${e ? `${e.title}. ${e.text}` : `Step ${this.stage + 1} of ${STAGES.length}: ${STAGES[this.stage]}`}</p>
-      ${e ? html`<button class="main" @click=${() => { if (e.good) location.reload(); else this.dispatchEvent(new Event('closed')); }}>${e.good ? 'Open the table\'s page' : 'Back to Settings'}</button>`
+      ${e ? html`<button class="main" @click=${() => { if (e.good) { history.replaceState(null, '', '/'); location.reload(); } else this.dispatchEvent(new Event('closed')); }}>${e.good ? 'Open the table\'s page' : 'Back to Settings'}</button>`
         : html`<ol>${STAGES.map((name, i) => html`<li class=${i < this.stage ? 'done' : i === this.stage ? 'now' : ''} aria-current=${i === this.stage ? 'step' : nothing}><i aria-hidden="true">${i < this.stage ? '✓' : i + 1}</i><div>${name}${i === this.stage ? this.note(i) : nothing}</div></li>`)}</ol>`}</section>`;
   }
 }
