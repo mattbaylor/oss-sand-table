@@ -808,10 +808,17 @@ static const char *sense(float origin, find_t *f)
 {
     search_low = elbow() - STEPS_REV / 2;
     int r = jog(1, -STEPS_REV / 2, 2 * ROLL, 0);
+    const char *err = r == 1 ? NULL : "the sensor didn't respond where it should. It may not be working, and going further could damage the table, so this firmware doesn't suit this table";
+    if (!err) {         /* back out to where it comes on again, because fold counts from there, and then clear of that edge: elbow_to() takes an off for a mistake */
+        err = jog(1, 100, SEEK_SLOW, 1) == 1 ? NULL : "the elbow lost its mark";
+        f->at = elbow() - origin;
+        if (!err && jog(1, MARGIN, SEEK, -1)) {
+            err = STOPPED;
+        }
+    }
     went = elbow() - origin;
     limited = false;
-    f->at = went;
-    return want_stop ? STOPPED : r == 1 ? NULL : "the sensor didn't respond where it should. It may not be working, and going further could damage the table, so this firmware doesn't suit this table";
+    return want_stop ? STOPPED : err;
 }
 
 /* One motor step further in, and then a rest in which the sensor is read. As jog(): 1 = it responded, 0 = it didn't, -1 = stop requested or the limit. */
