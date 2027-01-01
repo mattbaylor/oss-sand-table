@@ -11,7 +11,7 @@ setup_test.py <port> <case> [seed]     A run prints its seed; the same seed give
   lean:N       the sensor's place differs by N steps with the side the shoulder came to its mark from: 17 to 19 on the real table, and v1.0.1 stopped there.
                Three setups in a row may not move the middle. Needs ready.bin
   late:N:P     a sensor at P that lets go N steps further in from the setup's own homing on. Up to 40 steps, and never beyond 475 in all, it must find it. Further:
-               locked, the ball out again, and the short way open. So 35:430 passes, while 45:430 and 25:460 end that way
+               locked, the ball out again, and a second try stays short of the catch as well. So 35:430 passes, while 45:430 and 25:460 end that way
   slip         as sound, but the second comparison of two circles gets the wrong answer: it must find the way from there, or say to start over
   jam0:N jam1:N    a motor stops turning after N steps  taps   someone who always takes the first answer     stop   Stop, then on from there
 A sound run takes about half an hour, most faults a minute or two. test_setup.c tries the decisions on many more tables and people."""
@@ -141,7 +141,8 @@ if CASE.startswith(("lean", "late:")):
         if FAR:
             ck("starts", t.call("POST", "/bench/setup?ball=left")[0] == 200); b, asked, low = person(t); e = last(t)["e"]; ck("it ends at the last move, locked, and the sensor isn't blamed", b and "never reached its mark" in b["result"] and not b["unlocked"] and b["ready"] and b["quick"] and b["once"], b)
             ck("never as far as the catch", low > -CATCH and not t.catch(), round(low)); ck("the ball is halfway out again", 1650 < e < 1760, round(e)); ck("no Home, no drawing", [t.call("POST", p)[0] for p in ("/home", "/play?file=a.thr")] == [409] * 2)
-            ck("the short way is open", t.call("POST", "/bench/setup?ball=near")[0] == 200); b, asked, low = person(t); ck("and works", b and b["result"] == "done" and b["circles"] <= 5 and low > -CATCH and not t.catch(), b and (b["result"], b["circles"], round(low)))
+            ck("it still knows where the arm stands", b["known"], b["known"]); ck("so the next try has its limit too", t.call("POST", "/bench/setup?ball=left")[0] == 200); b, asked, low = person(t)
+            ck("which a sensor that moved this far is beyond: locked again", b and b["result"] not in ("done", "stopped") and not b["unlocked"], b and b["result"]); ck("and never as far as the catch", low > -CATCH and not t.catch(), round(low)); e = last(t)["e"]; ck("the ball is out again", e > 1600, round(e))
         for i in range(0 if FAR else 3):
             ck("starts", t.call("POST", "/bench/setup?ball=left")[0] == 200); b, asked, low = person(t); ck(f"setup {i + 1}", b and b["result"] == "done" and low > -CATCH and not t.catch(), b and b["result"]); time.sleep(3); t.call("POST", "/home"); t.wait("/status", lambda s: s["state"] == "homing", 5)
             t.wait("/status", lambda s: s["state"] in ("idle", "fault"), 200); b = t.call("GET", "/bench")[1]; got.append((b["fold"], round(last(t)["e"], 1), b.get("strayed"))); print("  fold, where homing ends, strayed:", got[-1], flush=True)

@@ -1135,7 +1135,10 @@ static void setup(void)
         }
         if (wrong && !stopped) {
             if (responded && ready) {
-                lock();                 /* so the short way stays open */
+                bool counted = sure;
+                lock();                 /* so the short way stays open. The middle was seen and counted from, so the count still holds, and it
+                                         * must: without it only the sensor would stop the next try, and that one may have moved */
+                sure = counted;
             } else {
                 refuse(err);
             }
