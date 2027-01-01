@@ -11,6 +11,7 @@ setup_test.py <port> <case> [seed]     A run prints its seed; the same seed give
                it gets this version over WiFi, and the setup brings the ball out. Needs ready.bin
   lost-no      as recover, without the update, and the person chooses the circles as the ball is in the middle: it must find the middle with them
   lost-blind   the same with a sensor that has failed, and a person who says yes each time: five yeses, then the circles, and it ends short of the catch
+  lost-far     a good sensor, and the ball began further out: it asks on the way, goes on after a yes, and the setup ends as usual
   lost-untapped   the same failed sensor, and nobody taps: it stops and asks by itself, a no leads to the circles, and it ends short of the catch
   lean:N       the sensor's place differs by N steps with the side the shoulder came to its mark from: 17 to 19 on the real table, and v1.0.1 stopped there.
                Three setups in a row may not move the middle. Needs ready.bin
@@ -29,7 +30,7 @@ from table import *
 PORT, CASE = int(sys.argv[1]), sys.argv[2]; SEED = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(10**6); R = random.Random(SEED); NAME = "s-" + CASE.replace(":", "-") + (f"-{SEED}" if CASE.startswith(("sound", "blind", "slip")) else "")
 GOOD = CASE == "good"; ONE = 360 / 43; CATCH = measures.CATCH
 switch, play, at, half, out, ring, arm = (460, 0, 1500, 89, 1300, 308.0, 98.4) if GOOD else measures.draw(R).values()
-if CASE in ("recover", "pushed", "lost-no", "lost-blind", "lost-untapped") or CASE.startswith(("lean", "late:", "again:")): switch, play, at, half, out, ring, arm = 460, 0, 1500, 89, -324, 308.0, 98.4
+if CASE in ("recover", "pushed", "lost-no", "lost-blind", "lost-untapped", "lost-far") or CASE.startswith(("lean", "late:", "again:")): switch, play, at, half, out, ring, arm = 460, 0, 1500, 89, -324, 308.0, 98.4
 eye = 0 if GOOD else .3
 if CASE == "early": switch = R.uniform(150, 270)
 if CASE == "late": switch = R.uniform(500, 520)
@@ -159,11 +160,12 @@ if CASE == "pushed" or CASE.startswith("again:"):
             ck("one question before the last steps, and none when the sensor is fine", 1 <= asked.count("further") <= 3 if how != "sound" else not asked.count("further"), asked); ck("finds the middle" if how == "sound" else "ends with the reason, locked", b and ((b["result"] == "done" and abs(last(t)["e"]) < 25) if how == "sound" else ("didn't respond" in b["result"] and not b["unlocked"])), b and b["result"]); t.bad += bad
     os.remove(OUT + img); t.name = "setup " + NAME; t.result(); sys.exit(bool(t.bad))
 if CASE.startswith("lost-"):
+    if CASE == "lost-far": out = 600
     img = f"setup-{NAME}.tmp"; shutil.copy(OUT + "ready.bin", OUT + img); place(img, None)
     with Table(PORT, NAME, 3500, IMG=img, KEEP="1", OASIS_THIN="1", OASIS_HOME=f"{at}:{half}:{out}", OASIS_TABLE=f"{switch}:{CATCH}:0", **({"OASIS_FAULT": "elbowblind"} if CASE in ("lost-blind", "lost-untapped") else {})) as t:
         ck = t.check; t.up(); t.login(); t.call("POST", "/home"); time.sleep(2); b = t.call("GET", "/bench")[1]; ck("locked, and lost", not b["unlocked"] and not b["known"] and b["ready"], b); ck("the setup brings the ball out", t.call("POST", "/bench/setup?ball=near")[0] == 200); b, asked, low = person(t)
-        ck("it asks at the tap, then before every step", (asked.count("risk"), asked.count("blind")) == {"lost-blind": (1, 5), "lost-no": (1, 0)}.get(CASE, (0, 0)) and (CASE != "lost-untapped" or "short" in asked), asked[:14]); ck("never as far as the catch", low > -CATCH and not t.catch(), round(low)); ck("then the circles", b and b["circles"] > 12, b and b["circles"])
-        if CASE == "lost-no": ck("done, in the middle", b and b["result"] == "done" and b["unlocked"] and abs(last(t)["e"]) <= 25, b and (b["result"], round(last(t)["e"], 1)))
+        ck("it asks at the tap, then before every step", (asked.count("risk"), asked.count("blind")) == {"lost-blind": (1, 5), "lost-no": (1, 0), "lost-far": (1, 0)}.get(CASE, (0, 0)) and (CASE not in ("lost-untapped", "lost-far") or "short" in asked), asked[:14]); ck("never as far as the catch", low > -CATCH and not t.catch(), round(low)); ck("then the circles" if CASE != "lost-far" else "the short way", b and (b["circles"] > 12) == (CASE != "lost-far"), b and b["circles"])
+        if CASE in ("lost-no", "lost-far"): ck("done, in the middle", b and b["result"] == "done" and b["unlocked"] and abs(last(t)["e"]) <= 25, b and (b["result"], round(last(t)["e"], 1)))
         else: ck("and a last question before every 10 steps; then it is locked", asked.count("further") == 3 and "didn't respond" in b["result"] and not b["unlocked"], (asked.count("further"), b["result"]))
     os.remove(OUT + img); t.name = "setup " + NAME; t.result(); sys.exit(bool(t.bad))
 if CASE == "recover":
