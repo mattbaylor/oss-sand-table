@@ -71,8 +71,8 @@ Home Assistant used, so far with no real table and no other home. The device isn
 
 ## Before you flash a table
 
-Not yet, please: see the top of this page. This is for when it's ready, and for people who know what they risk. It can damage the arm.
-Read [BACKOUT.md](oasis-lab/BACKOUT.md) and [BENCH.md](oasis-lab/BENCH.md) first.
+The firmware is on the [releases page](https://github.com/mattbaylor/oss-sand-table/releases), and [which file is for what](oasis-lab/FILES.md) tells you which one to take. Don't load 1.0.0 or 1.0.1: their setup can end with the arm locked.
+This is for people who know what they risk: it can damage the arm. Read the release's notes, [BACKOUT.md](oasis-lab/BACKOUT.md) and [BENCH.md](oasis-lab/BENCH.md) first.
 
 - Make the backup first, twice. It is the only way back, and it holds your table's private key: keep it private and out of git.
 - Get the ball and the sand ready. Let the original firmware do a full wipe, and pull the power plug when the ball is halfway out from the middle or a little further, never closer in. The first setup needs the ball that far out because the firmware can't tell yet which way is out, and smooth sand lets you see how the ball moves. We don't remember the original firmware moving the ball when the power comes back, but check before you install, and repeat this if the ball is closer in.
