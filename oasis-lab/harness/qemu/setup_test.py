@@ -27,7 +27,7 @@ A sound run takes about half an hour, most faults a minute or two. test_setup.c 
 import math, os, random, shutil, sys, time
 import measures
 from table import *
-PORT, CASE = int(sys.argv[1]), sys.argv[2]; SEED = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(10**6); R = random.Random(SEED); NAME = "s-" + CASE.replace(":", "-") + (f"-{SEED}" if CASE.startswith(("sound", "blind", "slip")) else "")
+PORT, CASE = int(sys.argv[1]), sys.argv[2]; SEED = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(10**6); R = random.Random(SEED); NAME = "s-" + CASE.replace(":", "-") + (f"-{SEED}" if CASE.startswith(("sound", "blind", "slip", "lost-far")) else "")
 GOOD = CASE == "good"; ONE = 360 / 43; CATCH = measures.CATCH
 switch, play, at, half, out, ring, arm = (460, 0, 1500, 89, 1300, 308.0, 98.4) if GOOD else measures.draw(R).values()
 if CASE in ("recover", "pushed", "lost-no", "lost-blind", "lost-untapped", "lost-far") or CASE.startswith(("lean", "late:", "again:")): switch, play, at, half, out, ring, arm = 460, 0, 1500, 89, -324, 308.0, 98.4
@@ -102,7 +102,7 @@ def person(t, stop_at=None, leave=None):
         elif q == "distance": say = "yes" if abs(r - seen[0]) < 3 else "no"; print(f"  {r - seen[0]:+.1f} mm")
         elif q == "closer": say = "yes" if r < seen[1] - 1 else "no"
         elif q == "roll":
-            say, to = "there", R.uniform(-10, 40) if CASE == "lost-blind" else R.gauss(0, 60) if eye else 0
+            say, to = "there", R.uniform(-10, 40) if CASE == "lost-blind" else R.uniform(-60, 20) if CASE == "lost-far" else R.gauss(0, 60) if eye else 0
             while CASE != "taps" and b["ask"] == "roll" and b["no"] == no and (last(t)["e"] > to or CASE == "lost-untapped"): time.sleep(.2); b = t.call("GET", "/bench")[1]; w.look()
             if b["ask"] != "roll" or b["no"] != no: print("  the ball stopped before the middle"); continue
             r, a = ball(t)
