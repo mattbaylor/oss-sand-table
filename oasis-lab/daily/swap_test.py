@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """From the last release to this build and back again, and once more: settings, drawings, keys and the arm's place must survive each time, also after a power
 cut in the middle of a drawing. daily.sh runs it, in harness/qemu.   swap_test.py <port> <release fw.bin> <release fw-update.bin>      Needs ready.bin and fw-update.bin"""
-import os, shutil, sys, time
+import http.client, os, shutil, sys, time
 from table import *
 PORT = int(sys.argv[1]); IMG = "swap.tmp"; read = lambda p: open(p, "rb").read(); NEW = read(OUT + "fw-update.bin"); OLD = read(sys.argv[3]); bad = 0
 named = lambda b: b[48:80].split(b"\0")[0].decode(errors="replace")
@@ -21,7 +21,8 @@ def has(t):
             "webhooks": [h["name"] for h in t.call("GET", "/hooks")[1]["hooks"]], "keys": t.call("GET", "/keys")[1]["keys"], "fold": b["fold"], "unlocked": b["unlocked"], "arm set up": b["ready"], "knows its place": b["known"]}
 def load(t, b, what, want):
     time.sleep(33)          # a version counts as good after half a minute, and only then is another one taken
-    before = events(t)[-1]["e"] if events(t) else None; r = t.call("PUT", "/update", b); t.check(what + " is taken", r[0] == 200, r); t.c = None; time.sleep(5); t.up(); t.cookie = None; t.check(what + ": same password", t.login() == 200)
+    before = events(t)[-1]["e"] if events(t) else None; t.c = http.client.HTTPSConnection("127.0.0.1", t.port, timeout=300, context=t.ctx)     # with the usual 15 seconds a busy computer sends it twice, and the second is refused
+    r = t.call("PUT", "/update", b); t.check(what + " is taken", r[0] == 200, r); t.c = None; time.sleep(5); t.up(); t.cookie = None; t.check(what + ": same password", t.login() == 200)
     s = t.call("GET", "/status")[1]; t.check(what + " is what runs now", s.get("version", named(b)) == named(b), (s.get("version"), named(b))); now = has(t)
     for k in want: t.check(f"{what}: {k} kept", now[k] == want[k], "" if now[k] == want[k] else (want[k], now[k]))
     t.check(what + ": nothing moved", before is None or abs(events(t)[-1]["e"] - before) < 2); k, t.key = t.cookie, KEY; t.cookie = None; t.check(what + ": a program's key still works", t.call("GET", "/status")[0] == 200); t.cookie, t.key = k, None

@@ -74,6 +74,9 @@ def assemble(urgent, tag, next_):
                 if git("cherry-pick", x, ok=True) is None and not settle("cherry-pick"): raise Stop(f"{x[:9]} doesn't fit on {tag}: make the fix on a branch from {tag}")
                 into.append({"branch": x[:9], "sha": x, "new": git("log", "-1", "--format=%s", x)})
         return into, out
+    heads = {m["number"]: m["headRefOid"] for m in json.loads(sh("gh", "pr", "list", "-R", GITHUB, "--state", "merged", "--limit", "30", "--json", "number,headRefOid") or "[]")}
+    if miss := [n for n, h in heads.items() if git("cat-file", "-e", h, ok=True) is None]: git("fetch", "-q", "origin", *[f"refs/pull/{n}/head" for n in miss], ok=True)
+    inside = lambda a, b: git("merge-base", "--is-ancestor", a, b, ok=True) is not None
     for e in next_:
         merged = [m["headRefOid"] for m in json.loads(sh("gh", "pr", "list", "-R", GITHUB, "--state", "merged", "--head", e["branch"], "--json", "headRefOid") or "[]")]
         try: c = ref(e["branch"])
@@ -81,8 +84,12 @@ def assemble(urgent, tag, next_):
             if merged: into.append({**e, "sha": merged[0], "in_main": True})
             else: out.append((e["branch"], str(x)))
             continue
-        if git("merge-base", "--is-ancestor", c, "HEAD", ok=True) is not None or c in merged: into.append({**e, "sha": c, "in_main": True}); continue
-        if git("merge", "--no-ff", "-q", "-m", f"Daily build: {e['branch']}", c, ok=True) is None and not settle("merge"): out.append((e["branch"], "it doesn't fit together with what went in before it")); continue
+        if inside(c, "HEAD") or c in merged: into.append({**e, "sha": c, "in_main": True}); continue
+        # Built on a pull request that was squashed into main since: only what came after the part they share counts, or that part would meet itself
+        on = {b for h in heads.values() if (b := git("merge-base", h, c, ok=True)) and not inside(b, "origin/main")}; on = [b for b in on if not any(b != o and inside(b, o) for o in on)]
+        if on: c1 = git("commit-tree", c + "^{tree}", "-p", on[0], "-m", f"Daily build: {e['branch']}"); fits = git("cherry-pick", c1, ok=True) is not None or settle("cherry-pick")
+        else: fits = git("merge", "--no-ff", "-q", "-m", f"Daily build: {e['branch']}", c, ok=True) is not None or settle("merge")
+        if not fits: out.append((e["branch"], "it doesn't fit together with what went in before it")); continue
         into.append({**e, "sha": c})
     return into, out
 
