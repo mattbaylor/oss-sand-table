@@ -6,6 +6,8 @@ setup_test.py <port> <case> [seed]     A run prints its seed; the same seed give
   good         a table like the one we measured, with sharp eyes, from locked.bin (auth_test.py). Leaves ready.bin for the other tests
   blind        the elbow never switches the sensor      early | late   it does so where the firmware shouldn't accept it
   swap rev0 rev1   motors crossed or backwards          sensor0 sensor1  sensor dead or stuck      ring   the LEDs run the other way
+  recover      a table that was set up before has lost its arm's place, with the ball 10 mm past the middle and the arm locked, as the real one on 2026-12-31:
+               it gets this version over WiFi, and the setup brings the ball out. Needs ready.bin
   slip         as sound, but the second comparison of two circles gets the wrong answer: it must find the way from there, or say to start over
   jam0:N jam1:N    a motor stops turning after N steps  taps   someone who always takes the first answer     stop   Stop, then on from there
 A sound run takes about half an hour, most faults a minute or two. test_setup.c tries the decisions on many more tables and people."""
@@ -15,6 +17,7 @@ from table import *
 PORT, CASE = int(sys.argv[1]), sys.argv[2]; SEED = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(10**6); R = random.Random(SEED); NAME = "s-" + CASE.replace(":", "-") + (f"-{SEED}" if CASE in ("sound", "blind", "slip") else "")
 GOOD = CASE == "good"; ONE = 360 / 43; CATCH = measures.CATCH
 switch, play, at, half, out, ring, arm = (460, 0, 1500, 89, 1300, 308.0, 98.4) if GOOD else measures.draw(R).values()
+if CASE == "recover": switch, play, at, half, out, ring, arm = 445, 0, 1500, 89, -324, 308.0, 98.4
 eye = 0 if GOOD else .3
 if CASE == "early": switch = R.uniform(150, 270)
 if CASE == "late": switch = R.uniform(500, 520)
@@ -116,6 +119,16 @@ def first(t):
     return abs(arm * math.sin(math.radians(sorted(m)[len(m) // 2] / 10240 * 180)))
 TURNS = 8_000_000
 def mine(b): return b and b["result"]
+if CASE == "recover":
+    img = "setup-recover.tmp"; shutil.copy(OUT + "ready.bin", OUT + img); place(img, None)
+    with Table(PORT, NAME, 1500, IMG=img, KEEP="1", OASIS_THIN="1", OASIS_HOME=f"{at}:{half}:{out}", OASIS_TABLE=f"{switch}:{CATCH}:0") as t:
+        ck = t.check; t.up(); t.login(); t.call("POST", "/home"); time.sleep(2); b = t.call("GET", "/bench")[1]; ck("locked, and lost", not b["unlocked"] and not b["known"] and b["ready"], b); ck("nothing moved", last(t)["e"] == out)
+        ck("the update is taken over the network", t.call("PUT", "/update", open(OUT + "fw-update.bin", "rb").read())[0] == 200); t.c = None; time.sleep(5); t.up(); t.cookie = None; ck("same password", t.login() == 200)
+        b = t.call("GET", "/bench")[1]; s = t.call("GET", "/status")[1]; ck("still locked and standing still, and it was the update that restarted it", not b["unlocked"] and not b["known"] and b["ready"] and b["quick"] and s["started"] == "restarted by itself", s["started"])
+        ck("no Home, no unlocking it into a move", t.call("POST", "/home")[0] == 409); ck("the setup brings the ball out", t.call("POST", "/bench/setup?ball=near")[0] == 200); b, asked, low = person(t); e = last(t)["e"]
+        ck("done after about 3 circles", b and b["result"] == "done" and b["unlocked"] and b["circles"] <= 5, b and (b["result"], b["circles"])); ck("in the middle, and never as far as the catch", abs(e) <= 25 and low > -CATCH and not t.catch(), (round(e, 1), round(low))); ck("learned this sensor", abs(b["let_go"] - switch) < 12, (b["let_go"], b["fold"]))
+        t.call("PUT", "/files/x.thr", b"0 0\n0 1\n1 1\n"); time.sleep(4); t.call("POST", "/home"); ck("homes", t.wait("/status", lambda s: s["state"] == "homing", 5) and (t.wait("/status", lambda s: s["state"] in ("idle", "fault"), 200) or {}).get("state") == "idle"); t.call("POST", "/play?file=x.thr"); ck("and draws", t.wait("/status", lambda s: s["state"] == "moving", 90) is not None and t.wait("/status", lambda s: not s["playing"], 90) is not None and not t.call("GET", "/status")[1]["fault"])
+    os.remove(OUT + img); t.name = "setup " + NAME; t.result(); sys.exit(bool(t.bad))
 env = {"OASIS_HOME": f"{at:.0f}:{half:.0f}:{out:.0f}", "OASIS_THIN": "1", "OASIS_TABLE": f"{switch:.0f}:{CATCH}:{play:.0f}", **({"OASIS_FAULT": fault} if fault else {})}
 img = f"setup-{NAME}.tmp"; shutil.copy(OUT + "locked.bin", OUT + img)
 with Table(PORT, NAME, 3500, IMG=img, KEEP="1", **env) as t:

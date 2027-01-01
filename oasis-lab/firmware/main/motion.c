@@ -479,7 +479,7 @@ static void lock(void)
     unlocked = sure = false;
     bool ok = nvs_open("oasis", NVS_READWRITE, &h) == ESP_OK;
     if (ok) {
-        ok = nvs_set_u8(h, "arm_ok", 0) == ESP_OK && nvs_commit(h) == ESP_OK;
+        ok = (!ready || nvs_set_i16(h, "fold", lroundf(fold)) == ESP_OK) && nvs_set_u8(h, "arm_ok", 0) == ESP_OK && nvs_commit(h) == ESP_OK;
         nvs_close(h);
     }
     ESP_LOGE(TAG, "locked: the arm's place isn't known%s", ok ? "" : ", but only until the next restart: saving failed");

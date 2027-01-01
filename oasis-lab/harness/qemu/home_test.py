@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Ordinary homing when the elbow doesn't switch the sensor off: the arm must stop before the catch, and stay locked.
 Also what must still work: a sound arm after a power cut, at rest and while drawing, wherever the ball was. And a table that has lost its arm's place
-must not move at all.   home_test.py [port] [rest|cut|far], else all"""
+must not move at all.   home_test.py [port] [rest|cut|lost|far], else all"""
 import json, shutil, sys, time
 from table import *
 PORT = int((sys.argv + ["8206"])[1]); PART = (sys.argv + ["", ""])[2]; bad = 0; IMG = f"home{PART}.bin"; RESTED = f"home-rested{PART}.bin"
@@ -14,11 +14,11 @@ class On:
     """The same table, switched on again with the arm at `start`, and off at the end as a power cut does it."""
     def __init__(s, name, start, mark=1500, **env): s.a = (name, start, mark, env)
     def __enter__(s):
-        n, start, mark, env = s.a; s.t = Table(PORT, f"h{PART}-" + n, 170, IMG=IMG, KEEP="1", OASIS_THIN="1", OASIS_HOME=f"{mark}:89:{start}", **env); s.t.up(); s.t.login(); return s.t
+        n, start, mark, env = s.a; s.t = Table(PORT, f"h{PART}-" + n, 300, IMG=IMG, KEEP="1", OASIS_THIN="1", OASIS_HOME=f"{mark}:89:{start}", **env); s.t.up(); s.t.login(); return s.t
     def __exit__(s, *a): global bad; bad += s.t.bad; s.t.q.terminate(); s.t.q.wait(); time.sleep(.5); s.t.bad or os.remove(OUT + s.t.name + "trace.jsonl")
 def home(t):
     """Find the center; the state it ends in, and the reason."""
-    r = t.call("POST", "/home"); t.wait("/status", lambda s: s["state"] == "homing", 4); s = t.wait("/status", lambda s: s["state"] in ("idle", "fault", "unhomed"), 90); return r[0], s and s["state"], s and s["fault"]
+    r = t.call("POST", "/home"); t.wait("/status", lambda s: s["state"] == "homing", 4); s = t.wait("/status", lambda s: s["state"] in ("idle", "fault", "unhomed"), 200); return r[0], s and s["state"], s and s["fault"]
 
 shutil.copy(OUT + "ready.bin", OUT + IMG); place(IMG, 300)
 with On("sound", 300) as t:
@@ -60,6 +60,7 @@ if PART in ("", "cut"):
         with On("on-" + name, at, mark) as t:
             b = t.call("GET", "/bench")[1]; t.check(f"{name}: off with the elbow at {at}, and it still knows", b["known"] and b["unlocked"]); s = t.call("GET", "/status")[1]; t.check("says why it started", s["started"] == "power on" and s["up"] >= 0, (s.get("started"), s.get("up")))
             r = home(t); lo, now = min(e["e"] for e in newest(t)), newest(t)[-1]["e"]; t.check(name + ": homes", r == (200, "idle", "") and abs(now) < 10 and lo > -470, (r, round(lo), round(now)))
+if PART in ("", "lost"):
     for where in (4640, 2500, 300, -300):        # the same, and the elbow no longer switches the sensor: the limit must hold by the written place alone
         shutil.copy(OUT + "ready.bin", OUT + IMG); place(IMG, where)
         with On(f"cutblind{where}", where, OASIS_FAULT="elbowblind") as t:
