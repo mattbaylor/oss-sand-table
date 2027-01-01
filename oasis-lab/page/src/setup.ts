@@ -20,7 +20,12 @@ const QUESTIONS: Record<string, Question> = {
   pair: { title: 'Which of the last two circles is bigger?', help: 'The newest circle has the color that the light has now. Compare it with the one the ball drew before it.', answers: [['yellow2', 'Yellow, at least twice as big'], ['yellow', 'Yellow, a little'], ['same', 'They look the same'], ['blue', 'Blue, a little'], ['blue2', 'Blue, at least twice as big']], again: true },
   still: { title: 'Did the ball stay in one place?', help: 'It may turn, but it should not draw a circle you can see.', answers: yesNo('Yes, it stayed', 'No, it drew a circle'), again: true },
   middle: { title: 'Is the ball in the middle, and did it stay there?', help: 'This is where every drawing will count from.', answers: yesNo('Yes', 'No') },
+  further: { title: "The sensor hasn't responded yet. Go on 10 more steps?", help: 'It should have responded by about here, so it may not be working. After three yeses at most, the table stops by itself. If the arm makes a noise or jerks, press Stop.', answers: yesNo('Go on 10 steps', 'No, bring the ball back') },
+  risk: { title: 'Go on to where the sensor should respond?', help: 'The sensor is the only thing that stops the arm there, just before its catch. The table has lost track of its arm and only knows the middle from your tap. If the sensor is broken, going on can damage your table.', answers: yesNo('Go on, I accept the risk', 'No, find the middle with circles first') },
+  blind: { title: "The sensor hasn't responded yet. Go on 17 more steps?", help: "The table only knows the middle from your tap, so it can't tell how close the arm is to its catch. If the sensor is broken, going on can damage your table. After five yeses it goes back out and finds the middle with circles.", answers: yesNo('Go on, I accept the risk', 'No, find the middle with circles first') },
 };
+/** The roll of a table that lost its arm's place. No circles follow, so here the tap itself counts. */
+const PASSING: Question = { title: 'Tap just as the ball reaches the middle', help: 'It rolls slowly and stops when you tap. Rather too early than too late: the table counts from your tap. Then it asks before it goes on.', answers: [['there', 'It is in the middle']] };
 interface Step { name: string; look: string; drawing?: TemplateResult }
 /** The steps, as motion.c counts them from 1. The ring beside the ball has the same colors: show() there.  */
 const STEPS: Step[] = [
@@ -47,6 +52,8 @@ const HINTS: [string, string][] = [
   ['The ball rolls in and', `It rolls slowly, for up to a minute. ${PAST}`],
   ['The ball rolls', 'It rolls slowly, for up to a minute. If it rolls outwards instead, press Stop.'],
   ['Looking for the sensor', PAST],
+  ['Going back out to find', 'The ball rolls outwards and draws a large circle. If it leaves its circle, press Stop.'],
+  ['Going back out', 'One of the answers must have been a slip. That is fine: the ball rolls outwards, draws a large circle, and comes in again. If it leaves its circle, press Stop.'],
   ['Turning once around the middle', 'This takes about 40 seconds. The ball should stay in one place. If it draws a circle you can see, press Stop.'],
   ['Turning once', 'One takes about 40 seconds. If the ball wanders off, press Stop.'],
   ['Drawing a', 'One takes about 40 seconds. If the ball leaves its circle, press Stop.'],
@@ -79,6 +86,8 @@ export class ArmSetup extends LitElement {
   private light = Promise.resolve();
   /** the answer that was tapped, until the table has taken it */
   @state() private chosen = '';
+  /** the question whose no would end the setup and keep the arm locked: that takes a second tap */
+  @state() private ending = -1;
   /** goes up when something is sent, so that an older word from the table doesn't replace a newer one */
   private turn = 0;
   /** how high the last question was: what comes after it takes the same room, so that nothing jumps */
@@ -121,7 +130,11 @@ export class ArmSetup extends LitElement {
     this.led = (led + 43) % 43; const mine = this.led;
     this.light = this.light.then(async () => { if (mine === this.led) await tell(`/bench/light?led=${mine}`).then(() => { this.wrong = ''; }, (e: Error) => { this.wrong = e.message; }); });
   }
-  private async answer(is: string, no: number) { if (this.sending || this.chosen || Date.now() - this.since < 400) return; this.chosen = is; await this.light; if (this.chosen) await this.send(`/bench/answer?no=${no}&is=${is}`, no); }
+  private async answer(is: string, no: number) {
+    if (this.sending || this.chosen || Date.now() - this.since < 400) return;
+    if (is === 'no' && ENDS.includes(this.bench?.ask ?? '') && this.ending !== no) { this.ending = no; this.since = Date.now(); await this.updateComplete; this.renderRoot.querySelector<HTMLElement>('#question')?.focus(); return; }
+    this.chosen = is; await this.light; if (this.chosen) await this.send(`/bench/answer?no=${no}&is=${is}`, no);
+  }
   /** A question takes the place of the buttons before it, so the keyboard goes to it. */
   protected override updated(_: PropertyValues) {
     const b = this.bench, runs = !!b?.busy && b.step > 0; if (b && runs !== this.runs) { this.runs = runs; this.dispatchEvent(new CustomEvent('setup-runs', { detail: runs, bubbles: true, composed: true })); }
@@ -141,7 +154,9 @@ export class ArmSetup extends LitElement {
           <div><strong>${s.name}</strong>${state === 'now' ? html`<p>${look}</p>` : nothing}</div>${state === 'now' && drawing ? html`<svg class="look" viewBox="0 0 64 64" aria-hidden="true">${drawing}</svg>` : nothing}</li>`); })}</ol>`;
   }
   private question(b: Bench) {
-    const q = QUESTIONS[b.ask];
+    const q = b.ask === 'roll' && b.quick ? PASSING : QUESTIONS[b.ask];
+    if (this.ending === b.no) return html`<div id="ask"><h4 id="question" tabindex="-1">Are you sure?</h4><p>With a no the setup ends here and the arm stays locked, because this firmware may not suit this table.</p>
+      <div class="answers"><button data-is="no" aria-pressed=${this.chosen === 'no' ? 'true' : nothing} @click=${() => this.answer('no', b.no)}>Yes, end the setup</button><button data-is="back" @click=${() => { if (!this.chosen) { this.ending = -1; this.since = Date.now(); } }}>Ask me again</button></div></div>`;
     return html`<div id="ask"><h4 id="question" tabindex="-1">${q.title}</h4><p>${q.help}</p>
       ${b.ask === 'light' ? html`<div class="pick"><button aria-label="Back one light" @click=${() => this.pick(this.led - 1)}>Back</button><input type="range" min="0" max="42" .value=${String(this.led)} aria-label="Light" @input=${(e: Event) => this.pick(Number((e.target as HTMLInputElement).value))}><button aria-label="Next light" @click=${() => this.pick(this.led + 1)}>Next</button></div>` : nothing}
       <div class="answers">${q.answers.map(([is, text]) => html`<button class=${q.answers.length === 1 ? 'main' : ''} data-is=${is} aria-pressed=${this.chosen === is ? 'true' : nothing} @click=${() => this.answer(is, b.no)}>${text}</button>`)}</div>
@@ -169,5 +184,7 @@ export class ArmSetup extends LitElement {
 }
 /** A lost packet can keep a request waiting for most of a minute. Giving it up lets the next one begin on a fresh connection. */
 const now = () => ask<Bench>('/bench', AbortSignal.timeout(6000));
+/** Questions where a no means that the table doesn't fit. */
+const ENDS = ['together', 'distance', 'middle'];
 const LOST = 'Lost touch with the table. Trying again.';
 declare global { interface HTMLElementTagNameMap { 'arm-setup': ArmSetup } }

@@ -116,7 +116,7 @@ Smooth the sand, open Settings, Arm, "Set up the arm", and answer what the page 
    it draws a circle to see how far there is still to go, and rolls again. Then come circles around that place, yellow and blue in turn. You say which of the last two is bigger. No answer is wrong: each only says where to go on.
 5. **Until the ball stands still.** The ball turns once in a few places close to the middle, with a green light, until you say that it stayed in one place.
 6. **Until it just moves.** The ball turns a little further out each time, 0.4 mm, until you see it move, and then the same further in. Halfway between the two is the middle. This is done twice. If the two don't agree, or the answers show that small movements are hard to see, there is a third time.
-7. **Past the middle and back.** The ball goes about 14 mm beyond, until the elbow switches the sensor, and comes back. It never goes more than 475 steps past, and the last 30 go one by one, with the sensor read after each. If the sensor hasn't let go by
+7. **Past the middle and back.** The ball goes about 14 mm beyond, until the elbow switches the sensor, and comes back. It never goes more than 475 steps past, and the last 30 go one by one, with the sensor read after each. Before each 10 of them it asks you whether to go on. If the sensor hasn't let go by
    then, it may not be working, or this firmware doesn't suit the table: the ball comes back and the arm stays locked. If it has, the ball turns once more in the middle, standing still, and you say whether it is there. A short test of the outer arm ends the setup. The table keeps what it learned (`fold`, `let_go`, where the ring begins) and unlocks. Later homings use that.
 
 That is about 24 circles, and 60 at most.

@@ -4,10 +4,13 @@
 setup_test.py <port> <case> [seed]     A run prints its seed; the same seed gives the same table and the same eyes.
   sound        a random table inside what the firmware should take: it must find the middle, unlock, and home by itself afterwards
   good         a table like the one we measured, with sharp eyes, from locked.bin (auth_test.py). Leaves ready.bin for the other tests
-  blind        the elbow never switches the sensor      early | late   it does so where the firmware shouldn't accept it
+  blind        the elbow never switches the sensor: three yeses to going on, and then it stops     no-further   the same, but the first answer is no
+  early | late   it does so where the firmware shouldn't accept it
   swap rev0 rev1   motors crossed or backwards          sensor0 sensor1  sensor dead or stuck      ring   the LEDs run the other way
   recover      a table that was set up before has lost its arm's place, with the ball 10 mm past the middle and the arm locked, as the real one on 2026-12-31:
                it gets this version over WiFi, and the setup brings the ball out. Needs ready.bin
+  lost-no      as recover, without the update, and the person chooses the circles as the ball is in the middle: it must find the middle with them
+  lost-blind   the same with a sensor that has failed, and a person who says yes each time: five yeses, then the circles, and it ends short of the catch
   lean:N       the sensor's place differs by N steps with the side the shoulder came to its mark from: 17 to 19 on the real table, and v1.0.1 stopped there.
                Three setups in a row may not move the middle. Needs ready.bin
   late:N:P     a sensor at P that lets go N steps further in from the setup's own homing on. Up to 40 steps, and never beyond 475 in all, it must find it. Further:
@@ -16,21 +19,21 @@ setup_test.py <port> <case> [seed]     A run prints its seed; the same seed give
   again:HOW:WHERE   a short setup is broken off, and then the elbow's sensor fails. The next try must know where the arm stands, and end before the catch. Needs ready.bin.
                HOW: cut (the power), stop, or sound: a power cut, but the sensor is fine, so the next try must find the middle. WHERE: sense, circle, last (homing at its end)
   pushed       the arm was pushed while it stood still, and the setup that says so is stopped: what the table knew before may not count again. Needs ready.bin
-  slip         as sound, but the second comparison of two circles gets the wrong answer: it must find the way from there, or say to start over
+  slip:N       as sound, but the answer N about circles or standing still is wrong: it must find the middle all the same. 2 when no N is given
   jam0:N jam1:N    a motor stops turning after N steps  taps   someone who always takes the first answer     stop   Stop, then on from there
 A sound run takes about half an hour, most faults a minute or two. test_setup.c tries the decisions on many more tables and people."""
 import math, os, random, shutil, sys, time
 import measures
 from table import *
-PORT, CASE = int(sys.argv[1]), sys.argv[2]; SEED = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(10**6); R = random.Random(SEED); NAME = "s-" + CASE.replace(":", "-") + (f"-{SEED}" if CASE in ("sound", "blind", "slip") else "")
+PORT, CASE = int(sys.argv[1]), sys.argv[2]; SEED = int(sys.argv[3]) if len(sys.argv) > 3 else random.randrange(10**6); R = random.Random(SEED); NAME = "s-" + CASE.replace(":", "-") + (f"-{SEED}" if CASE.startswith(("sound", "blind", "slip")) else "")
 GOOD = CASE == "good"; ONE = 360 / 43; CATCH = measures.CATCH
 switch, play, at, half, out, ring, arm = (460, 0, 1500, 89, 1300, 308.0, 98.4) if GOOD else measures.draw(R).values()
-if CASE in ("recover", "pushed") or CASE.startswith(("lean", "late:", "again:")): switch, play, at, half, out, ring, arm = 460, 0, 1500, 89, -324, 308.0, 98.4
+if CASE in ("recover", "pushed", "lost-no", "lost-blind") or CASE.startswith(("lean", "late:", "again:")): switch, play, at, half, out, ring, arm = 460, 0, 1500, 89, -324, 308.0, 98.4
 eye = 0 if GOOD else .3
 if CASE == "early": switch = R.uniform(150, 270)
 if CASE == "late": switch = R.uniform(500, 520)
 turned = 1 if CASE == "ring" else -1              # LEDs run clockwise, theta doesn't
-fault = "elbowblind" if CASE == "blind" else CASE if CASE.startswith(("swap", "rev", "sensor", "jam")) else ""
+fault = "elbowblind" if CASE in ("blind", "no-further") else CASE if CASE.startswith(("swap", "rev", "sensor", "jam")) else ""
 print(f"seed {SEED}: sensor lets go at {switch:.0f}, play {play:.0f}, mark at {at:.0f} and {2 * half:.0f} wide, ball starts {arm * math.sin(out / 10240 * math.pi):.0f} mm out, LED 1 at {ring:.0f} degrees, arm {arm:.1f} mm", flush=True)
 
 def events(t, what='"ledc"'): return (json.loads(l) for l in open(OUT + t.name + "trace.jsonl").read().split("\n")[:-1] if what in l)
@@ -63,7 +66,7 @@ def hue(t, n=1):
     with open(OUT + t.name + "trace.jsonl", "rb") as f:
         f.seek(0, 2); k = f.tell(); f.seek(max(0, k - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x and b'"late":0,' in x]
     b = bytes.fromhex(json.loads(l[-n])["bytes"]); g, r, b = max((b[i:i + 3] for i in range(0, 129, 3)), key=lambda x: max(x) - min(x)); return "white" if r == g == b else "pink" if r > b > g else "yellow" if r > g > b else "blue" if b > g > r else "green" if g > r == b else (r, g, b)
-STEPS = {"light": (1,), "together": (2, 3), "distance": (2, 3), "closer": (4,), "roll": (4,), "pair": (4, 5, 6, 7), "still": (5, 6, 7), "middle": (7,)}
+STEPS = {"light": (1,), "together": (2, 3), "distance": (2, 3), "closer": (4,), "roll": (4,), "pair": (4, 5, 6, 7), "still": (5, 6, 7), "middle": (7,), "further": (4, 5, 7), "risk": (4,), "blind": (4,)}
 HUES = {"closer": ("pink",), "roll": ("pink",), "pair": ("yellow", "blue"), "still": ("green",)}
 class Watch:
     """The deepest the elbow has been, kept up while the run goes on."""
@@ -79,7 +82,7 @@ class Watch:
 done = []
 def person(t, stop_at=None, leave=None):
     """Answers what the page asks, until the setup ends, or comes to the question `leave`."""
-    done.clear(); seen = [None, None]; no = 0; before = None; drawn = 0; was = "yellow"; slip = CASE == "slip"; asked = []; w = Watch(t)
+    done.clear(); seen = [None, None]; no = 0; before = None; drawn = 0; was = "yellow"; slip = int((CASE.split(":") + [2])[1]) if CASE.startswith("slip") else 0; asked = []; w = Watch(t)
     while True:
         b = t.wait("/bench", lambda b: done.append((b["doing"], b.get("percent"), b["ask"])) or not b["busy"] or b["ask"] and b["no"] != no, 420); w.look()
         if b is None: t.check("it goes on", False, t.call("GET", "/bench")); return None, asked, w.low
@@ -97,7 +100,7 @@ def person(t, stop_at=None, leave=None):
         elif q == "distance": say = "yes" if abs(r - seen[0]) < 3 else "no"; print(f"  {r - seen[0]:+.1f} mm")
         elif q == "closer": say = "yes" if r < seen[1] - 1 else "no"
         elif q == "roll":
-            say, to = "there", R.gauss(0, 60) if eye else 0
+            say, to = "there", R.uniform(-10, 40) if CASE == "lost-blind" else R.gauss(0, 60) if eye else 0
             while CASE != "taps" and b["ask"] == "roll" and b["no"] == no and last(t)["e"] > to: time.sleep(.2); b = t.call("GET", "/bench")[1]; w.look()
             if b["ask"] != "roll" or b["no"] != no: print("  the ball stopped before the middle"); continue
             r, a = ball(t)
@@ -106,9 +109,11 @@ def person(t, stop_at=None, leave=None):
             if (c == was) != (new > 1): t.check("the colors take turns", False, (c, was, new))
             was = c
             say = "same" if abs(d) < (.45 if eye else .25) else (c if d > 0 else other) + ("2" if max(r, old) >= 2 * min(r, old) else "")
+        elif q in ("risk", "blind"): say = "no" if CASE == "lost-no" else "yes"
+        elif q == "further": say = "no" if CASE.startswith("no-further") else "yes"
         elif q == "still": say = "yes" if r + R.gauss(0, eye / 3) < .7 else "no"
         else: say = "yes" if r < 1 else "no"
-        if slip and asked.count("pair") == 2: slip = False; say = {"yellow": "blue", "blue": "yellow", "same": c}[say.strip("2")]; print("  a slip")
+        if slip and q in ("pair", "still") and asked.count("pair") + asked.count("still") == slip: slip = 0; say = {"yellow": "blue", "blue": "yellow", "same": "yellow", "yes": "no", "no": "yes"}[say.strip("2")]; print("  a slip")
         if CASE == "taps": say = {"roll": "there", "pair": "yellow2"}.get(q, "yes")
         if q in ("distance", "pair"): before = r
         drawn = b["circles"]
@@ -149,7 +154,15 @@ if CASE == "pushed" or CASE.startswith("again:"):
         at, out = round(at - m["p0"]) % 10240, round(m["e"]); print(f"  broken off at {out}")
         with on("b", **({} if how == "sound" else {"OASIS_FAULT": "elbowblind"})) as t:
             ck = t.check; t.up(); t.login(); b = t.call("GET", "/bench")[1]; ck("it knows where the arm stands", b["known"] and b["quick"], b); ck("starts", t.call("POST", "/bench/setup?ball=left")[0] == 200); b, asked, low = person(t); ck("never as far as the catch", low > -CATCH and not t.catch(), round(low))
-            ck("finds the middle" if how == "sound" else "ends with the reason, locked", b and ((b["result"] == "done" and abs(last(t)["e"]) < 25) if how == "sound" else ("didn't respond" in b["result"] and not b["unlocked"])), b and b["result"]); t.bad += bad
+            ck("one question before the last steps, and none when the sensor is fine", 1 <= asked.count("further") <= 3 if how != "sound" else not asked.count("further"), asked); ck("finds the middle" if how == "sound" else "ends with the reason, locked", b and ((b["result"] == "done" and abs(last(t)["e"]) < 25) if how == "sound" else ("didn't respond" in b["result"] and not b["unlocked"])), b and b["result"]); t.bad += bad
+    os.remove(OUT + img); t.name = "setup " + NAME; t.result(); sys.exit(bool(t.bad))
+if CASE.startswith("lost-"):
+    img = f"setup-{NAME}.tmp"; shutil.copy(OUT + "ready.bin", OUT + img); place(img, None)
+    with Table(PORT, NAME, 3500, IMG=img, KEEP="1", OASIS_THIN="1", OASIS_HOME=f"{at}:{half}:{out}", OASIS_TABLE=f"{switch}:{CATCH}:0", **({"OASIS_FAULT": "elbowblind"} if CASE == "lost-blind" else {})) as t:
+        ck = t.check; t.up(); t.login(); t.call("POST", "/home"); time.sleep(2); b = t.call("GET", "/bench")[1]; ck("locked, and lost", not b["unlocked"] and not b["known"] and b["ready"], b); ck("the setup brings the ball out", t.call("POST", "/bench/setup?ball=near")[0] == 200); b, asked, low = person(t)
+        ck("it asks at the tap, then before every step", (asked.count("risk"), asked.count("blind")) == ((1, 5) if CASE == "lost-blind" else (1, 0)), asked[:14]); ck("never as far as the catch", low > -CATCH and not t.catch(), round(low)); ck("then the circles", b and b["circles"] > 12, b and b["circles"])
+        if CASE == "lost-no": ck("done, in the middle", b and b["result"] == "done" and b["unlocked"] and abs(last(t)["e"]) <= 25, b and (b["result"], round(last(t)["e"], 1)))
+        else: ck("and a last question before every 10 steps; then it is locked", asked.count("further") == 3 and "didn't respond" in b["result"] and not b["unlocked"], (asked.count("further"), b["result"]))
     os.remove(OUT + img); t.name = "setup " + NAME; t.result(); sys.exit(bool(t.bad))
 if CASE == "recover":
     img = "setup-recover.tmp"; shutil.copy(OUT + "ready.bin", OUT + img); place(img, None)
@@ -166,7 +179,7 @@ if CASE.startswith(("lean", "late:")):
     with Table(PORT, NAME, 2400, IMG=img, KEEP="1", OASIS_THIN="1", OASIS_HOME=f"{at}:{half}:{out}", OASIS_TABLE=f"{switch}:{CATCH}:0", OASIS_FAULT=CASE) as t:
         ck = t.check; t.up(); t.login()
         if FAR:
-            ck("starts", t.call("POST", "/bench/setup?ball=left")[0] == 200); b, asked, low = person(t); e = last(t)["e"]; ck("it ends at the last move, locked, and the sensor isn't blamed", b and "never reached its mark" in b["result"] and not b["unlocked"] and b["ready"] and b["quick"] and b["once"], b)
+            ck("starts", t.call("POST", "/bench/setup?ball=left")[0] == 200); b, asked, low = person(t); e = last(t)["e"]; ck("it asked before it went on", asked.count("further") >= 1, asked.count("further")); ck("it ends at the last move, locked, and the sensor isn't blamed", b and "never reached its mark" in b["result"] and not b["unlocked"] and b["ready"] and b["quick"] and b["once"], b)
             ck("never as far as the catch", low > -CATCH and not t.catch(), round(low)); ck("the ball is halfway out again", 1650 < e < 1760, round(e)); ck("no Home, no drawing", [t.call("POST", p)[0] for p in ("/home", "/play?file=a.thr")] == [409] * 2)
             ck("it still knows where the arm stands", b["known"], b["known"]); ck("so the next try has its limit too", t.call("POST", "/bench/setup?ball=left")[0] == 200); b, asked, low = person(t)
             ck("which a sensor that moved this far is beyond: locked again", b and b["result"] not in ("done", "stopped") and not b["unlocked"], b and b["result"]); ck("and never as far as the catch", low > -CATCH and not t.catch(), round(low)); e = last(t)["e"]; ck("the ball is out again", e > 1600, round(e))
@@ -187,7 +200,7 @@ with Table(PORT, NAME, 3500, IMG=img, KEEP="1", **env) as t:
         ck("Stop ends it, and nothing is wrong", b["result"] == "stopped" and t.call("GET", "/status")[1]["fault"] == "" and not b["unlocked"], b); ck("it knows the way back out", b["known"]); now = last(t)["e"]; time.sleep(1)
         t.q.terminate(); t.q.wait(); t.c = None; time.sleep(.5); env["OASIS_HOME"] = f"{at:.0f}:{half:.0f}:{now:.0f}"; u = Table(PORT, NAME, 400, IMG=img, KEEP="1", **env); t.q = u.q; t.up(); t.login()
         ck("also after a power cut", t.call("GET", "/bench")[1]["known"]); t.call("POST", "/bench/setup?ball=left"); t.wait("/bench", lambda b: b["ask"] == "light", 60); ck("and goes back to where it began", abs(last(t)["e"] - out) < 45, (round(now), round(last(t)["e"]), round(out))); t.call("POST", "/bench/stop")
-    elif CASE in ("sound", "good", "slip"):
+    elif CASE in ("sound", "good") or CASE.startswith("slip"):
         e = last(t)["e"]; ck("it is done, and unlocked", b["result"] == "done" and b["unlocked"] and b["ready"], b["result"]); ck("the ball is in the middle", abs(e) <= 25, round(e, 1)); ck("it learned where this elbow switches the sensor", abs(b["let_go"] - switch) <= 45, (b["let_go"], round(switch)))
         ck("all lights as before", t.call("GET", "/status")[1]["state"] == "idle"); time.sleep(4); n = time.time(); ck("homes by itself afterwards", t.call("POST", "/home")[0] == 200 and t.wait("/status", lambda s: s["state"] == "homing", 5) and t.wait("/status", lambda s: s["state"] != "homing", 120)["state"] == "idle"); ck("to the same middle", abs(last(t)["e"] - e) <= 6, round(last(t)["e"], 1))
         t.call("PUT", "/files/x.thr", b"0 0\n0 0.8\n"); t.call("POST", "/led?mode=follow&width=20&bright=1&color=ffffff"); t.call("POST", "/play?file=x.thr"); time.sleep(3); t.wait("/status", lambda s: not s["playing"], 200); time.sleep(1.5); r, a = ball(t); d, _ = lit(t); ck("the ring knows where the ball is", off(d, a) <= ONE + 1, (round(d), round(a)))
@@ -197,6 +210,7 @@ with Table(PORT, NAME, 3500, IMG=img, KEEP="1", **env) as t:
         if GOOD: ck("the ring back where the other tests expect it", t.call("POST", "/lights_at?deg=308")[0] == 200); t.call("POST", "/home"); time.sleep(3)         # cut off while it moves, so that the image holds no resting place: the other tests start the arm elsewhere
     elif CASE == "taps": ck("tapping gets nowhere", b["result"] != "done" and not b["unlocked"], b["result"])
     else:
+        if CASE in ("blind", "no-further"): n = asked.count("further"); ck("it asks before it goes on, and stops by itself", n == (3 if CASE == "blind" else 1) and -low <= (476 if CASE == "blind" else 447) + 25, (n, round(low)))
         s = t.call("GET", "/status")[1]; ck("it refuses this table, and says so", "this table" in b["result"] and not b["unlocked"] and s["fault"] == b["result"], b["result"]); ck("and stays locked", [t.call("POST", p)[0] for p in ("/bench/unlock", "/home")] == [409, 409])
 if GOOD and not t.bad: place(img, 2000); os.replace(OUT + img, OUT + "ready.bin")        # where the emulated arm stands when a test names no place
 else: os.remove(OUT + img)

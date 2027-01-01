@@ -24,6 +24,9 @@ typedef struct {
     double at;                  /* where the elbow switches the sensor; 0: by lot */
     double least;               /* share of runs that must find the middle; below 0: none may */
     double quick;               /* the elbow is known to switch the sensor, this far past the middle */
+    bool circles;               /* ... but its place is lost, and the person wants the circles */
+    int slips;                  /* this many of the answers about circles, anywhere in the run, are the opposite of what was seen */
+    int slip_at;                /* the one slip is at this answer, 1 = the first. 0: by lot */
 } kind_t;
 static const kind_t kinds[] = {
     { "careful", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .99 },
@@ -31,6 +34,15 @@ static const kind_t kinds[] = {
     { "careful, done here before", LOOKS, 4, .4, .7, 0, false, false, false, 0, 460, .99, 460 },
     { "careful, done before, then repaired", LOOKS, 4, .4, .7, 0, false, false, false, 0, 430, .99, 460 },
     { "poor eyes, 5% wrong, done before", LOOKS, 8, .8, 1.2, .05, false, false, false, 0, 460, .9, 460 },
+    { "careful, done before, circles first", LOOKS, 4, .4, .7, 0, false, false, false, 0, 460, .99, 460, true },
+    { "the same, blind", LOOKS, 4, .4, .7, 0, false, true, false, 0, 0, -1, 460, true },
+    { "careful, one slip", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .99, 0, false, 1 },
+    { "careful, slips at the first circles", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .99, 0, false, 1, 1 },
+    { "careful, slips at the second", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .99, 0, false, 1, 2 },
+    { "careful, slips at the third", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .99, 0, false, 1, 3 },
+    { "careful, two slips", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .95, 0, false, 2 },
+    { "careful, one slip, blind", LOOKS, 4, .4, .7, 0, false, true, false, 0, 0, -1, 0, false, 1 },
+    { "careful, two slips, blind", LOOKS, 4, .4, .7, 0, false, true, false, 0, 0, -1, 0, false, 2 },
     { "careful, sensor blind to the elbow", LOOKS, 4, .4, .7, 0, false, true, false, 0, 0, -1 },
     { "careful, links 1.4 mm apart", LOOKS, 4, .4, 1.6, 0, false, false, false, 1.4, 0, .97 },
     { "poor eyes, 5% wrong", LOOKS, 8, .8, 1.2, .05, false, false, false, 0, 0, 0 },
@@ -58,6 +70,7 @@ static int cmp(const void *a, const void *b) { double x = *(double *)a - *(doubl
 static const kind_t *k;
 static double out, folded, lets_go, deepest, seen;     /* where it began, where the elbow is now, both from the true middle */
 static bool sensor;
+static int asked, slip[2];      /* answers so far about circles and standing still, and which of them are slips */
 static double size(void) { double a = 49.2, b = 49.2 - k->unequal; return sqrt(fmax(0, a * a + b * b - 2 * a * b * cos(folded / 10240 * 6.283185307))); }
 static bool go(double at)       /* false when the sensor ended it */
 {
@@ -68,7 +81,7 @@ static bool go(double at)       /* false when the sensor ended it */
     return !sensor;
 }
 static int fixed(void) { return k->who == SMALLER ? 0 : k->who == STILL ? 1 : k->who == BIGGER ? 2 : (int)(drand48() * 3); }
-static answer_t says(find_do_t what, double before, double now, bool blue)
+static answer_t sees(find_do_t what, double before, double now, bool blue)
 {
     static const answer_t which[] = { SAID_YELLOW2, SAID_YELLOW, SAID_SAME, SAID_BLUE, SAID_BLUE2 };
     if (k->who != LOOKS || drand48() < k->wrong) {
@@ -81,6 +94,14 @@ static answer_t says(find_do_t what, double before, double now, bool blue)
     if (fabs(d) < 1.5 * k->eye) return SAID_SAME;
     bool twice = fmin(before, now) / fmax(before, now) + gauss() * k->eye * .2 < .5;
     return (d > 0) == blue ? (twice ? SAID_BLUE2 : SAID_BLUE) : twice ? SAID_YELLOW2 : SAID_YELLOW;
+}
+static answer_t says(find_do_t what, double before, double now, bool blue)
+{
+    answer_t a = sees(what, before, now, blue);
+    if (what == F_CLOSER) return a;
+    asked++;
+    if (!k->slips || (asked != slip[0] && asked != slip[1])) return a;
+    return a == SAID_YES ? SAID_NO : a == SAID_NO ? SAID_YES : a == SAID_YELLOW || a == SAID_YELLOW2 ? SAID_BLUE : a == SAID_SAME ? (drand48() < .5 ? SAID_BLUE : SAID_YELLOW) : SAID_YELLOW;
 }
 /* rolls in, and the person says when */
 static bool rolls(find_t *f, bool *there)
@@ -102,6 +123,7 @@ int main(int argc, char **argv)
         for (int i = 0; i < N; i++) {
             find_t f; find_do_t d = find_begin(&f, k->quick);
             out = folded = u(FIND_OUT, 3400); lets_go = k->at ? k->at + gauss() * 3 : u(380, 460); deepest = folded; sensor = false; seen = size();
+            asked = 0; slip[0] = k->slip_at ? k->slip_at : 1 + (int)(drand48() * 20); slip[1] = k->slips > 1 ? 1 + (int)(drand48() * 20) : 0;
             int n = 0; double circle = seen;
             while (d != F_FOUND && d != F_FAILED && ++n < 200) {
                 double before = seen;
@@ -113,6 +135,7 @@ int main(int argc, char **argv)
                     if (d == F_CLOSER) { seen = size(); d = find_next(&f, says(F_CLOSER, before, seen, 0)); }
                     continue;
                 }
+                if (d == F_SENSE && k->circles) { folded -= 1500; d = find_next(&f, SAID_NO); continue; }
                 if (d == F_SENSE) { go(-1e5); sensor = false; f.at = folded - out; d = find_next(&f, SAID_YES); continue; }
                 if (d == F_LOOK) {
                     double m = out + f.at, low = m - f.reach; bool here = !k->blind && low <= -lets_go && m > -lets_go;
