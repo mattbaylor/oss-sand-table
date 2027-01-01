@@ -439,8 +439,11 @@ static void motor_update(S3LedcState *s, unsigned ch)
         motor_on[m] = false;            /* coils off: rotor stays put */
         return;
     }
+    /* The coils are set one after the other, so as they go off and on the field swings to one side and back, and the rotor with it. Also when they come on
+     * again it turns to the nearest place that fits. Until 2027-01-01 it was taken to be there already, which moved it one step further each time. */
+    static bool begun[2];
     double ph = atan2(b, a) / (M_PI / 2);
-    if (motor_on[m]) {
+    if (begun[m]) {
         double dl = ph - motor_ph[m];
         dl -= 4 * rint(dl / 4);
         if (broken(m ? "rev1" : "rev0")) {
@@ -457,7 +460,7 @@ static void motor_update(S3LedcState *s, unsigned ch)
         }
     }
     motor_ph[m] = ph;
-    motor_on[m] = true;
+    motor_on[m] = begun[m] = true;
     static bool caught;
     double e = elbow_now();
     e -= 10240 * floor((e + 2560) / 10240);

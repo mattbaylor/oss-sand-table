@@ -721,6 +721,7 @@ static void show(ask_t what, bool blue)
 
 static answer_t ask(ask_t what)
 {
+    track(true);                        /* it may stand here for a long time, so to the step */
     energize(false);
     if (went) {
         note(NOWHERE, lroundf(went));

@@ -40,7 +40,7 @@ const QUICK: Record<number, Step> = {
 const PAST = 'If it goes clearly further than 15 mm past the middle, press Stop.';
 /** What the ball does now, for how long, and when to press Stop, by the words that motion.c has for it in `doing`. A move that isn't here gets no more than the last line. */
 const HINTS: [string, string][] = [
-  ['Moving the ball out', 'It rolls outwards. If it rolls towards the middle instead, press Stop.'],
+  ['Moving the ball out', 'It rolls outwards. If it is close to the middle now, it may cross the middle first. If it comes in from further out, press Stop.'],
   ['Bringing the ball back out', 'It rolls outwards, so that the setup can begin there again.'],
   ['Moving the ball an eighth', 'This takes about 15 seconds. If the ball leaves its circle, press Stop.'],
   ['Drawing the first circle', 'Each half takes about 30 seconds. If the ball leaves its circle, press Stop.'],
@@ -152,7 +152,7 @@ export class ArmSetup extends LitElement {
     return html`<p>Do this once on a new table, after a repair, or when drawings are no longer centered. ${b.quick ? 'The ball rolls past the middle until the sensor responds, comes back, and turns in the middle. You say whether it stays there. It takes about five minutes.' : 'The ball rolls to the middle and draws about 24 circles, and you say what you see. It takes about half an hour.'} Nothing moves until you answer, and Stop always works.</p>
       <p>Smooth the sand first, and stay with the table.</p>
       ${b.known ? html`<label class="check"><input type="checkbox" .checked=${this.touched} @change=${(e: Event) => { this.touched = (e.target as HTMLInputElement).checked; }}> The arm was repaired or pushed out of place since it last moved</label>` : nothing}
-      <p>${left || b.once ? 'The table brings the ball out by itself. It rolls outwards then. If it rolls towards the middle instead, press Stop.' : html`<strong>The ball has to be at least halfway out from the middle.</strong> If it is closer in, don't start: this firmware can't tell yet which way is out on your table. Put the table's own firmware back, let a drawing leave the ball near the rim, and install this one again.`}</p>
+      <p>${left || b.once ? 'The table brings the ball out by itself. If the ball is close to the middle now, it may cross the middle first. If it comes in from further out, press Stop.' : html`<strong>The ball has to be at least halfway out from the middle.</strong> If it is closer in, don't start: this firmware can't tell yet which way is out on your table. Put the table's own firmware back, let a drawing leave the ball near the rim, and install this one again.`}</p>
       ${left || b.once ? html`<button id=${left ? 'begin' : 'begin-near'} class="main" ?disabled=${this.sending} @click=${() => this.send(`/bench/setup?ball=${left ? 'left' : 'near'}`)}>Bring the ball out and start</button>` : nothing}
       ${left ? nothing : html`<label class="check"><input id="halfway" type="checkbox" .checked=${this.halfway} @change=${(e: Event) => { this.halfway = (e.target as HTMLInputElement).checked; }}> I can see that the ball is at least halfway out</label>
       <button id="begin" class=${b.once ? '' : 'main'} ?disabled=${this.sending || !this.halfway} @click=${() => this.send('/bench/setup?ball=out')}>Start from where the ball is</button>`}`;
