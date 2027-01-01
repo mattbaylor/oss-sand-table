@@ -1,7 +1,7 @@
 # Before our firmware goes on the table
 
 Every line needs a yes, in order. "Done" in part A is about the one table this has run on: do A1, A3, A4 and A7 again for yours.
-**The first setup in part C has only been tried on an emulated table.**
+**The full first setup in part C has only run on an emulated table.** The short one has worked on one real table.
 Times, from a rehearsal against an emulated chip at real USB speed (`harness/qemu/usb.py`) and one real backup: backup 27 minutes, flash 3 to 5, B and C about an hour. Back to stock: 13 to 16 minutes.
 
 ## A. Before flashing
@@ -48,14 +48,19 @@ until the first setup has been done again. `lowest()` and `refuse()` in `motion.
 | The firmware knows where the elbow is | It doesn't, so homing has only the sensor |
 |---|---|
 | After any homing since the power came on | The first homing after this version is installed |
-| At the end of the first setup, when a person has found the middle | After a power cut while the arm was moving |
-| After a power cut at rest: the place is saved two seconds after the arm stops, and wiped before it moves again | After a fault, or a run faster than 15 mm/s, because the elbow may have slipped |
+| At the end of the first setup, when a person has found the middle | After a fault, or when the elbow was stopped by force. Then nothing moves: the arm is locked until the setup is done again |
+| After a power cut at rest, also in a rest within a drawing: the place is saved two seconds after the arm stops, and wiped before it moves again | |
+| After a power cut while it moves: the place is written down every 16 steps (`place.c`), and homing counts its limit from there | |
+| After a run faster than 15 mm/s. The elbow may have slipped a little, so the next homing counts anew | |
 
 **When it knows where the arm is, homing brings the ball out to 19 mm first** and then turns the shoulder the short way to its mark. That leaves a short line in the sand. It is there because a motor that
 sticks while the shoulder turns makes the elbow fold: from the middle that could reach the catch, from 19 mm out it can't (`to_mark()` in `motion.c`). If the mark isn't there, it stops and says that the arm isn't
-where it was left. Starting again then searches a whole turn.
+where it was left. The arm is then locked, and the setup finds everything anew.
 
-If someone turns only the elbow by hand while the power is off, the saved place is wrong. Turned outwards, homing stops early and locks the arm for nothing: do the first setup again.
+**Until 2026-12-31** homing after a power cut in the middle of a drawing went inwards by half a turn at most, with only the sensor to stop it. From the rim, at the widest reach, that is too short: a real table stopped there, with
+the ball 10 mm past the middle. From anywhere else a failed sensor would have let it fold into the catch. `home_test.py cut` tries both.
+
+If something pushes the elbow while the power is off, the saved place is wrong. Turned outwards, homing stops early and locks the arm for nothing: do the first setup again.
 Turned inwards, the limit comes later than it should, and the sensor has to do its work.
 
 **Two inputs nobody has explained.** GPIO 5 and 11 look like inputs in the original firmware. They could be a sensor at the elbow, the motor drivers' fault lines, or nothing. `GET /bench` shows under `inputs` how often each was high
@@ -88,11 +93,12 @@ only the ball. Keep a hand near the plug.
 
 ## C. The first setup, judged from the ball
 **Before flashing**, let stock draw something and stop it when the ball is **about halfway out, or further**.
-Then make the fresh backup (A7) and flash without cutting the power, because stock may home when it starts. If the ball is nearer to the middle, don't begin.
+Then make the fresh backup (A7) and flash without cutting the power, because stock may home when it starts. If the ball is nearer to the middle, don't begin: on a table that was never set up, the firmware doesn't know yet which way is out. Put stock back and let
+it draw again. Nobody has to open the table. Once a table has been set up, the page offers to bring the ball out: 2,200 steps outwards, which is safe from the sensor's place past the middle on, and doesn't need the sensor.
 
-Smooth the sand, open Settings, Arm, "Set up the arm", and answer what the page asks. Nothing moves until you answer. Allow half an hour, and stay with the table.
+Smooth the sand, open Settings, Arm, "Set up the arm", and answer what the page asks. The page lists these seven steps and checks them off. Nothing moves until you answer. Allow half an hour, and stay with the table.
 
-1. **Light.** Move the one white light to the ball. This tells the firmware where the ring begins.
+1. **Light.** The whole ring glows softly during the setup, so that you see the sand. Move the one pink light to the ball. This tells the firmware where the ring begins.
 2. **An eighth of a turn.** The light must stay with the ball, and the ball must keep its distance. If either is wrong, the arm stays locked:
 
    | What is wrong | The ball goes round | Its distance from the middle, starting 72 mm out |
@@ -105,19 +111,31 @@ Smooth the sand, open Settings, Arm, "Set up the arm", and answer what the page 
 
    From halfway out, none of these takes the elbow to the catch in an eighth of a turn. In a whole turn they could, so that comes after.
 3. **One whole circle, in two halves.** The same two questions after each half. The sensor must come on once and go off once.
-4. **Smaller circles,** 6 mm at a time, then 3. After each: smaller, bigger, or did the ball stand still? Now and then one is larger on purpose, to see that the answers are real.
-5. **Two small circles, one on either side of the supposed middle.** When they are equal, that is the middle. This is done twice, and then the ball must stand still for a whole turn.
-6. **Past the middle.** The ball goes about 12 mm beyond, until the elbow switches the sensor, and comes back. It never goes more than 475 steps (14 mm) past. If the sensor hasn't let go by
-   then, this firmware doesn't suit the table, and the arm stays locked.
-7. **Once more round, standing still,** then a short test of the outer arm. The table keeps what it learned (`fold`, `let_go`, where the ring begins) and unlocks. Later homings use that.
+4. **To the middle.** The ball rolls a little way in, and you say whether it came closer. Then it rolls on slowly, and you tap once when it looks like it is in the middle. That only has to look right. If it stops before the middle, just wait:
+   it draws a circle to see how far there is still to go, and rolls again. Then come circles around that place, yellow and blue in turn. You say which of the last two is bigger. No answer is wrong: each only says where to go on.
+5. **Until the ball stands still.** The ball turns once in a few places close to the middle, with a green light, until you say that it stayed in one place.
+6. **Until it just moves.** The ball turns a little further out each time, 0.4 mm, until you see it move, and then the same further in. Halfway between the two is the middle. This is done twice. If the two don't agree, or the answers show that small movements are hard to see, there is a third time.
+7. **Past the middle and back.** The ball goes about 14 mm beyond, until the elbow switches the sensor, and comes back. It never goes more than 475 steps past, and the last 30 go one by one, with the sensor read after each. If the sensor hasn't let go by
+   then, it may not be working, or this firmware doesn't suit the table: the ball comes back and the arm stays locked. If it has, the ball turns once more in the middle, standing still, and you say whether it is there. A short test of the outer arm ends the setup. The table keeps what it learned (`fold`, `let_go`, where the ring begins) and unlocks. Later homings use that.
 
-**How sure is it?** `firmware/test_setup.c` tries the questions on 440,000 made-up tables and people. Someone who looks carefully gets through in about 94% of runs, with the middle within 8 steps
-(0.25 mm) in 95% of those. The rest are told to start over. On a table like ours the sensor ends any wrong move. Where the elbow doesn't switch the sensor, a careful person doesn't reach the catch
-(at most 1 in 10,000 runs), a careless one in fewer than 1 in 1,000. **How well a real eye tells two small circles in sand apart is a guess** (0.4 mm) until someone has done it.
+That is about 24 circles, and 60 at most.
+
+**Setting up again** is shorter, because the table knows by then that its sensor responds to the elbow: after step 3 the ball rolls in, past the middle, until the sensor responds, comes back and turns in the middle, and you say whether it stays there. About 3 circles, and five minutes.
+On that way in only the sensor ends the move, as in homing. If it failed just then, the arm would reach the catch, and Stop would hardly be in time.
+
+**How sure is it?** `firmware/test_setup.c` tries the questions on 920,000 made-up tables and people. Someone who looks carefully gets through in more than 99 of 100 runs, with the middle within 7 steps
+(0.2 mm) in 95% of those. Of people with poor eyes and 1 wrong answer in 20, a little more than half get through, and the rest are told to start over. On a table like ours the sensor ends any wrong move. Where the elbow doesn't switch the sensor, a careful person doesn't reach the catch
+(at most 1 in 10,000 runs), a careless one in fewer than 1 in 1,000. **How small a movement a real eye sees in sand is a guess** (0.7 mm).
+
+**Why it stops at 475.** Careful people on made-up tables whose sensor doesn't notice the elbow, 40,000 runs, counting the catch at 494: none reach it when the search ends at 475, 2 at 480, 162 at 485, 4,434 at 490.
+
+**Done on a real table so far:** the short way, on 2026-12-31, in builds that were told that table's measure. The long way has only run on the emulated table.
+Each of those setups found the sensor 15 to 19 steps nearer to the middle than the one before. Since then the setup ends by homing once and keeps what that found.
+That has only run on the emulated table. `strayed` in `GET /bench` says how many steps the last homing was off.
 
 **If it is stopped,** the table remembers the way back out, also through a power cut, and can start over from there. After opening the arm, tick the box that says so.
 
-**What the ball can't show:** where the arm itself is while the ball sits in the middle, and how close the elbow came to the catch. The 12 mm in step 6 is the only sign of that.
+**What the ball can't show:** where the arm itself is while the ball sits in the middle, and how close the elbow came to the catch. The 14 mm in step 7 is the only sign of that.
 
 ## What the arm protection can't do
 - There is one position sensor and no current sensing. While drawing, only the shoulder's mark is checked, once a turn, which can take most of a minute at full speed and longer in a slow drawing.

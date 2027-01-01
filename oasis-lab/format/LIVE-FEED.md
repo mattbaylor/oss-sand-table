@@ -51,7 +51,8 @@ mapped onto its ring. `first_deg` is set by the first setup and can be changed w
 - `run` goes up by one for each drawing, also when the same file plays again. It is 0 when nothing was drawn since power-up.
 - `file`, `points`, `light` and `note` still describe the last drawing after it ended.
 - `light` says whether the file's light is used. When it had to be ignored, `note` says why.
-- Get the file itself with `GET /files/NAME` and the same key.
+- Get the file itself with `GET /files/NAME` and the same key. For a small picture, `GET /files/NAME?outline` is about a tenth of the size:
+  the file's own words and a thinned line (`thrl_outline` in `firmware/main/thrl.h` describes it, `outline` in `thrl-converter/src/core/drawing.ts` reads it).
 
 **`settings`**, once at the start, then when one of them changes:
 

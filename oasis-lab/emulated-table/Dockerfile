@@ -8,6 +8,7 @@ FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd
 WORKDIR /w
 COPY thrl-converter thrl-converter
 COPY oasis-lab/page oasis-lab/page
+COPY site/public/icon.svg site/public/
 RUN cd thrl-converter && npm ci --ignore-scripts && ln -s ../../thrl-converter/node_modules ../oasis-lab/page/node_modules && cd ../oasis-lab/page && npm run window
 
 FROM espressif/idf:v5.5.7@sha256:aa17bee083eb2dddc80b9e42303da1b37c2339cec539fcb38ebf32c5c3e5cafe AS firmware

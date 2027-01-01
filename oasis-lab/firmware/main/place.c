@@ -1,0 +1,149 @@
+/* Copyright (C) 2026 Matt Baylor
+ * SPDX-License-Identifier: GPL-3.0-only
+ * Where the elbow is, written down while it moves, so that a table that loses its power in the middle of a drawing still knows it.
+ *
+ * NVS is not for this: now and then it erases a page, which stops both cores for 45 ms or more, and a motor that stops and starts at full speed may slip.
+ * So: 13 sectors of the flash between the partitions, erased beforehand, and 2 bytes for each record. Writing those takes a fraction of a millisecond
+ * (3 at the very most, by the chips' datasheets; GET /bench shows the longest, `place_us`). Erasing is left to moments when the arm stands still
+ * (place_room()), and a drawing that goes on and on stands still for it about every half hour, for half a second.
+ *
+ * Wear: 56 real drawings write 50,000 records an hour on average and 68,000 at most. The 13 sectors hold 26,572, and each may be erased 100,000 times. That is
+ * six years of drawing day and night, or 36 at four hours a day.
+ *
+ * A record holds the place in units of 2 steps (12 bits) and how many of those bits are 0 (4 bits). Writing only ever turns ones into zeros, so a record
+ * that was cut off in the middle has too few zeros for its count, whatever bits it had reached. Then the record before it counts. */
+#include "place.h"
+#include <math.h>
+#include "esp_flash.h"
+#include "esp_timer.h"
+
+#define BASE 0x12000                    /* after phy_init, before the first program. A full image over USB leaves it empty, and the place is then not known */
+#define SECTOR 4096
+#define SECTORS 13
+#define RECORDS ((SECTOR - 8) / 2)
+#define OFFSET 1000
+#define EMPTY 0xFFFF
+#define LOST 0                          /* as a place: -1000, where no elbow goes */
+
+static int sector = -1, next, spare;    /* where the next record goes, and how many erased sectors follow */
+static uint32_t turn;                   /* this sector's number in the order of use */
+static int last = -1;                   /* what the last good record says; -1: there is none */
+
+unsigned place_us;                      /* the longest that writing a record took */
+
+static uint16_t code(int x) { return x << 4 | (12 - __builtin_popcount(x & 0xFFF)); }
+static uint32_t start(int s) { return BASE + s * SECTOR; }
+
+static bool head(int s, uint32_t *n)
+{
+    uint32_t h[2];
+    return esp_flash_read(NULL, h, start(s), sizeof h) == ESP_OK && h[0] == ~h[1] && (*n = h[0], true);
+}
+
+/* The last good record of a sector, or -1; *used is how many places in it are taken, *cut whether a broken one came after it. */
+static int scan(int s, int *used, bool *cut)
+{
+    uint16_t b[64];
+    int found = -1;
+    *cut = false;
+    *used = 0;
+    for (int i = 0; i < RECORDS; i += 64) {
+        int n = RECORDS - i < 64 ? RECORDS - i : 64;
+        if (esp_flash_read(NULL, b, start(s) + 8 + i * 2, n * 2) != ESP_OK) {
+            *used = RECORDS;
+            return -1;
+        }
+        for (int k = 0; k < n; k++) {
+            if (b[k] != EMPTY) {
+                *used = i + k + 1;
+                *cut = b[k] != code(b[k] >> 4);
+                found = *cut ? found : b[k] >> 4;
+            }
+        }
+    }
+    return found;
+}
+
+bool place_load(float *at, bool *cut)
+{
+    uint32_t n, before = 0;
+    int older = -1, used;
+    *cut = false;
+    sector = last = -1;
+    spare = 0;
+    for (int s = 0; s < SECTORS; s++) {
+        if (head(s, &n) && (sector < 0 || n > turn)) {
+            sector = s;
+            turn = n;
+        }
+    }
+    if (sector < 0) {
+        return false;
+    }
+    last = scan(sector, &next, cut);
+    if (last < 0) {                     /* just begun: the one before has it */
+        older = (sector + SECTORS - 1) % SECTORS;
+        bool was = *cut, end = false;
+        last = head(older, &before) && before == turn - 1 ? scan(older, &used, &end) : -1;
+        *cut = was || end;
+    }
+    *at = last * 2 - OFFSET;
+    return last > LOST;
+}
+
+static bool begin(int s)
+{
+    uint32_t h[2] = { turn + 1, ~(turn + 1) };
+    if (esp_flash_write(NULL, h, start(s), sizeof h) != ESP_OK) {
+        return false;
+    }
+    turn++;
+    sector = s;
+    next = 0;
+    return true;
+}
+
+void place_room(void)
+{
+    while (spare < SECTORS - 2) {       /* all but this one and the one before it */
+        int s = ((sector < 0 ? 0 : sector) + spare + 1) % SECTORS;
+        if (esp_flash_erase_region(NULL, start(s), SECTOR) != ESP_OK) {
+            return;
+        }
+        spare++;
+    }
+}
+
+bool place_full(void) { return sector < 0 || (next >= RECORDS - 50 && !spare); }
+
+static bool put(int x)
+{
+    if (x == last) {
+        return true;
+    }
+    if (sector < 0 || next >= RECORDS) {
+        if (!spare) {
+            place_room();               /* not at a good moment, but the place comes first */
+        }
+        if (!spare || !begin(((sector < 0 ? 0 : sector) + 1) % SECTORS)) {
+            return false;
+        }
+        spare--;
+    }
+    uint16_t c = code(x);
+    int64_t t = esp_timer_get_time();
+    bool ok = esp_flash_write(NULL, &c, start(sector) + 8 + next * 2, 2) == ESP_OK;
+    t = esp_timer_get_time() - t;
+    place_us = t > place_us ? t : place_us;
+    next++;
+    last = ok ? x : -1;
+    return ok;
+}
+
+bool place_put(float at)
+{
+    int x = lroundf((at + OFFSET) / 2);
+    return put(x < 1 ? LOST : x > 4095 ? 4095 : x);
+}
+
+void place_lost(void) { put(LOST); }

@@ -4,6 +4,12 @@
 import http.client, json, math, os, socket, ssl, subprocess, time
 HERE = os.path.dirname(os.path.abspath(__file__)); PASSWORD = "harness-owner"
 OUT = os.path.join(os.path.expanduser(os.environ.get("FW_RUN", "~/fw-run")), ""); BUILT = os.path.join(HERE, "../../firmware/build/oasis.bin")
+def place(img, elbow, sector=0, torn=False):
+    """Write into an image where the elbow stands, as if the power had gone while the arm moved (firmware/main/place.c). None: nobody knows."""
+    x = 0 if elbow is None else round((elbow + 1000) / 2); rec = x << 4 | 12 - bin(x).count("1"); b = bytearray(b"\xff" * 13 * 4096)
+    b[sector * 4096:sector * 4096 + 10] = (1).to_bytes(4, "little") + (0xFFFFFFFE).to_bytes(4, "little") + rec.to_bytes(2, "little")
+    if torn: b[sector * 4096 + 10:sector * 4096 + 12] = ((992 << 4 | 7) | 0x0A08).to_bytes(2, "little")       # the next one, and not all of its zeros had been written
+    with open(OUT + img, "r+b") as f: f.seek(0x12000); f.write(b)
 class Table:
     def __init__(s, port=8080, name="", secs=110, **env):
         s.port, s.name, s.bad, s.cookie, s.key, s.c = port, name, 0, None, None, None
