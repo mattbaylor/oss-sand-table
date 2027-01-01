@@ -85,12 +85,14 @@ bool motion_ball(float *theta, float *rho);     /* from where the motors are dri
  *
  * The arm can't be seen, only the ball. So the first setup asks a person what the ball did, and finds the middle by circles that get smaller. */
 typedef enum { ASK_NOTHING, ASK_LIGHT, ASK_TOGETHER, ASK_DISTANCE, ASK_SIZE, ASK_PAIR, ASK_STILL, ASK_MIDDLE } ask_t;
+#define SETUP_STEPS 7
 typedef struct {
     bool unlocked, ready, busy, sensor, button;
     bool known;                 /* the way out is known, so a first setup may begin with the ball anywhere */
     int let_go, fold;           /* steps past folded where the elbow switches the sensor off, and on again */
-    ask_t ask, next;            /* the question on the page, and while the ball moves the one that comes after, so that a person knows what to look at */
+    ask_t ask;
     int no, circles;            /* the question's number; circles drawn */
+    int step;                   /* of the setup: 1 to SETUP_STEPS, and 0 while none runs. The page names them */
     const char *doing;
     char result[160];
 } bench_t;

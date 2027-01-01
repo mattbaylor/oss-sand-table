@@ -603,12 +603,13 @@ static bool segment(pt_t to)
 /* ---- The first setup. A person looks, setup.c decides, this moves. */
 
 static volatile ask_t asking;           /* the question on the page. Nothing moves until it is answered */
-static volatile ask_t coming;           /* what will be asked once the ball has stopped */
+static ask_t coming;                    /* the kind of question that the light stands for now */
 static volatile int ask_no;             /* its number, so that a second tap doesn't answer the next one */
 static volatile answer_t given;
 static volatile int pick;               /* the light the person chose */
 static const char *volatile doing = "";
 static volatile int circles;
+static volatile int step;               /* 1 the light, 2 an eighth, 3 the first circle, 4 smaller ones, 5 two at a time, 6 standing still, 7 past the middle */
 static volatile bool as_left;           /* nothing was taken apart, so the ball may be anywhere: we know the way out */
 
 static void light_at(int led)
@@ -791,6 +792,7 @@ static const char *look_for_middle(bool *wrong)
         return STOPPED;
     }
     light_at(pick);
+    step = 2;
     doing = "Moving the ball an eighth of the way round";
     if (jog(0, STEPS_REV / 8, 100, -1)) {
         return STOPPED;
@@ -798,6 +800,7 @@ static const char *look_for_middle(bool *wrong)
     if ((err = as_sent(wrong))) {
         return err;
     }
+    step = 3;
     doing = "Drawing the first circle, half at a time";
     circles = 1;
     if ((err = learn_mark(wrong))) {
@@ -812,6 +815,7 @@ static const char *look_for_middle(bool *wrong)
         answer_t a;
         do {
             doing = next == F_PAIR ? "Drawing the first of two circles" : next == F_STILL ? "Turning once around the middle" : "Drawing the next circle";
+            step = next == F_PAIR ? 5 : next == F_STILL ? 6 : 4;
             show(next == F_PAIR ? ASK_PAIR : next == F_STILL ? ASK_STILL : ASK_SIZE, false);
             err = next == F_PAIR ? circle_at(origin, f.at + FIND_PAIR, f.proven) : NULL;
             if (!err && next == F_PAIR) {
@@ -830,6 +834,7 @@ static const char *look_for_middle(bool *wrong)
         }
         next = find_next(&f, a);
     }
+    step = SETUP_STEPS;
     coming = ASK_NOTHING;
     led_set(&(led_t){ .mode = L_FOLLOW, .width = 360.0f / NUM_LEDS, .bright = 1, .r = 255, .g = 255, .b = 255 });
     /* From the middle: where does the elbow switch the sensor? This is homing's dangerous move, with the middle seen by a person. */
@@ -903,6 +908,7 @@ static void setup(void)
     fault = NULL;
     circles = 0;
     coming = ASK_NOTHING;
+    step = 1;
     strcpy(result, "");
     state = M_HOMING;
     xQueueReset(q);
@@ -938,6 +944,7 @@ static void setup(void)
     dark ? led_power(false) : led_set(&old);
     want_stop = limited = false;
     coming = ASK_NOTHING;
+    step = 0;
     doing = "";
     snprintf(result, sizeof result, "%s", err ? err : "done");
     ESP_LOGI(TAG, "first setup: %s; %d circles, folded %.0f steps from the sensor, mark %.0f steps wide", result, circles, fold, win.width);
@@ -1156,7 +1163,7 @@ void motion_init(void)
 bench_t motion_bench(void)
 {
     bench_t b = { .unlocked = unlocked, .ready = ready, .busy = job != 0, .sensor = gpio_get_level(PIN_HOME), .button = !gpio_get_level(PIN_BUTTON), .known = motion_known(),
-                  .let_go = lroundf(-edge), .fold = lroundf(fold), .ask = asking, .next = coming, .no = ask_no, .circles = circles, .doing = doing };
+                  .let_go = lroundf(-edge), .fold = lroundf(fold), .ask = asking, .no = ask_no, .circles = circles, .step = step, .doing = doing };
     strlcpy(b.result, result, sizeof b.result);
     return b;
 }

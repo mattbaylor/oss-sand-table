@@ -90,7 +90,7 @@ only the ball. Keep a hand near the plug.
 **Before flashing**, let stock draw something and stop it when the ball is **about halfway out, or further**.
 Then make the fresh backup (A7) and flash without cutting the power, because stock may home when it starts. If the ball is nearer to the middle, don't begin.
 
-Smooth the sand, open Settings, Arm, "Set up the arm", and answer what the page asks. Nothing moves until you answer. Allow half an hour, and stay with the table.
+Smooth the sand, open Settings, Arm, "Set up the arm", and answer what the page asks. The page lists these seven steps and checks them off. Nothing moves until you answer. Allow half an hour, and stay with the table.
 
 1. **Light.** Move the one white light to the ball. This tells the firmware where the ring begins.
 2. **An eighth of a turn.** The light must stay with the ball, and the ball must keep its distance. If either is wrong, the arm stays locked:
