@@ -84,20 +84,25 @@ bool motion_ball(float *theta, float *rho);     /* from where the motors are dri
  * motion.c says what keeps the elbow away from the catch, and what that can't cover.
  *
  * The arm can't be seen, only the ball. So the first setup asks a person what the ball did, and finds the middle by circles that get smaller. */
-typedef enum { ASK_NOTHING, ASK_LIGHT, ASK_TOGETHER, ASK_DISTANCE, ASK_SIZE, ASK_PAIR, ASK_STILL, ASK_MIDDLE } ask_t;
+typedef enum { ASK_NOTHING, ASK_LIGHT, ASK_TOGETHER, ASK_DISTANCE, ASK_CLOSER, ASK_ROLL, ASK_PAIR, ASK_STILL, ASK_MIDDLE } ask_t;
+#define SETUP_STEPS 7
 typedef struct {
     bool unlocked, ready, busy, sensor, button;
     bool known;                 /* the way out is known, so a first setup may begin with the ball anywhere */
     int let_go, fold;           /* steps past folded where the elbow switches the sensor off, and on again */
+    int strayed;                /* steps the last homing found the elbow away from where the count had it */
     ask_t ask;
     int no, circles;            /* the question's number; circles drawn */
+    int step;                   /* of the setup: 1 to SETUP_STEPS, and 0 while none runs. The page names them */
+    bool quick;                 /* the sensor will say where the middle is, so the setup takes about 3 circles and skips step 6 */
     const char *doing;
     char result[160];
 } bench_t;
 bench_t motion_bench(void);
 int motion_input(int i, uint32_t n[3], float (*at)[3]);        /* the two unknown inputs: see motion.c */
 bool motion_known(void);
-bool motion_setup(bool as_left);                /* false: the ball is at least halfway out. true: nothing was taken apart, and it is where we left it */
+typedef enum { BALL_OUT, BALL_LEFT, BALL_NEAR } ball_t;      /* at least halfway out; where the table left it, and nothing was taken apart; closer in, on a table that was set up before */
+bool motion_setup(ball_t ball);
 bool motion_light(int led);                     /* first question only: light this LED instead */
 bool motion_answer(int no, answer_t a);         /* false when it doesn't fit the question, or that one was answered already */
 bool motion_scan(void);                         /* unlocked only: map where the home sensor is on, about seven minutes */
@@ -106,7 +111,7 @@ bool motion_unlock(bool on);                    /* on needs a first setup done, 
 
 /* ---- led.c. Directions are degrees, same sense as theta. */
 typedef enum { L_OFF, L_SOLID, L_ARC, L_FOLLOW } lmode_t;
-typedef struct { lmode_t mode; float dir, width, falloff, bright; uint8_t r, g, b; } led_t;
+typedef struct { lmode_t mode; float dir, width, falloff, bright; uint8_t r, g, b; float around; } led_t;     /* around: this much white on the rest of the ring. Only the setup uses it */
 void led_init(void);
 void led_set(const led_t *l);       /* by hand: wins over the pattern until the next one starts */
 led_t led_get(void);

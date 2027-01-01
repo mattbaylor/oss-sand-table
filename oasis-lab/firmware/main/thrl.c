@@ -388,6 +388,118 @@ void thrl_scan(FILE *f, thrl_head_t *h, thrl_in_t *in)
     }
 }
 
+static bool keep(thrl_outline_t *o, thrl_out_t out, void *to)    /* the last one held */
+{
+    thrl_spot_t *p = &o->held[o->n - 1];
+    int32_t end = lrint(p->theta * 4096);
+    uint16_t rho = lrintf(p->rho * 65535);
+    int64_t way = (int64_t)end - o->at;
+    int parts = (llabs(way) + 32766) / 32767;
+    parts += !parts;
+    for (int i = 1, at = o->at; i <= parts; i++) {
+        int next = o->at + way * i / parts, turn = next - at, r = o->rho + (rho - o->rho) * (int64_t)i / parts;
+        uint8_t b[5] = { turn, turn >> 8, r, r >> 8, i == parts ? o->n : 0 };
+        if (!out(to, b, sizeof b)) {
+            return false;
+        }
+        at = next;
+    }
+    o->at = end;
+    o->rho = rho;
+    o->from = *p;
+    o->from.turn = 0;
+    o->n = 0;
+    return true;
+}
+
+static bool near_line(const thrl_outline_t *o, const thrl_spot_t *p)    /* are all held ones on the way from the last one kept to p? */
+{
+    float turn = p->turn, rise = p->rho - o->from.rho;
+    for (int i = 0; i < o->n; i++) {
+        const thrl_spot_t *h = &o->held[i];
+        float u = fabsf(turn) > 1e-6f ? h->turn / turn : rise != 0 ? (h->rho - o->from.rho) / rise : 0, s, c;
+        u = u < 0 ? 0 : u > 1 ? 1 : u;
+        float r = o->from.rho + rise * u;
+        s = sinf(turn * u);
+        c = cosf(turn * u);
+        float x = r * c - h->x, y = r * s - h->y;
+        if (x * x + y * y > THRL_THIN_BY * THRL_THIN_BY) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void seen(const thrl_outline_t *o, thrl_spot_t *p)
+{
+    p->turn = p->theta - o->from.theta;
+    p->x = p->rho * cosf(p->turn);
+    p->y = p->rho * sinf(p->turn);
+}
+
+bool thrl_outline(FILE *f, thrl_outline_t *o, thrl_out_t out, void *to)
+{
+    bool head = true, ball = false;
+    int n, k = 0;
+    thrl_spot_t p = { 0 };
+    thrl_open(&o->in, f, 0);
+    if (!out(to, "outline 1\n", 10)) {
+        return false;
+    }
+    while (k <= 0 && (n = get_line(&o->in)) != -1) {
+        char *s = o->in.line;
+        if (n == -2) {
+            continue;
+        }
+        if (strncmp(s, "#@", 2)) {
+            head = head && (*s == '#' || !s[strspn(s, " \t")]);
+            k = point(s, &p.theta, &p.rho);
+            continue;
+        }
+        bool row = !strncmp(s, "#@  ", 4);
+        if (!row) {
+            ball = !strncmp(s, "#@ ball[", 8);
+        }
+        if (head && (!row || ball)) {
+            s[n] = '\n';
+            if (!out(to, s, n + 1)) {
+                return false;
+            }
+        }
+    }
+    if (!out(to, "\n", 1)) {
+        return false;
+    }
+    if (k <= 0 || fabs(p.theta) >= 500000) {    /* more than i32 holds */
+        return true;
+    }
+    o->n = 0;
+    o->from = p;
+    o->at = lrint(p.theta * 4096);
+    o->rho = lrintf(p.rho * 65535);
+    uint8_t b[6] = { o->at, o->at >> 8, o->at >> 16, o->at >> 24, o->rho, o->rho >> 8 };
+    if (!out(to, b, sizeof b)) {
+        return false;
+    }
+    while ((k = thrl_point(&o->in, &p.theta, &p.rho))) {
+        if (k < 0) {
+            continue;
+        }
+        if (fabs(p.theta) >= 500000) {
+            break;
+        }
+        seen(o, &p);
+        if (o->n && (o->n == THRL_THIN_MOST || !near_line(o, &p))) {
+            if (!keep(o, out, to)) {
+                return false;
+            }
+            seen(o, &p);
+        }
+        o->held[o->n++] = p;
+    }
+    return !o->n || keep(o, out, to);
+}
+
 static bool which_leds(char *s, int n, uint32_t *bits)
 {
     char *save, *w = strtok_r(s, " ", &save);

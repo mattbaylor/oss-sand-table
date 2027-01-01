@@ -375,7 +375,8 @@ static double fold0 = 2000;
  * elbow's motor turns before the elbow follows when it turns back. */
 static double lets_go = 460, catch_at = 494, play;
 /* $OASIS_FAULT breaks the mechanism on purpose: swap (motors crossed), rev0/rev1 (turns backwards),
- * jam0:N/jam1:N (stops turning after N full steps), sensor0/sensor1 (stuck low/high). */
+ * jam0:N/jam1:N (stops turning after N full steps), sensor0/sensor1 (stuck low/high), lean:N (the elbow switches the sensor N steps earlier
+ * when the shoulder came to its mark forwards; a real table's first setups differed by 17 and 19 steps, for a reason nobody knows yet). */
 static const char *broken(const char *what)
 {
     static const char *f;
@@ -511,7 +512,11 @@ uint64_t oasis_gpio_in(hwaddr addr)
     double s = motor_pos[0] - c0, e = elbow_now();
     s -= rev * rint(s / rev);
     e -= rev * floor((e + 2560) / rev);         /* -90 to 270 degrees from folded */
-    int on = fabs(s) <= w0 && (e >= -lets_go || broken("elbowblind"));
+    static double came, way;
+    way = motor_pos[0] > came + 5 ? 1 : motor_pos[0] < came - 5 ? 0 : way;
+    came = fabs(motor_pos[0] - came) > 5 ? motor_pos[0] : came;
+    const char *lean = broken("lean:");
+    int on = fabs(s) <= w0 && (e >= -lets_go + (lean ? way * atof(lean) : 0) || broken("elbowblind"));
     on = broken("sensor0") ? 0 : broken("sensor1") ? 1 : on;
     if (on != last) {
         EMIT("{\"t\":%" PRId64 ",\"dev\":\"home\",\"level\":%d,\"p0\":%.2f,"

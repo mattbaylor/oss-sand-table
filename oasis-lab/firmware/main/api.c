@@ -4,6 +4,7 @@
 /* Web page and API, over HTTPS only. For the local network; never expose it beyond that.
  * Everything but the page and sign-in needs the owner's session or a program's key. */
 #include "oasis.h"
+#include "place.h"
 #include <dirent.h>
 #include <math.h>
 #include <stdio.h>
@@ -15,6 +16,7 @@
 #include "cJSON.h"
 #include "esp_heap_caps.h"
 #include "esp_http_server.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_app_desc.h"
 #include "esp_app_format.h"
@@ -45,6 +47,20 @@ const char *api_state(mstate_t s)
     return st[s];
 }
 
+/* Why the table last started, so that nobody has to guess after an arm was found unhomed. */
+static const char *why_started(void)
+{
+    switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "power on";        /* also when a program on the USB port resets the chip */
+    case ESP_RST_BROWNOUT: return "power too low";
+    case ESP_RST_SW: return "restarted by itself";
+    case ESP_RST_PANIC: return "crash";
+    case ESP_RST_INT_WDT: case ESP_RST_TASK_WDT: case ESP_RST_WDT: return "hung";
+    case ESP_RST_USB: return "usb";
+    default: return "other";
+    }
+}
+
 void api_status(char *b, size_t size)
 {
     mstatus_t m = motion_status();
@@ -54,10 +70,10 @@ void api_status(char *b, size_t size)
     snprintf(b, size, "{\"state\":\"%s\",\"fault\":\"%s\",\"playing\":\"%s\",\"progress\":%.4f,\"point\":%.3f,\"resting\":%s,\"note\":\"%s\","
              "\"theta\":%.4f,\"rho\":%.4f,\"speed\":%.1f,\"reach\":%.1f,\"led\":{\"mode\":\"%s\",\"dir\":%.1f,\"width\":%.1f,"
              "\"falloff\":%.2f,\"bright\":%.2f,\"color\":\"#%02x%02x%02x\",\"dim\":%.2f,\"on\":%s},"
-             "\"list\":{\"name\":\"%s\",\"doing\":\"%s\",\"at\":%d,\"count\":%d,\"next\":\"%s\",\"wait_s\":%d},\"time\":%lld,\"heap_low\":%u,\"heap\":%u}", api_state(m.state), m.fault ? m.fault : "",
+             "\"started\":\"%s\",\"up\":%lld,\"list\":{\"name\":\"%s\",\"doing\":\"%s\",\"at\":%d,\"count\":%d,\"next\":\"%s\",\"wait_s\":%d},\"time\":%lld,\"heap_low\":%u,\"heap\":%u}", api_state(m.state), m.fault ? m.fault : "",
              p.name, p.progress, p.place, m.resting ? "true" : "false", p.note, m.theta, m.rho, m.speed, kin_reach * 100, led_from_pattern() ? "pattern" : led_mode_name(l.mode),
              l.dir, l.width, l.falloff, l.bright, l.r, l.g, l.b, led_dimmer(), led_lit() ? "true" : "false",
-             q.name, q.doing, q.at, q.count, q.next, q.wait_s,
+             why_started(), esp_timer_get_time() / 1000000, q.name, q.doing, q.at, q.count, q.next, q.wait_s,
              time(NULL) > 1767225600 ? (long long)time(NULL) : 0,         /* 0 until the clock is set */
              (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)esp_get_free_heap_size());
 }
@@ -231,7 +247,7 @@ static esp_err_t get_root(httpd_req_t *r)
     extern const char page[] asm("_binary_app_html_gz_start"), end[] asm("_binary_app_html_gz_end");      /* page/, built and packed */
     httpd_resp_set_hdr(r, "Content-Encoding", "gzip");
     httpd_resp_set_hdr(r, "Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
-                       "img-src blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
+                       "img-src data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
     return httpd_resp_send(r, page, end - page);
 }
 
@@ -476,8 +492,8 @@ static void settled(void *arg)
 
 static bool query(httpd_req_t *r, const char *key, char *out, size_t n);
 
-static const char *const ASKS[] = { "", "light", "together", "distance", "size", "pair", "still", "middle" };      /* as ask_t */
-static const char *const ANSWERS[] = { "", "yes", "no", "smaller", "still", "bigger", "first", "second", "same", "again" };     /* as answer_t */
+static const char *const ASKS[] = { "", "light", "together", "distance", "closer", "roll", "pair", "still", "middle" };      /* as ask_t */
+static const char *const ANSWERS[] = { "", "yes", "no", "yellow2", "yellow", "same", "blue", "blue2", "there", "again" };     /* as answer_t */
 
 static esp_err_t get_bench(httpd_req_t *r)
 {
@@ -489,11 +505,15 @@ static esp_err_t get_bench(httpd_req_t *r)
     cJSON_AddBoolToObject(j, "sensor", b.sensor);
     cJSON_AddBoolToObject(j, "button", b.button);
     cJSON_AddBoolToObject(j, "known", b.known);
+    cJSON_AddNumberToObject(j, "place_us", place_us);
+    cJSON_AddNumberToObject(j, "strayed", b.strayed);
     cJSON_AddNumberToObject(j, "let_go", b.let_go);      /* how far past folded the sensor let go, in steps; 0 = not homed yet */
     cJSON_AddNumberToObject(j, "fold", b.fold);
     cJSON_AddStringToObject(j, "ask", ASKS[b.ask]);
     cJSON_AddNumberToObject(j, "no", b.no);
+    cJSON_AddNumberToObject(j, "step", b.step);
     cJSON_AddNumberToObject(j, "circles", b.circles);
+    cJSON_AddBoolToObject(j, "quick", b.quick);
     cJSON_AddStringToObject(j, "doing", b.doing);
     cJSON_AddStringToObject(j, "result", b.result);
     cJSON *in = cJSON_AddObjectToObject(j, "inputs");
@@ -526,13 +546,16 @@ static esp_err_t post_bench(httpd_req_t *r)
     char m[8], s[8];
     const char *c = r->uri + strlen("/bench/");
     if (!strncmp(c, "setup?", 6)) {
-        if (!query(r, "ball", s, sizeof s) || (strcmp(s, "left") && strcmp(s, "out"))) {
-            return fail(r, "400 Bad Request", "ball=out (at least halfway out) or ball=left (as the table left it) is required");
+        if (!query(r, "ball", s, sizeof s) || (strcmp(s, "left") && strcmp(s, "out") && strcmp(s, "near"))) {
+            return fail(r, "400 Bad Request", "ball=out (at least halfway out), near (closer in) or left (as the table left it) is required");
         }
         if (!strcmp(s, "left") && !motion_known()) {
             return fail(r, "409 Conflict", "the table doesn't know where the arm is. The ball has to be at least halfway out");
         }
-        return motion_setup(*s == 'l') ? ok(r) : fail(r, "409 Conflict", "the arm is busy");
+        if (*s == 'n' && !motion_bench().ready) {
+            return fail(r, "409 Conflict", "this table was never set up, so it doesn't know which way is out. The ball has to be at least halfway out");
+        }
+        return motion_setup(*s == 'l' ? BALL_LEFT : *s == 'n' ? BALL_NEAR : BALL_OUT) ? ok(r) : fail(r, "409 Conflict", "the arm is busy");
     }
     if (!strncmp(c, "light?", 6)) {
         char *e;
@@ -762,14 +785,21 @@ const char *api_delete(const char *name, const char **status)
     return NULL;
 }
 
+#define OUTLINE "?outline"
 static esp_err_t file(httpd_req_t *r);
+static esp_err_t outline(httpd_req_t *r);
 static esp_err_t aside(httpd_req_t *r);
+static esp_err_t file_busy(httpd_req_t *r);
 
 static esp_err_t files(httpd_req_t *r)
 {
     const char *name = r->uri + strlen("/files");
     if (r->method == HTTP_GET && (!*name || !strcmp(name, "/"))) {
         return send_json(r, api_files());
+    }
+    const char *q = strchr(name, '?');
+    if (r->method == HTTP_GET && q && !strcmp(q, OUTLINE)) {
+        return web_aside(r, outline) ? ESP_OK : file_busy(r);
     }
     if (*name++ != '/' || !name_ok(name)) {
         return fail(r, "400 Bad Request", "name must be letters, digits, _ or -, ending .thr or .thrl, 27 at most");
@@ -832,13 +862,64 @@ static void remarks(const look_t *l, char *b, size_t size)
     }
 }
 
+/* Each piece costs three encrypted writes, so small ones are slow. */
+#define PIECE 8192
+
+static esp_err_t file_busy(httpd_req_t *r) { return fail(r, "503 Service Unavailable", "another file is on its way: try again in a moment"); }
+
+typedef struct { httpd_req_t *r; int64_t began; size_t sent, n; thrl_outline_t o; char buf[PIECE]; } outline_t;
+
+static bool flush(outline_t *o)
+{
+    bool ok = !o->n || (!web_too_slow(o->began, o->sent) && httpd_resp_send_chunk(o->r, o->buf, o->n) == ESP_OK);
+    o->sent += o->n;
+    o->n = 0;
+    return ok;
+}
+
+static bool gather(void *to, const void *data, int n)
+{
+    outline_t *o = to;
+    if (o->n + n > PIECE && !flush(o)) {
+        return false;
+    }
+    memcpy(o->buf + o->n, data, n);
+    o->n += n;
+    return true;
+}
+
+/* What the page needs for a card: the file's own words and a line thinned out, see thrl.h. */
+static esp_err_t outline(httpd_req_t *r)
+{
+    char name[48], path[48];
+    strlcpy(name, r->uri + strlen("/files/"), sizeof name);
+    name[strcspn(name, "?")] = 0;
+    if (r->uri[strlen("/files")] != '/' || !name_ok(name)) return fail(r, "400 Bad Request", "no such name");
+    snprintf(path, sizeof path, FILES "/%.39s", name);
+    FILE *f = fopen(path, "r");
+    if (!f) return fail(r, "404 Not Found", "no such file");
+    outline_t *o = malloc(sizeof *o);
+    if (!o) {
+        fclose(f);
+        return fail(r, "500 Internal Server Error", "out of memory");
+    }
+    o->r = r;
+    o->began = esp_timer_get_time();
+    o->sent = o->n = 0;
+    httpd_resp_set_type(r, "application/octet-stream");
+    bool ok = thrl_outline(f, &o->o, gather, o) && flush(o);
+    free(o);
+    fclose(f);
+    return ok ? httpd_resp_send_chunk(r, NULL, 0) : ESP_FAIL;
+}
+
 static esp_err_t aside(httpd_req_t *r)
 {
     if (web_aside(r, file)) {
         return ESP_OK;
     }
-    fail(r, "503 Service Unavailable", "another file is on its way: try again in a moment");
-    return ESP_FAIL;                    /* close, and don't wait for the file */
+    file_busy(r);
+    return r->method == HTTP_GET ? ESP_OK : ESP_FAIL;   /* close, and don't wait for the file */
 }
 
 static esp_err_t file(httpd_req_t *r)
@@ -865,11 +946,13 @@ static esp_err_t file(httpd_req_t *r)
             httpd_resp_set_hdr(r, "Content-Encoding", "gzip");
             return httpd_resp_send(r, editor, editor_end - editor);
         }
-        esp_err_t e = ESP_OK;
+        char *big = malloc(PIECE);
+        esp_err_t e = big ? ESP_OK : ESP_ERR_NO_MEM;
         size_t sent = 0;
-        for (size_t n; e == ESP_OK && (n = fread(buf, 1, sizeof buf, f)) > 0; sent += n) {
-            e = web_too_slow(began, sent) ? ESP_FAIL : httpd_resp_send_chunk(r, buf, n);
+        for (size_t n; e == ESP_OK && (n = fread(big, 1, PIECE, f)) > 0; sent += n) {
+            e = web_too_slow(began, sent) ? ESP_FAIL : httpd_resp_send_chunk(r, big, n);
         }
+        free(big);
         fclose(f);
         return e == ESP_OK ? httpd_resp_send_chunk(r, NULL, 0) : e;
     }

@@ -17,9 +17,10 @@
 
 #define FPS 30
 #define DIM_FRAMES 6
+#define GAP (2 * 360.0f / NUM_LEDS)     /* with light all around, two dark LEDs on either side of the marker make it easy to find */
 
 static SemaphoreHandle_t mu;
-static led_t want = { L_SOLID, 90, 90, 1, 0.3f, 255, 180, 90 };
+static led_t want = { L_SOLID, 90, 90, 1, 0.3f, 255, 180, 90, 0 };
 static const char *const names[] = { "off", "solid", "arc", "follow" };
 
 const char *led_mode_name(lmode_t m) { return names[m]; }
@@ -145,6 +146,7 @@ bool led_parse(const char *s, led_t *out)
 {
     char buf[128], *save;
     led_t l = *out;
+    l.around = 0;
     strlcpy(buf, s, sizeof buf);
     for (char *w = strtok_r(buf, " \t\r\n&", &save); w; w = strtok_r(NULL, " \t\r\n&", &save)) {
         char *v = strchr(w, '=');
@@ -253,7 +255,7 @@ static void render(void *arg)
             } else if (!pat) {
                 float k = l.mode == L_OFF ? 0 : l.mode == L_SOLID ? 1 : weight(at - l.dir, l.width, l.falloff);
                 for (int c = 0; c < 3; c++) {
-                    goal[i][c] = hand[c] * l.bright * k;
+                    goal[i][c] = l.around > 0 && fabsf(remainderf(at - l.dir, 360)) > l.width / 2 + GAP ? l.around : hand[c] * l.bright * k;
                 }
             }
             total += goal[i][0] + goal[i][1] + goal[i][2];

@@ -85,7 +85,7 @@ export class SharedDrawings extends LitElement {
 
   private tag(t: string) { return html`<button class="tag" title=${t} aria-label="${t}, find this tag" @click=${() => this.find(t)}>${t}</button>`; }
   private card(c: Card) {
-    return html`<li data-of=${c.name}><drawing-card verb="Open" .name=${this.name(c)} .picture=${c.url ?? ''} .instead=${c.bare ? 'No picture' : 'Drawing…'} .line=${`${c.by ? `by ${c.by}, ` : ''}${runTime(c.seconds)}`} .tags=${c.tags} @open=${() => this.show(c.name)} @tag=${(e: CustomEvent<string>) => this.find(e.detail)}></drawing-card></li>`;
+    return html`<li data-of=${c.name}><drawing-card verb="Open" .name=${this.name(c)} .picture=${c.url ?? ''} .instead=${c.bare ? 'No picture' : 'Drawing…'} ?waiting=${!c.bare} .line=${`${c.by ? `by ${c.by}, ` : ''}${runTime(c.seconds)}`} .tags=${c.tags} @open=${() => this.show(c.name)} @tag=${(e: CustomEvent<string>) => this.find(e.detail)}></drawing-card></li>`;
   }
   private about(c?: Card) {
     if (!c) return nothing; const row = (k: string, v: unknown) => (v ? html`<dt>${k}</dt><dd>${v}</dd>` : nothing), l = licenseOf(c.license), name = this.name(c);

@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
+import { icon } from './icon';
 
 const notice = `<head>\n<!--\n${readFileSync(new URL('./web-notice.txt', import.meta.url), 'utf8')}-->`;
 /** Build to one HTML file that is not allowed to contact anything, so "your file stays on this computer" is enforced by the browser. */
@@ -30,5 +31,5 @@ const table = TABLE ? { '^/(live(\\?|$)|files|play|pause|resume|stop|speed|statu
 const common = { server: { host: '127.0.0.1', port: 5199 } };
 /** The live page may call one address: the table that serves it. */
 export default defineConfig(({ mode }) => mode === 'live'
-  ? { ...common, server: { ...common.server, proxy: table }, plugins: [oneFile("connect-src 'self'; "), standIn], build: { modulePreload: false, target: 'es2022', outDir: 'dist-live', rollupOptions: { input: 'live.html' } } }
+  ? { ...common, server: { ...common.server, proxy: table }, plugins: [icon(), oneFile("connect-src 'self'; "), standIn], build: { modulePreload: false, target: 'es2022', outDir: 'dist-live', rollupOptions: { input: 'live.html' } } }
   : { ...common, plugins: [oneFile()], build: { modulePreload: false, target: 'es2022' } });
