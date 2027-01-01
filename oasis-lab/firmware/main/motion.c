@@ -435,6 +435,43 @@ static const char *search_mark(void)
     return jog(0, STEPS_REV * 1.1f, SEEK, 1) == 1 ? NULL : "home sensor never seen";
 }
 
+/* One motor step further in, and then a rest in which the sensor is read. As jog(): 1 = it responded, 0 = it didn't, -1 = stop requested or the limit. */
+static int one_step_in(void)
+{
+    int r = jog(1, -1, SEEK_SLOW, 0);
+    for (int i = 0, off = 0; i < HZ / 5 && !r; i++) {
+        tick();
+        off = gpio_get_level(PIN_HOME) ? 0 : off + 1;
+        r = want_stop ? -1 : off >= 3;
+    }
+    return r;
+}
+
+/* The sensor should have responded by now. In the setup, a person decides whether the elbow goes on: FURTHER steps for each yes, one by one. `end` is the limit
+ * that holds anyway, so a yes never buys more than that: with a failed sensor, whoever always says yes still ends short of the catch. */
+#define LAST_BIT 30             /* steps, 0.9 mm: three times yes at most */
+#define FURTHER 10
+static answer_t ask(ask_t what);
+static int ask_further(float end, float origin)
+{
+    int r = 0;
+    while (!r && elbow() - 1 > end - .01f) {
+        if (searching) {
+            went = elbow() - origin;
+        }
+        if (ask(ASK_FURTHER) != SAID_YES) {
+            return want_stop ? -1 : 0;
+        }
+        for (int i = 0; i < FURTHER && !r && elbow() - 1 > end - .01f; i++) {
+            r = one_step_in();
+        }
+    }
+    return r;
+}
+
+/* Where that question comes, for a table that knows where its sensor let go: 10 steps beyond, or LAST_BIT before the limit if that is further. */
+static float ask_from(float end) { return fminf(end + LAST_BIT, edge - FURTHER); }
+
 static const char *find_marks(void)
 {
     const char *err = sure && !doubt && win.width ? to_mark() : search_mark();
@@ -461,7 +498,12 @@ static const char *find_marks(void)
     /* THE DANGEROUS MOVE: inwards, past the middle, towards the catch. The sensor should end it where it did in the first setup. If the elbow doesn't
      * switch the sensor on this table, only lowest() ends it. So it must be able to
      * get that far, from wherever the elbow is: half a turn was too short from the rim. */
-    if (jog(1, lowest() - elbow() - 1, SEEK, 0) != 1) {
+    if (learning) {                     /* the one homing with a person beside it, who is asked before the last stretch */
+        int r = jog(1, ask_from(lowest()) - elbow(), SEEK, 0);
+        if (r != 1 && (r || ask_further(lowest(), 0) != 1)) {
+            return NOT_REACHED;
+        }
+    } else if (jog(1, lowest() - elbow() - 1, SEEK, 0) != 1) {
         return NOT_REACHED;
     }
     let_go = elbow();
@@ -887,7 +929,13 @@ static const char *sense(float origin, find_t *f)
     if (same_side()) {
         return STOPPED;
     }
-    int r = jog(1, sense_low - elbow() - 1, 2 * ROLL, 0);
+    int r;
+    if (kept) {                         /* the count is known, so the limit is too, and the last stretch takes a yes */
+        r = jog(1, ask_from(sense_low) - elbow(), 2 * ROLL, 0);
+        r = r ? r : ask_further(sense_low, origin);
+    } else {
+        r = jog(1, sense_low - elbow() - 1, 2 * ROLL, 0);
+    }
     const char *err = r == 1 ? NULL : "the sensor didn't respond where it should. It may not be working, and going further could damage the table, so this firmware doesn't suit this table";
     if (!err) {         /* back out to where it comes on again, because fold counts from there, and then clear of that edge: elbow_to() takes an off for a mistake */
         err = jog(1, 100, SEEK_SLOW, 1) == 1 ? NULL : "the elbow lost its mark";
@@ -899,19 +947,6 @@ static const char *sense(float origin, find_t *f)
     went = elbow() - origin;
     limited = false;
     return want_stop ? STOPPED : err;
-}
-
-/* One motor step further in, and then a rest in which the sensor is read. As jog(): 1 = it responded, 0 = it didn't, -1 = stop requested or the limit. */
-#define LAST_BIT 30             /* steps, 0.9 mm: the end of the search goes one by one, because the catch may begin 19 steps beyond it */
-static int one_step_in(void)
-{
-    int r = jog(1, -1, SEEK_SLOW, 0);
-    for (int i = 0, off = 0; i < HZ / 5 && !r; i++) {
-        tick();
-        off = gpio_get_level(PIN_HOME) ? 0 : off + 1;
-        r = want_stop ? -1 : off >= 3;
-    }
-    return r;
 }
 
 /* From the middle on: where does the elbow switch the sensor? This is homing's dangerous move, with the middle seen by a person.
@@ -928,9 +963,7 @@ static const char *look(float origin, find_t *f, answer_t *a)
     float middle = elbow(), reach = fminf(f->reach, LOOK_PAST);
     search_low = middle - reach - 1;
     int r = jog(1, LAST_BIT - reach, SEEK, 0);
-    for (int i = 0; i < LAST_BIT && !r; i++) {
-        r = one_step_in();
-    }
+    r = r ? r : ask_further(middle - reach, origin);
     went = elbow() - origin;
     limited = false;
     if (want_stop) {

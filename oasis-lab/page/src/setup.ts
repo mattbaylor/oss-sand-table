@@ -20,6 +20,7 @@ const QUESTIONS: Record<string, Question> = {
   pair: { title: 'Which of the last two circles is bigger?', help: 'The newest circle has the color that the light has now. Compare it with the one the ball drew before it.', answers: [['yellow2', 'Yellow, at least twice as big'], ['yellow', 'Yellow, a little'], ['same', 'They look the same'], ['blue', 'Blue, a little'], ['blue2', 'Blue, at least twice as big']], again: true },
   still: { title: 'Did the ball stay in one place?', help: 'It may turn, but it should not draw a circle you can see.', answers: yesNo('Yes, it stayed', 'No, it drew a circle'), again: true },
   middle: { title: 'Is the ball in the middle, and did it stay there?', help: 'This is where every drawing will count from.', answers: yesNo('Yes', 'No') },
+  further: { title: "The sensor hasn't responded yet. Go on 10 more steps?", help: 'It should have responded by about here, so it may not be working. After three yeses at most, the table stops by itself. If the arm makes a noise or jerks, press Stop.', answers: yesNo('Go on 10 steps', 'No, bring the ball back') },
 };
 interface Step { name: string; look: string; drawing?: TemplateResult }
 /** The steps, as motion.c counts them from 1. The ring beside the ball has the same colors: show() there.  */
