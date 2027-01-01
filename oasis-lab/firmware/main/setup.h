@@ -16,7 +16,7 @@
 typedef enum { SAID_NONE, SAID_YES, SAID_NO, SAID_YELLOW2, SAID_YELLOW, SAID_SAME, SAID_BLUE, SAID_BLUE2, SAID_THERE, SAID_AGAIN } answer_t;
 typedef enum {
     F_ROLL,                     /* go to .at slowly. When the person says "there" on the way, stop, set .at to that place and pass SAID_THERE. Else SAID_NONE */
-    F_SENSE,                    /* go further in until the elbow switches the sensor, however far. Set .at to that place and pass SAID_YES. Only where that is known to work */
+    F_SENSE,                    /* go further in until the elbow switches the sensor, however far. Set .at to that place and pass SAID_YES. Only where that is known to work. SAID_NO: the person wants to find the middle with circles */
     F_LOOK,                     /* go from .at .reach further in, for the place where the elbow switches the sensor, and back. SAID_YES: found it */
     F_CLOSER,                   /* ask: did the ball come closer to the middle? */
     F_DRAW,                     /* draw a circle at .at and ask nothing. Circles are yellow and blue in turn: see .blue */

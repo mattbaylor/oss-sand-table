@@ -24,6 +24,7 @@ typedef struct {
     double at;                  /* where the elbow switches the sensor; 0: by lot */
     double least;               /* share of runs that must find the middle; below 0: none may */
     double quick;               /* the elbow is known to switch the sensor, this far past the middle */
+    bool circles;               /* ... but its place is lost, and the person wants the circles */
     int slips;                  /* this many of the answers about circles, anywhere in the run, are the opposite of what was seen */
     int slip_at;                /* the one slip is at this answer, 1 = the first. 0: by lot */
 } kind_t;
@@ -33,13 +34,15 @@ static const kind_t kinds[] = {
     { "careful, done here before", LOOKS, 4, .4, .7, 0, false, false, false, 0, 460, .99, 460 },
     { "careful, done before, then repaired", LOOKS, 4, .4, .7, 0, false, false, false, 0, 430, .99, 460 },
     { "poor eyes, 5% wrong, done before", LOOKS, 8, .8, 1.2, .05, false, false, false, 0, 460, .9, 460 },
-    { "careful, one slip", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .99, 0, 1 },
-    { "careful, slips at the first circles", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .99, 0, 1, 1 },
-    { "careful, slips at the second", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .99, 0, 1, 2 },
-    { "careful, slips at the third", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .99, 0, 1, 3 },
-    { "careful, two slips", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .95, 0, 2 },
-    { "careful, one slip, blind", LOOKS, 4, .4, .7, 0, false, true, false, 0, 0, -1, 0, 1 },
-    { "careful, two slips, blind", LOOKS, 4, .4, .7, 0, false, true, false, 0, 0, -1, 0, 2 },
+    { "careful, done before, circles first", LOOKS, 4, .4, .7, 0, false, false, false, 0, 460, .99, 460, true },
+    { "the same, blind", LOOKS, 4, .4, .7, 0, false, true, false, 0, 0, -1, 460, true },
+    { "careful, one slip", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .99, 0, false, 1 },
+    { "careful, slips at the first circles", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .99, 0, false, 1, 1 },
+    { "careful, slips at the second", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .99, 0, false, 1, 2 },
+    { "careful, slips at the third", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .99, 0, false, 1, 3 },
+    { "careful, two slips", LOOKS, 4, .4, .7, 0, false, false, false, 0, 0, .95, 0, false, 2 },
+    { "careful, one slip, blind", LOOKS, 4, .4, .7, 0, false, true, false, 0, 0, -1, 0, false, 1 },
+    { "careful, two slips, blind", LOOKS, 4, .4, .7, 0, false, true, false, 0, 0, -1, 0, false, 2 },
     { "careful, sensor blind to the elbow", LOOKS, 4, .4, .7, 0, false, true, false, 0, 0, -1 },
     { "careful, links 1.4 mm apart", LOOKS, 4, .4, 1.6, 0, false, false, false, 1.4, 0, .97 },
     { "poor eyes, 5% wrong", LOOKS, 8, .8, 1.2, .05, false, false, false, 0, 0, 0 },
@@ -132,6 +135,7 @@ int main(int argc, char **argv)
                     if (d == F_CLOSER) { seen = size(); d = find_next(&f, says(F_CLOSER, before, seen, 0)); }
                     continue;
                 }
+                if (d == F_SENSE && k->circles) { folded -= 1500; d = find_next(&f, SAID_NO); continue; }
                 if (d == F_SENSE) { go(-1e5); sensor = false; f.at = folded - out; d = find_next(&f, SAID_YES); continue; }
                 if (d == F_LOOK) {
                     double m = out + f.at, low = m - f.reach; bool here = !k->blind && low <= -lets_go && m > -lets_go;

@@ -21,7 +21,11 @@ const QUESTIONS: Record<string, Question> = {
   still: { title: 'Did the ball stay in one place?', help: 'It may turn, but it should not draw a circle you can see.', answers: yesNo('Yes, it stayed', 'No, it drew a circle'), again: true },
   middle: { title: 'Is the ball in the middle, and did it stay there?', help: 'This is where every drawing will count from.', answers: yesNo('Yes', 'No') },
   further: { title: "The sensor hasn't responded yet. Go on 10 more steps?", help: 'It should have responded by about here, so it may not be working. After three yeses at most, the table stops by itself. If the arm makes a noise or jerks, press Stop.', answers: yesNo('Go on 10 steps', 'No, bring the ball back') },
+  risk: { title: 'Go on to where the sensor should respond?', help: 'The sensor is the only thing that stops the arm there, just before its catch. The table has lost track of its arm and only knows the middle from your tap. If the sensor is broken, going on can damage your table.', answers: yesNo('Go on, I accept the risk', 'No, find the middle with circles first') },
+  blind: { title: "The sensor hasn't responded yet. Go on 17 more steps?", help: "The table only knows the middle from your tap, so it can't tell how close the arm is to its catch. If the sensor is broken, going on can damage your table. After five yeses it goes back out and finds the middle with circles.", answers: yesNo('Go on, I accept the risk', 'No, find the middle with circles first') },
 };
+/** The roll of a table that lost its arm's place. No circles follow, so here the tap itself counts. */
+const PASSING: Question = { title: 'Tap just as the ball reaches the middle', help: 'It rolls slowly and stops when you tap. Rather too early than too late: the table counts from your tap. Then it asks before it goes on.', answers: [['there', 'It is in the middle']] };
 interface Step { name: string; look: string; drawing?: TemplateResult }
 /** The steps, as motion.c counts them from 1. The ring beside the ball has the same colors: show() there.  */
 const STEPS: Step[] = [
@@ -48,6 +52,7 @@ const HINTS: [string, string][] = [
   ['The ball rolls in and', `It rolls slowly, for up to a minute. ${PAST}`],
   ['The ball rolls', 'It rolls slowly, for up to a minute. If it rolls outwards instead, press Stop.'],
   ['Looking for the sensor', PAST],
+  ['Going back out to find', 'The ball rolls outwards and draws a large circle. If it leaves its circle, press Stop.'],
   ['Going back out', 'One of the answers must have been a slip. That is fine: the ball rolls outwards, draws a large circle, and comes in again. If it leaves its circle, press Stop.'],
   ['Turning once around the middle', 'This takes about 40 seconds. The ball should stay in one place. If it draws a circle you can see, press Stop.'],
   ['Turning once', 'One takes about 40 seconds. If the ball wanders off, press Stop.'],
@@ -149,7 +154,7 @@ export class ArmSetup extends LitElement {
           <div><strong>${s.name}</strong>${state === 'now' ? html`<p>${look}</p>` : nothing}</div>${state === 'now' && drawing ? html`<svg class="look" viewBox="0 0 64 64" aria-hidden="true">${drawing}</svg>` : nothing}</li>`); })}</ol>`;
   }
   private question(b: Bench) {
-    const q = QUESTIONS[b.ask];
+    const q = b.ask === 'roll' && b.quick ? PASSING : QUESTIONS[b.ask];
     if (this.ending === b.no) return html`<div id="ask"><h4 id="question" tabindex="-1">Are you sure?</h4><p>With a no the setup ends here and the arm stays locked, because this firmware may not suit this table.</p>
       <div class="answers"><button data-is="no" aria-pressed=${this.chosen === 'no' ? 'true' : nothing} @click=${() => this.answer('no', b.no)}>Yes, end the setup</button><button data-is="back" @click=${() => { if (!this.chosen) { this.ending = -1; this.since = Date.now(); } }}>Ask me again</button></div></div>`;
     return html`<div id="ask"><h4 id="question" tabindex="-1">${q.title}</h4><p>${q.help}</p>
