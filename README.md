@@ -3,6 +3,7 @@
 A sand table draws pictures by rolling a ball through sand. This project has three parts:
 
 - **Firmware** for the Oasis Mini sand table (ESP32-S3, 43 LEDs), which replaces what the maker put on it.
+  The author has completed more than 100 drawings with it on their own table, and the table is fine.
 - **THRL**, a file format that ties the light to the drawing. It is meant for any sand table, not only this one.
   It has nothing to do with the `.thrl` files of Throughline, a screenwriting app.
 - **An editor** that opens a drawing, shows it in sand and adds the light.
@@ -73,7 +74,7 @@ Not yet, please: see the top of this page. This is for when it's ready, and for 
 Read [BACKOUT.md](oasis-lab/BACKOUT.md) and [BENCH.md](oasis-lab/BENCH.md) first.
 
 - Make the backup first, twice. It is the only way back, and it holds your table's private key: keep it private and out of git.
-- Get the ball and the sand ready. Let the original firmware do a full wipe, and pull the power plug when the ball is halfway out from the middle or a little further, never closer in. The first setup needs the ball that far out because the firmware can't tell yet which way is out, and smooth sand lets you see how the ball moves. The original firmware may move the ball when the power comes back, so look again before you install, and repeat this if the ball is closer in.
+- Get the ball and the sand ready. Let the original firmware do a full wipe, and pull the power plug when the ball is halfway out from the middle or a little further, never closer in. The first setup needs the ball that far out because the firmware can't tell yet which way is out, and smooth sand lets you see how the ball moves. We don't remember the original firmware moving the ball when the power comes back, but check before you install, and repeat this if the ball is closer in.
 - The arm starts locked. The first setup measures your table with you watching, because no two are alike, and unlocks it only when everything fits.
 - The ball goes to the middle, never through it. Past it the elbow meets a one-way catch.
 - There is no warranty: if it breaks your table, that is your loss. Sections 15 and 16 of the [license](LICENSE) say so in full.
