@@ -11,7 +11,8 @@ setup_test.py <port> <case> [seed]     A run prints its seed; the same seed give
   lean:N       the sensor's place differs by N steps with the side the shoulder came to its mark from: 17 to 19 on the real table, and v1.0.1 stopped there.
                Three setups in a row may not move the middle. Needs ready.bin
   late:N:P     a sensor at P that lets go N steps further in from the setup's own homing on. Up to 40 steps, and never beyond 475 in all, it must find it. Further:
-               locked, the ball out again, and a second try stays short of the catch as well. So 35:430 passes, while 45:430 and 25:460 end that way
+               locked, the ball out again, and a second try stays short of the catch as well. So 25:430 passes, while 45:430 and 25:460 end that way.
+               35:430 may end either way: 475 counts from the middle the person saw, and half a millimeter there is 18 steps
   again:HOW:WHERE   a short setup is broken off, and then the elbow's sensor fails. The next try must know where the arm stands, and end before the catch. Needs ready.bin.
                HOW: cut (the power), stop, or sound: a power cut, but the sensor is fine, so the next try must find the middle. WHERE: sense, circle, last (homing at its end)
   pushed       the arm was pushed while it stood still, and the setup that says so is stopped: what the table knew before may not count again. Needs ready.bin
