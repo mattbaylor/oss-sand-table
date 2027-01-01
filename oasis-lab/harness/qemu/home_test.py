@@ -43,7 +43,7 @@ if PART in ("", "rest"):
     shutil.copy(OUT + RESTED, OUT + IMG)
     with On("moved-in", -300, 0) as t:
         r = home(t); t.check("turned inwards by hand: homes, the sensor stops it", r == (200, "idle", "") and not t.catch(), r)
-        time.sleep(3); t.check("the owner may lock it, and unlock it again", [t.call("POST", "/bench/" + p)[0] for p in ("lock", "unlock")] == [200, 200])
+        time.sleep(3); t.check("the owner may lock it, and unlock it again", t.call("GET", "/bench")[1]["can_unlock"] and [t.call("POST", "/bench/" + p)[0] for p in ("lock", "unlock")] == [200, 200])
 
 if PART in ("", "cut"):
     # The power goes while the arm moves or while a drawing rests. Then the table has to find its center again from wherever that was, the rim at the widest reach included.
@@ -75,7 +75,7 @@ if PART in ("", "lost"):
     shutil.copy(OUT + "ready.bin", OUT + IMG); place(IMG, None)
     with On("lost", 1700) as t:
         b = t.call("GET", "/bench")[1]; t.check("a table that lost the place doesn't know it", not b["known"] and b["unlocked"]); r = t.call("POST", "/home"); time.sleep(2); s = t.call("GET", "/status")[1]; b = t.call("GET", "/bench")[1]
-        t.check("doesn't move, locks, and says what to do", s["state"] == "fault" and "setup" in s["fault"] and not b["unlocked"] and max([abs(e["p0"]) + abs(e["p1"]) for e in newest(t)] or [0]) < 5, (r, s["fault"])); t.check("the short setup is open to it", b["ready"] and b["quick"])
+        t.check("doesn't move, locks, and says what to do", s["state"] == "fault" and "setup" in s["fault"] and not b["unlocked"] and max([abs(e["p0"]) + abs(e["p1"]) for e in newest(t)] or [0]) < 5, (r, s["fault"])); t.check("the short setup is open to it", b["ready"] and b["quick"]); t.check("and nothing else unlocks it", not b["can_unlock"] and [t.call("POST", "/bench/" + p)[0] for p in ("unlock", "lock", "unlock")] == [409, 200, 409])
         t.call("PUT", "/files/a.thr", b"0 0\n1 .5\n"); t.check("and neither homes nor draws", [t.call("POST", p)[0] for p in ("/home", "/play?file=a.thr")] == [409] * 2)
     shutil.copy(OUT + "ready.bin", OUT + IMG); place(IMG, None)
     with On("near", -320) as t:         # as on the real table on 2026-12-31: just short of the sensor's place
