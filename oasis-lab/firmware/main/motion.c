@@ -74,6 +74,7 @@ static volatile int job;                /* 2 first setup, 4 scan */
 #define PAST_MORE 20.0f         /* once this table has homed: how far beyond the place where its own sensor let go */
 #define PAST_END 490.0f         /* and never further than this, wherever its sensor lets go */
 #define LOOK_PAST 475.0f        /* the first setup looks for that place no further than this past the middle that a person saw */
+#define PAST_ROUGH 475.0f       /* nor than this when the count may be off by TRACK */
 static float fold = 460;        /* from where the elbow lets the sensor come on to folded. The first setup measures it. It was built in before that */
 static bool searching;          /* the first setup, before the middle is known: then only this limit holds, set anew for every move */
 static float search_low;
@@ -115,7 +116,11 @@ static float lowest(void)
     if (searching) {
         return search_low;
     }
-    return !sure ? INFINITY : edge < 0 ? -fminf(PAST_END, PAST_MORE + (doubt ? 5 - tight : 0) - edge) : -PAST_MAX;
+    if (!sure) {
+        return INFINITY;
+    }
+    float far = edge < 0 ? PAST_MORE - edge : PAST_MAX;
+    return -(doubt ? fminf(PAST_ROUGH, far + 5) - tight : fminf(PAST_END, far));
 }
 
 /* How far the shoulder stands from the middle of its mark: half a turn at most, either way. */
@@ -141,7 +146,7 @@ static void note(int16_t at, int16_t in)          /* in: the same for a first se
 }
 
 /* And while it moves: see place.c. After a power cut the count is then off by 16 steps at most, and by the few the arm coasts. lowest() allows 5 more for that, so
- * that a sound table isn't locked, and with a failed sensor the elbow still ends short of 494 - 3. More often would wear the flash, more seldom reach the catch. */
+ * that a sound table isn't locked, but never more than PAST_ROUGH: with a failed sensor the elbow then ends at 491 at most, and the catch is at 494. More often would wear the flash, more seldom reach the catch. */
 #define TRACK 16
 static void track(bool now)
 {

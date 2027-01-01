@@ -61,10 +61,13 @@ if PART in ("", "cut"):
             b = t.call("GET", "/bench")[1]; t.check(f"{name}: off with the elbow at {at}, and it still knows", b["known"] and b["unlocked"]); s = t.call("GET", "/status")[1]; t.check("says why it started", s["started"] == "power on" and s["up"] >= 0, (s.get("started"), s.get("up")))
             r = home(t); lo, now = min(e["e"] for e in newest(t)), newest(t)[-1]["e"]; t.check(name + ": homes", r == (200, "idle", "") and abs(now) < 10 and lo > -470, (r, round(lo), round(now)))
 if PART in ("", "lost"):
-    for where in (4640, 2500, 300, -300):        # the same, and the elbow no longer switches the sensor: the limit must hold by the written place alone
+    for where, off in ((4640, 0), (2500, -15), (300, 15), (-300, -15)):        # the same, and the elbow no longer switches the sensor: the limit must hold by the written place alone, which may be 15 steps old
         shutil.copy(OUT + "ready.bin", OUT + IMG); place(IMG, where)
-        with On(f"cutblind{where}", where, OASIS_FAULT="elbowblind") as t:
-            r = home(t); lo = min(e["e"] for e in newest(t)); t.check(f"{where}, and the sensor fails: stops short of the catch", r[1] == "fault" and -CATCH < lo and not t.catch(), (r, round(lo))); time.sleep(1); t.check("locked", not t.call("GET", "/bench")[1]["unlocked"])
+        with On(f"cutblind{where}", where + off, OASIS_FAULT="elbowblind") as t:
+            r = home(t); lo = min(e["e"] for e in newest(t)); t.check(f"{where}, {off} off, and the sensor fails: stops short of the catch", r[1] == "fault" and -CATCH + 2 < lo and not t.catch(), (r, round(lo))); time.sleep(1); t.check("locked", not t.call("GET", "/bench")[1]["unlocked"])
+    for off in (15, -15):
+        shutil.copy(OUT + "ready.bin", OUT + IMG); place(IMG, 1000)
+        with On(f"old{off}", 1000 + off) as t: r = home(t); t.check(f"a sound table whose written place is {off} off: homes", r == (200, "idle", ""), (r, t.call("GET", "/bench")[1]["let_go"]))
     for what, at in (("dead sensor", 984), ("sound", 1000)):       # cut while a record was written: the one before it counts, and the limit is tighter
         shutil.copy(OUT + "ready.bin", OUT + IMG); place(IMG, 1000, torn=True)
         with On("torn-" + what.split()[0], at, **({"OASIS_FAULT": "elbowblind"} if "dead" in what else {})) as t:
