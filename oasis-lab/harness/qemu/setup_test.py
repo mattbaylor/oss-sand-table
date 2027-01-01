@@ -198,7 +198,10 @@ with Table(PORT, NAME, 3500, IMG=img, KEEP="1", **env) as t:
     ck = t.check; t.up(); t.login(); b = t.call("GET", "/bench")[1]; ck("a new table is locked and knows nothing", not b["unlocked"] and not b["ready"] and not b["known"], b)
     ck("so it can't unlock, home, or begin with the ball just anywhere", [t.call("POST", p)[0] for p in ("/bench/unlock", "/home", "/bench/setup?ball=left", "/bench/setup?ball=", "/bench/answer?no=0&is=yes", "/bench/light?led=1")] == [409, 409, 409, 400, 409, 409])
     T = time.time(); ck("starts", t.call("POST", "/bench/setup?ball=out")[0] == 200); b, asked, low = person(t, stop_at=(9 if b["quick"] else 11) if CASE == "stop" else None); print(f"'{mine(b)}' after {(time.time() - T) / 60:.0f} minutes, {b and b['circles']} circles; elbow at most {-low:.0f} steps past the middle")
-    ck("never as far as the catch", low > -CATCH and not t.catch(), round(low)); much = [p for d, p, a in done if d.startswith("Drawing the first") and not a and p is not None]; ck("the page can show how much of a long move is done", much and min(much) < 15 and max(much) > 85 and len(set(much)) > 20, much[:3] + much[-3:])
+    ck("never as far as the catch", low > -CATCH and not t.catch(), round(low)); much = [p for d, p, a in done if d.startswith("Drawing the first") and not a and p is not None]
+    whole = "pair" in asked or not CASE.startswith(("jam", "swap", "rev", "ring"))        # such a table can be refused before the first circle is closed
+    if whole: ck("the page can show how much of a long move is done", much and min(much) < 15 and max(much) > 85 and len(set(much)) > 20, much[:3] + much[-3:])
+    else: ck("as far as it came, the page can show how much of the first circle is done", much == sorted(much) and (not much or 0 <= much[0] < 15 and much[-1] <= 100), much[:3] + much[-3:])
     ck("and while it asks there is none", all(p is None for d, p, a in done if a and a != "roll"))
     if CASE == "stop":
         ck("Stop ends it, and nothing is wrong", b["result"] == "stopped" and t.call("GET", "/status")[1]["fault"] == "" and not b["unlocked"], b); ck("it knows the way back out", b["known"]); now = last(t)["e"]; time.sleep(1)
