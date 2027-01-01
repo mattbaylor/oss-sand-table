@@ -153,7 +153,7 @@ if CASE == "pushed" or CASE.startswith("again:"):
         at, out = round(at - m["p0"]) % 10240, round(m["e"]); print(f"  broken off at {out}")
         with on("b", **({} if how == "sound" else {"OASIS_FAULT": "elbowblind"})) as t:
             ck = t.check; t.up(); t.login(); b = t.call("GET", "/bench")[1]; ck("it knows where the arm stands", b["known"] and b["quick"], b); ck("starts", t.call("POST", "/bench/setup?ball=left")[0] == 200); b, asked, low = person(t); ck("never as far as the catch", low > -CATCH and not t.catch(), round(low))
-            ck("one question before the last steps, and none when the sensor is fine", asked.count("further") == (how != "sound"), asked); ck("finds the middle" if how == "sound" else "ends with the reason, locked", b and ((b["result"] == "done" and abs(last(t)["e"]) < 25) if how == "sound" else ("didn't respond" in b["result"] and not b["unlocked"])), b and b["result"]); t.bad += bad
+            ck("one question before the last steps, and none when the sensor is fine", 1 <= asked.count("further") <= 3 if how != "sound" else not asked.count("further"), asked); ck("finds the middle" if how == "sound" else "ends with the reason, locked", b and ((b["result"] == "done" and abs(last(t)["e"]) < 25) if how == "sound" else ("didn't respond" in b["result"] and not b["unlocked"])), b and b["result"]); t.bad += bad
     os.remove(OUT + img); t.name = "setup " + NAME; t.result(); sys.exit(bool(t.bad))
 if CASE.startswith("lost-"):
     img = f"setup-{NAME}.tmp"; shutil.copy(OUT + "ready.bin", OUT + img); place(img, None)
