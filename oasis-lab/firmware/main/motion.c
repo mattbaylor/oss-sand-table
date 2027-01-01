@@ -109,12 +109,13 @@ static float elbow(void) { return pos[1] - COUPLE * pos[0]; }
  * some 16 steps: while the arm moves, track() writes it down.
  * After a run fast enough to slip (motion_doubt()) the count may be a little off. It still holds as the limit, and the next homing counts anew.
  * And if someone turns the arm by hand while the power is off, the count is wrong and nothing here can tell. */
+static float tight;             /* the power went while the place was being written, so it may be this much older: that much less far in, until the next homing */
 static float lowest(void)
 {
     if (searching) {
         return search_low;
     }
-    return !sure ? INFINITY : edge < 0 ? -fminf(PAST_END, PAST_MORE + (doubt ? 5 : 0) - edge) : -PAST_MAX;
+    return !sure ? INFINITY : edge < 0 ? -fminf(PAST_END, PAST_MORE + (doubt ? 5 - tight : 0) - edge) : -PAST_MAX;
 }
 
 /* How far the shoulder stands from the middle of its mark: half a turn at most, either way. */
@@ -400,7 +401,7 @@ static const char *to_mark(void)
         return "stopped";
     }
     if (!gpio_get_level(PIN_HOME)) {        /* a motor stuck, or a person turned the arm. No search from here: that could be another whole turn */
-        return "the arm isn't where it was left. If it was moved by hand, start again";
+        return "the arm isn't where it was left, so it is locked. Do the arm's setup again, under Settings";
     }
     return jog(0, -700, SEEK, 0) == 1 ? NULL : "home sensor stuck on";
 }
@@ -1265,7 +1266,7 @@ void motion_init(void)
     if (nvs_open("oasis", NVS_READONLY, &h) == ESP_OK) {
         int16_t at, in;
         float by;
-        bool moving = place_load(&by);
+        bool cut, moving = place_load(&by, &cut);
         esp_ota_img_states_t age;
         bool fresh = esp_ota_get_state_partition(esp_ota_get_running_partition(), &age) == ESP_OK && age == ESP_OTA_IMG_PENDING_VERIFY;
         if (nvs_get_i16(h, "in", &in) == ESP_OK && in < 0) {
@@ -1290,6 +1291,7 @@ void motion_init(void)
         } else if (moving) {         /* it was moving when the power went */
             pos[1] = by;
             sure = doubt = true;
+            tight = cut ? TRACK : 0;
         }
         if (nvs_get_i16(h, "edge", &in) == ESP_OK) {
             edge = in;

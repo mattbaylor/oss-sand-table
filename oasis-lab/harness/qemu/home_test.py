@@ -14,8 +14,8 @@ class On:
     """The same table, switched on again with the arm at `start`, and off at the end as a power cut does it."""
     def __init__(s, name, start, mark=1500, **env): s.a = (name, start, mark, env)
     def __enter__(s):
-        n, start, mark, env = s.a; s.t = Table(PORT, f"h{PART}-" + n, 170, IMG=IMG, KEEP="1", OASIS_HOME=f"{mark}:89:{start}", **env); s.t.up(); s.t.login(); return s.t
-    def __exit__(s, *a): global bad; bad += s.t.bad; s.t.q.terminate(); s.t.q.wait(); time.sleep(.5)
+        n, start, mark, env = s.a; s.t = Table(PORT, f"h{PART}-" + n, 170, IMG=IMG, KEEP="1", OASIS_THIN="1", OASIS_HOME=f"{mark}:89:{start}", **env); s.t.up(); s.t.login(); return s.t
+    def __exit__(s, *a): global bad; bad += s.t.bad; s.t.q.terminate(); s.t.q.wait(); time.sleep(.5); s.t.bad or os.remove(OUT + s.t.name + "trace.jsonl")
 def home(t):
     """Find the center; the state it ends in, and the reason."""
     r = t.call("POST", "/home"); t.wait("/status", lambda s: s["state"] == "homing", 4); s = t.wait("/status", lambda s: s["state"] in ("idle", "fault", "unhomed"), 90); return r[0], s and s["state"], s and s["fault"]
@@ -47,7 +47,7 @@ if PART in ("", "rest"):
 
 if PART in ("", "cut"):
     # The power goes while the arm moves or while a drawing rests. Then the table has to find its center again from wherever that was, the rim at the widest reach included.
-    F = {"spiral": ("".join(f"{i / 5:.2f} {.2 + .7 * i / 400:.4f}\n" for i in range(400)), 3), "rays": ("".join(f"{i / 9:.2f} {i % 2 * .9 + .05:.2f}\n" for i in range(400)), 9), "rim": ("0 0\n0 1\n1 1\n2 1\n", 2.05),
+    F = {"spiral": ("".join(f"{i / 5:.2f} {.2 + .7 * i / 400:.4f}\n" for i in range(400)), 3), "rays": ("".join(f"{i / 9:.2f} {i % 2 * .9 + .05:.2f}\n" for i in range(400)), 3), "rim": ("0 0\n0 1\n1 1\n2 1\n", 2.05),
          "rest": ("#@ thrl: 1\n#@ ball[1]{point,speed,over,rest}:\n#@   1,null,0,600000\n0 0\n0 1\n1 1\n", 0), "middle": ("0 0\n0 .3\n3 .01\n9 .01\n", 2)}
     for name, (f, until) in F.items():
         shutil.copy(OUT + RESTED, OUT + IMG)
@@ -64,6 +64,10 @@ if PART in ("", "cut"):
         shutil.copy(OUT + "ready.bin", OUT + IMG); place(IMG, where)
         with On(f"cutblind{where}", where, OASIS_FAULT="elbowblind") as t:
             r = home(t); lo = min(e["e"] for e in newest(t)); t.check(f"{where}, and the sensor fails: stops short of the catch", r[1] == "fault" and -CATCH < lo and not t.catch(), (r, round(lo))); time.sleep(1); t.check("locked", not t.call("GET", "/bench")[1]["unlocked"])
+    for what, at in (("dead sensor", 984), ("sound", 1000)):       # cut while a record was written: the one before it counts, and the limit is tighter
+        shutil.copy(OUT + "ready.bin", OUT + IMG); place(IMG, 1000, torn=True)
+        with On("torn-" + what.split()[0], at, **({"OASIS_FAULT": "elbowblind"} if "dead" in what else {})) as t:
+            b = t.call("GET", "/bench")[1]; r = home(t); lo = min(e["e"] for e in newest(t)); t.check(f"half a record, {what}: short of the catch", b["known"] and -CATCH + 8 < lo and not t.catch() and (r[1] == "fault" if "dead" in what else True), (r, round(lo)))
     shutil.copy(OUT + "ready.bin", OUT + IMG); place(IMG, None)
     with On("lost", 1700) as t:
         b = t.call("GET", "/bench")[1]; t.check("a table that lost the place doesn't know it", not b["known"] and b["unlocked"]); r = t.call("POST", "/home"); time.sleep(2); s = t.call("GET", "/status")[1]; b = t.call("GET", "/bench")[1]
@@ -87,6 +91,6 @@ if PART in ("", "far"):
                 r = home(t); lo = min(e["e"] for e in newest(t)); t.check(jam + ": stops short of the catch", r[1] == "fault" and lo > -CATCH and not t.catch(), (r, round(lo)))
     shutil.copy(OUT + f"home-far{PART}.bin", OUT + IMG)
     with On("hand", at, (mark + 3000) % 10240) as t:
-        r = home(t); t.check("the shoulder turned by hand: says so", r[1] == "fault" and "moved by hand" in r[2], r); time.sleep(1); t.check("and locks", not t.call("GET", "/bench")[1]["unlocked"])
+        r = home(t); t.check("the shoulder turned by hand: says so", r[1] == "fault" and "where it was left" in r[2], r); time.sleep(1); t.check("and locks", not t.call("GET", "/bench")[1]["unlocked"])
 for f in (IMG, f"home-far{PART}.bin", RESTED): os.path.exists(OUT + f) and os.remove(OUT + f)
 print("RESULT home " + PART, "PASS" if not bad else f"{bad} FAILED"); sys.exit(bool(bad))

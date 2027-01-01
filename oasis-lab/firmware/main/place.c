@@ -40,11 +40,12 @@ static bool head(int s, uint32_t *n)
     return esp_flash_read(NULL, h, start(s), sizeof h) == ESP_OK && h[0] == ~h[1] && (*n = h[0], true);
 }
 
-/* The last good record of a sector, or -1; *used is how many places in it are taken. */
-static int scan(int s, int *used)
+/* The last good record of a sector, or -1; *used is how many places in it are taken, *cut whether a broken one came after it. */
+static int scan(int s, int *used, bool *cut)
 {
     uint16_t b[64];
     int found = -1;
+    *cut = false;
     *used = 0;
     for (int i = 0; i < RECORDS; i += 64) {
         int n = RECORDS - i < 64 ? RECORDS - i : 64;
@@ -55,17 +56,19 @@ static int scan(int s, int *used)
         for (int k = 0; k < n; k++) {
             if (b[k] != EMPTY) {
                 *used = i + k + 1;
-                found = b[k] == code(b[k] >> 4) ? b[k] >> 4 : found;
+                *cut = b[k] != code(b[k] >> 4);
+                found = *cut ? found : b[k] >> 4;
             }
         }
     }
     return found;
 }
 
-bool place_load(float *at)
+bool place_load(float *at, bool *cut)
 {
     uint32_t n, before = 0;
     int older = -1, used;
+    *cut = false;
     sector = last = -1;
     spare = 0;
     for (int s = 0; s < SECTORS; s++) {
@@ -77,10 +80,12 @@ bool place_load(float *at)
     if (sector < 0) {
         return false;
     }
-    last = scan(sector, &next);
+    last = scan(sector, &next, cut);
     if (last < 0) {                     /* just begun: the one before has it */
         older = (sector + SECTORS - 1) % SECTORS;
-        last = head(older, &before) && before == turn - 1 ? scan(older, &used) : -1;
+        bool was = *cut, end = false;
+        last = head(older, &before) && before == turn - 1 ? scan(older, &used, &end) : -1;
+        *cut = was || end;
     }
     *at = last * 2 - OFFSET;
     return last > LOST;
