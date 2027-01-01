@@ -48,7 +48,7 @@ const char *api_state(mstate_t s)
 }
 
 /* Why the table last started, so that nobody has to guess after an arm was found unhomed. */
-static const char *why_started(void)
+const char *why_started(void)
 {
     switch (esp_reset_reason()) {
     case ESP_RST_POWERON: return "power on";        /* also when a program on the USB port resets the chip */
@@ -494,6 +494,18 @@ static bool query(httpd_req_t *r, const char *key, char *out, size_t n);
 
 static const char *const ASKS[] = { "", "light", "together", "distance", "closer", "roll", "pair", "still", "middle" };      /* as ask_t */
 static const char *const ANSWERS[] = { "", "yes", "no", "yellow2", "yellow", "same", "blue", "blue2", "there", "again" };     /* as answer_t */
+
+/* What the table wrote down, oldest first, also from before it restarted. For the owner alone: it names the WiFi network and what was drawn. */
+static esp_err_t get_log(httpd_req_t *r)
+{
+    char piece[512];
+    uint32_t at = log_begin(), end = at + 64 * 1024;
+    esp_err_t e = httpd_resp_set_type(r, "text/plain; charset=utf-8");
+    for (size_t n; !e && at < end && (n = log_read(&at, piece, sizeof piece));) {
+        e = httpd_resp_send_chunk(r, piece, n);
+    }
+    return e ? e : httpd_resp_send_chunk(r, NULL, 0);
+}
 
 static esp_err_t get_bench(httpd_req_t *r)
 {
@@ -1085,6 +1097,7 @@ void api_start(void)
         { "/matter/*", HTTP_POST, { matter, OWNER } },
 #endif
         { "/update", HTTP_PUT, { put_update, OWNER } },
+        { "/log", HTTP_GET, { get_log, OWNER } },
         { "/bench", HTTP_GET, { get_bench, OWNER_OR_KEY } },
         { "/bench/*", HTTP_POST, { post_bench, OWNER } },
         { "/wifi*", HTTP_GET, { get_wifi, OWNER } },
