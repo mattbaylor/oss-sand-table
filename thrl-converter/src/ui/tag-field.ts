@@ -38,7 +38,13 @@ export class TagField extends LitElement {
     li { display: flex; gap: 10px; align-items: baseline; padding: 8px 10px; border-radius: 5px; border: 2px solid transparent; cursor: pointer; } li span { flex: 1; min-width: 0; overflow-wrap: anywhere; } li:hover { background: var(--button); } li.at { background: var(--button); border-color: var(--sand); }
     @media (pointer: coarse) { .tag { min-height: 36px; } li { padding: 11px 10px; } }`];
 
-  override connectedCallback() { super.connectedCallback(); this.used = kept(); }
+  /** A press on something else takes what was typed. Until the finger is up again nothing here changes size, or a button below would move away from under it. */
+  private down = false; private still = false;
+  private press = (e: Event) => { this.down = e.type === 'mousedown'; if (!this.down && this.still) setTimeout(() => { this.still = false; this.requestUpdate(); }); };
+  private left = () => { this.still = this.down; this.take(); };
+  override connectedCallback() { super.connectedCallback(); this.used = kept(); for (const t of ['mousedown', 'mouseup', 'dragend']) addEventListener(t, this.press, true); }
+  override disconnectedCallback() { super.disconnectedCallback(); this.still = false; for (const t of ['mousedown', 'mouseup', 'dragend']) removeEventListener(t, this.press, true); }
+  override shouldUpdate() { return !this.still; }
   override updated(was: PropertyValues<this>) { if (was.has('from') && this.from) void this.read(this.from); }
   private async read(from: string) {
     try {
@@ -81,7 +87,7 @@ export class TagField extends LitElement {
     return html`<label for="in" class=${this.quiet ? 'heard' : ''}>${this.label}</label>
       <div class="field" @click=${(e: Event) => { if (e.target === e.currentTarget) this.box.focus(); }}>${tags.map((t) => html`<button type="button" class="tag" aria-label="${t}, remove this tag" @click=${() => this.drop(t)}>${t}<span aria-hidden="true">×</span></button>`)}
         <input id="in" type="text" role="combobox" autocomplete="off" autocapitalize="none" maxlength=${MOST_TAGS} placeholder=${tags.length ? 'Add a tag' : 'Type a tag, or pick one'} aria-autocomplete="list" aria-expanded=${l.length > 0} aria-controls="list" aria-activedescendant=${l[this.at] ? `o${this.at}` : nothing} aria-describedby=${this.full ? 'full' : nothing}
-          @input=${this.type} @keydown=${this.key} @blur=${() => this.take()}></div>
+          @input=${this.type} @keydown=${this.key} @blur=${this.left}></div>
       <ul id="list" role="listbox" aria-label="Tags to pick from" ?hidden=${!l.length} @mousedown=${(e: Event) => e.preventDefault()}>${l.map((o, i) => html`<li id="o${i}" role="option" aria-selected=${i === this.at ? 'true' : 'false'} class=${i === this.at ? 'at' : ''} @click=${() => { this.take(o.take); this.box.focus(); }}><span>${o.count ? o.take : `Add “${o.take}” as a new tag`}</span><small>${drawings(o.count)}</small></li>`)}</ul>
       ${this.full ? html`<p id="full" class="bad" role="alert">There is no room for another tag. Remove one first.</p>` : nothing}
       ${often.length ? html`<div class="often" role="group" aria-label="Often used tags"><small aria-hidden="true">Often used:</small>${often.map((u) => html`<button type="button" class="tag" aria-label="${u.tag}, add this tag, ${drawings(u.count)}" @click=${() => { this.take(u.tag); this.box.focus(); }}>${u.tag}<span aria-hidden="true">${u.count}</span></button>`)}</div>` : nothing}
