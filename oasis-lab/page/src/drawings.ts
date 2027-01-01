@@ -15,7 +15,7 @@ import './picker';
 import './share-form';
 import { ask, call, form, Refused, tableName, tell } from './table';
 
-interface Doing { state: string; playing: string; speed: number; list?: { name: string } }
+interface Doing { locked?: boolean; state: string; playing: string; speed: number; list?: { name: string } }
 interface Card extends Item { known?: Known; url?: string; time?: number }
 
 /** Every drawing on the table: a card each, with the sand as it is when the drawing is done. */
@@ -57,7 +57,7 @@ export class TableDrawings extends LitElement {
 
   private look = () => { if (!document.hidden) void ask<Doing>('/status').then((s) => { const was = this.doing?.speed; this.doing = s; if (was !== s.speed) this.cards = this.cards?.map((c) => ({ ...c, time: this.time(c.known) })); }, () => {}); };
   private time(k?: Known) { return k?.track.length && this.doing?.speed ? secondsLeft(k.track, 0, this.doing.speed, k.pace) : undefined; }
-  private get busy() { const d = this.doing; return !d || !!d.playing || !!d.list?.name || d.state === 'homing'; }
+  private get busy() { const d = this.doing; return !d || !!d.playing || !!d.list?.name || d.state === 'homing' || !!d.locked; }
   private name(c: Card) { return c.known?.words.title || nice(c.name); }
 
   private async load() {
@@ -113,7 +113,7 @@ export class TableDrawings extends LitElement {
   }
   private find(tag: string) { this.sheet.close(); this.typed = tag; const f = this.renderRoot.querySelector<HTMLInputElement>('#find')!; f.value = tag; f.focus(); }
 
-  private why() { const d = this.doing; return !d ? '' : d.playing || d.list?.name ? `The table is drawing${d.playing ? ` ${nice(d.playing)}` : ' a playlist'}. Stop it on the Table tab to start another.` : d.state === 'homing' ? 'The table is finding its center.' : ''; }
+  private why() { const d = this.doing; return !d || d.locked ? '' : d.playing || d.list?.name ? `The table is drawing${d.playing ? ` ${nice(d.playing)}` : ' a playlist'}. Stop it on the Table tab to start another.` : d.state === 'homing' ? 'The table is finding its center.' : ''; }
   // ---- playlists ----
   private take(c: Card) {
     this.saved = ''; this.error = ''; const on = this.picked.includes(c.name);

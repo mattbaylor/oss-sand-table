@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Matt Baylor
 // SPDX-License-Identifier: GPL-3.0-only
 import { css, html, LitElement, nothing } from 'lit';
-import { customElement, query, state } from 'lit/decorators.js';
+import { customElement, property, query, state } from 'lit/decorators.js';
 import { angles } from '@thrl/core/light';
 import type { RGB } from '@thrl/core/thrl';
 import { colours, stoppedAt, TableLink, type Drawing, type Hello, type Settings, type Wire } from '@thrl/live/feed';
@@ -22,6 +22,8 @@ const lift = (c: RGB): RGB => { const k = Math.min(5, 1 / Math.max(1e-6, ...c));
 /** The table as it is right now: the sand, the ball and the ring, and what a person wants to do with them. */
 @customElement('table-now')
 export class TableNow extends LitElement {
+  /** nothing may move: the line above the page says why. Undefined while that isn't known */
+  @property({ attribute: false }) locked?: boolean;
   @state() private up = false;
   @state() private drawing?: Drawing;
   @state() private settings?: Settings;
@@ -90,9 +92,10 @@ export class TableNow extends LitElement {
   private slid(what: 'speed' | 'dim', path: string) { void this.do(async () => { await tell(path); setTimeout(() => { this.hand = { ...this.hand, [what]: undefined }; }, 600); }); }
   private words(): [string, string] {
     const d = this.drawing, s = this.settings, t = this.track, on = !!d?.playing;
-    if (!this.up) return ['Connecting…', ''];
+    if (!this.up || this.locked === undefined) return ['Connecting…', ''];
     if (this.arm === 'fault') return ['Stopped', 'The arm was not where it should be. Settings, under Arm, says why.'];
     if (this.arm === 'homing') return on ? [nice(d!.file), 'Finding the center first'] : ['Finding the center', ''];
+    if (!on && this.locked) return ["Can't draw yet", ''];
     if (!on) { const halt = stoppedAt(d, this.place); return ['Ready to draw', d?.run ? `${halt === undefined ? 'Finished' : 'Stopped before the end'}: ${nice(d.file)}` : '']; }
     if (!t || !s) return [nice(d!.file), ''];
     const at = Math.floor(this.place); if (at !== this.left.at || s.speed !== this.left.speed) this.left = { at, speed: s.speed, s: secondsLeft(t, at, s.speed, this.pace) };
@@ -103,14 +106,14 @@ export class TableNow extends LitElement {
   override render() {
     const d = this.drawing, s = this.settings, on = !!d?.playing, q = this.list, [title, line] = this.words(), speed = this.hand.speed ?? s?.speed ?? 6, dim = this.hand.dim ?? Math.round((s?.dim ?? 1) * 100);
     return html`<div class="stage"><sand-view></sand-view></div><aside>
-      <div><h1 class=${this.up ? '' : 'wait'}>${this.up ? nothing : html`<sand-wait></sand-wait>`}${title}</h1><p class="dim">${line}</p><p class="heard" role="status">${title}${this.up && this.arm === 'paused' ? ', paused' : on && this.resting ? ', resting' : ''}</p>${this.list ? html`<p id="list">${this.listed(this.list)}</p>` : nothing}${d?.note && on ? html`<p class="bad">Part of the file isn't used: ${d.note}</p>` : nothing}${this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing}
+      <div><h1 class=${this.up && this.locked !== undefined ? '' : 'wait'}>${this.up && this.locked !== undefined ? nothing : html`<sand-wait></sand-wait>`}${title}</h1><p class="dim">${line}</p><p class="heard" role="status">${title}${this.up && this.arm === 'paused' ? ', paused' : on && this.resting ? ', resting' : ''}</p>${this.list ? html`<p id="list">${this.listed(this.list)}</p>` : nothing}${d?.note && on ? html`<p class="bad">Part of the file isn't used: ${d.note}</p>` : nothing}${this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing}
         ${on ? html`<div class="bar" role="progressbar" aria-label="Drawn" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round(this.done * 100)}><i style="width:${this.done * 100}%"></i></div>` : nothing}
         <div class="buttons">${on ? html`${this.arm === 'moving' || this.arm === 'paused' ? html`<button ?disabled=${this.busy} @click=${() => this.do(() => tell(this.arm === 'paused' ? '/resume' : '/pause'))}>${this.arm === 'paused' ? 'Go on' : 'Pause'}</button>` : nothing}
-          <button ?disabled=${this.busy} @click=${() => this.do(() => tell('/stop'))}>Stop</button>` : q ? html`<button ?disabled=${this.busy} @click=${() => this.do(() => tell('/stop'))}>End the playlist</button>` : this.up && this.arm !== 'homing' ? html`<button class="main" @click=${() => this.dispatchEvent(new Event('drawings'))}>Choose a drawing</button><button ?disabled=${this.busy} @click=${() => this.do(() => tell('/home'))}>Find the center</button>` : nothing}${q && (q.doing !== 'drawing' || q.next) ? html`<button ?disabled=${this.busy} @click=${() => this.do(() => tell('/next'))}>${q.doing === 'waiting' ? 'Start it now' : q.doing === 'wipe' ? 'Skip the wipe' : 'Next drawing'}</button>` : nothing}</div></div>
+          <button ?disabled=${this.busy} @click=${() => this.do(() => tell('/stop'))}>Stop</button>` : q ? html`<button ?disabled=${this.busy} @click=${() => this.do(() => tell('/stop'))}>End the playlist</button>` : this.up && this.locked === false && this.arm !== 'homing' ? html`<button class="main" @click=${() => this.dispatchEvent(new Event('drawings'))}>Choose a drawing</button><button ?disabled=${this.busy} @click=${() => this.do(() => tell('/home'))}>Find the center</button>` : nothing}${q && (q.doing !== 'drawing' || q.next) ? html`<button ?disabled=${this.busy} @click=${() => this.do(() => tell('/next'))}>${q.doing === 'waiting' ? 'Start it now' : q.doing === 'wipe' ? 'Skip the wipe' : 'Next drawing'}</button>` : nothing}</div></div>
       <div><label class="slide">Ball speed<output>${speed} mm/s</output><input type="range" min="3" max="20" step="1" .value=${String(speed)} ?disabled=${!s} @input=${(e: Event) => { this.hand = { ...this.hand, speed: (e.target as HTMLInputElement).valueAsNumber }; }} @change=${() => this.slid('speed', `/speed?mm_s=${this.hand.speed}`)}></label>
         <label class="slide">Light<output>${dim ? `${dim}%` : 'off'}</output><input type="range" min="0" max="100" step="1" .value=${String(dim)} ?disabled=${!s} @input=${(e: Event) => { this.hand = { ...this.hand, dim: (e.target as HTMLInputElement).valueAsNumber }; }} @change=${() => this.slid('dim', `/dim?level=${(this.hand.dim ?? 100) / 100}`)}></label>
         <label class="row"><span>One color for the whole ring</span><input type="color" value="#ffb45a" @change=${(e: Event) => this.do(() => tell(`/led?mode=solid&color=${(e.target as HTMLInputElement).value.slice(1)}`))}></label>
         ${on && d?.light && s && s.light !== 'pattern' ? html`<button @click=${() => this.do(() => tell('/led?mode=pattern'))}>Use the drawing's light again</button>` : nothing}</div>
-      <table-playlists .playing=${q?.name ?? ''} .busy=${on || !!q || this.arm === 'homing' || !this.up} .files=${this.files}></table-playlists></aside>`;
+      <table-playlists .playing=${q?.name ?? ''} .busy=${this.locked !== false || on || !!q || this.arm === 'homing' || !this.up} .files=${this.files}></table-playlists></aside>`;
   }
 }

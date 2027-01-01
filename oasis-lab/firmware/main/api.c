@@ -70,10 +70,10 @@ void api_status(char *b, size_t size)
     snprintf(b, size, "{\"state\":\"%s\",\"fault\":\"%s\",\"playing\":\"%s\",\"progress\":%.4f,\"point\":%.3f,\"resting\":%s,\"note\":\"%s\","
              "\"theta\":%.4f,\"rho\":%.4f,\"speed\":%.1f,\"reach\":%.1f,\"led\":{\"mode\":\"%s\",\"dir\":%.1f,\"width\":%.1f,"
              "\"falloff\":%.2f,\"bright\":%.2f,\"color\":\"#%02x%02x%02x\",\"dim\":%.2f,\"on\":%s},"
-             "\"started\":\"%s\",\"up\":%lld,\"list\":{\"name\":\"%s\",\"doing\":\"%s\",\"at\":%d,\"count\":%d,\"next\":\"%s\",\"wait_s\":%d},\"time\":%lld,\"heap_low\":%u,\"heap\":%u}", api_state(m.state), m.fault ? m.fault : "",
+             "\"locked\":%s,\"version\":\"%s\",\"started\":\"%s\",\"up\":%lld,\"list\":{\"name\":\"%s\",\"doing\":\"%s\",\"at\":%d,\"count\":%d,\"next\":\"%s\",\"wait_s\":%d},\"time\":%lld,\"heap_low\":%u,\"heap\":%u}", api_state(m.state), m.fault ? m.fault : "",
              p.name, p.progress, p.place, m.resting ? "true" : "false", p.note, m.theta, m.rho, m.speed, kin_reach * 100, led_from_pattern() ? "pattern" : led_mode_name(l.mode),
              l.dir, l.width, l.falloff, l.bright, l.r, l.g, l.b, led_dimmer(), led_lit() ? "true" : "false",
-             why_started(), esp_timer_get_time() / 1000000, q.name, q.doing, q.at, q.count, q.next, q.wait_s,
+             motion_bench().unlocked ? "false" : "true", esp_app_get_description()->version, why_started(), esp_timer_get_time() / 1000000, q.name, q.doing, q.at, q.count, q.next, q.wait_s,
              time(NULL) > 1767225600 ? (long long)time(NULL) : 0,         /* 0 until the clock is set */
              (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL), (unsigned)esp_get_free_heap_size());
 }

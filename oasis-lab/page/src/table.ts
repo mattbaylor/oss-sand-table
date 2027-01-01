@@ -4,9 +4,9 @@ import { css } from 'lit';
 
 /** One call to the table that serves this page. Its answers are JSON, and a refusal says why. */
 export class Refused extends Error { constructor(m: string, readonly status: number) { super(m); } }
-export async function call(method: string, path: string, body?: object | Blob): Promise<Response> {
+export async function call(method: string, path: string, body?: object | Blob, signal?: AbortSignal): Promise<Response> {
   let r: Response;
-  try { r = await fetch(path, { method, body: body instanceof Blob ? body : body && JSON.stringify(body) }); } catch { throw new Error('Lost touch with the table.'); }
+  try { r = await fetch(path, { method, signal, body: body instanceof Blob ? body : body && JSON.stringify(body) }); } catch { throw new Error('Lost touch with the table.'); }
   if (!r.ok) {
     const why = await r.json().then((j) => j.error as string, () => '');
     if (r.status === 401 && path !== '/login') window.dispatchEvent(new Event('signed-out'));
@@ -14,7 +14,7 @@ export async function call(method: string, path: string, body?: object | Blob): 
   }
   return r;
 }
-export const ask = async <T>(path: string): Promise<T> => (await call('GET', path)).json();
+export const ask = async <T>(path: string, signal?: AbortSignal): Promise<T> => (await call('GET', path, undefined, signal)).json();
 export const tell = async <T = unknown>(path: string, body?: object): Promise<T> => (await call('POST', path, body)).json();
 
 /** A name the table takes: letters, digits, _ and -, at most 27 with the ending. Undefined when it isn't a drawing. */

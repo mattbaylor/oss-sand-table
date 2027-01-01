@@ -7,9 +7,9 @@ import '@thrl/ui/sand-wait';
 import { base } from '@thrl/ui/style';
 import type { Bench } from './setup';
 import './setup';
-import { ask, call, form, tell } from './table';
+import { ask, form, tell } from './table';
 
-interface Status { state: string; fault: string; playing: string; reach?: number }
+interface Status { version?: string; state: string; fault: string; playing: string; reach?: number }
 interface Wifi { joined: boolean; ssid: string; ip: string; trying: boolean; failed: boolean; setup: boolean }
 interface Hook { name: string; url: string; last: string; seconds_ago: number }
 interface Matter { homes: number; code?: string; open_seconds: number }
@@ -28,6 +28,7 @@ export class TableSettings extends LitElement {
   @state() private newKey?: { key: string; fingerprint: string };
   @state() private newSecret?: string;
   private timer = 0;
+  private slow = 0;
 
   static override styles = [base, form, css`
     :host { display: block; max-width: 720px; margin: 0 auto; padding: 18px; } details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; } summary { padding: 13px 16px; cursor: pointer; font-weight: 600; } summary small { color: var(--dim); font-weight: 400; margin-left: 8px; font-size: 14px; }
@@ -44,18 +45,26 @@ export class TableSettings extends LitElement {
     } catch (e) { this.say((e as Error).message, true); }
     if (this.isConnected) this.timer = window.setTimeout(() => this.load(), 3000);
   }
-  private say(text: string, bad = false) { this.said = text; this.bad = bad; }
-  private async do(f: () => Promise<unknown>, done = '') { this.say(WORKING); try { await f(); this.say(done); } catch (e) { this.say((e as Error).message, true); } void this.load(); }
+  private say(text: string, bad = false) { clearTimeout(this.slow); this.said = text; this.bad = bad; }
+  private async do(f: () => Promise<unknown>, done = '') {
+    this.say(''); this.slow = window.setTimeout(() => this.say(WORKING), 400);       /* at once, it would push the page down and let it jump back after most clicks */
+    try { await f(); this.say(done); } catch (e) { this.say((e as Error).message, true); } void this.load();
+  }
   private sent = (f: (d: Record<string, string>) => Promise<unknown>, done = '') => (e: Event) => { e.preventDefault(); const el = e.target as HTMLFormElement, d = Object.fromEntries([...new FormData(el)].map(([k, v]) => [k, String(v)])); void this.do(async () => { await f(d); el.reset(); }, done); };
   private scan = () => { if (!this.nets.length) void ask<string[]>('/wifi/scan').then((l) => { this.nets = l; }, () => {}); };
   private install = (e: Event) => {
     e.preventDefault(); const file = (e.target as HTMLFormElement).querySelector('input')!.files![0];
     void this.do(async () => {
       if ((await ask<Status>('/status')).playing) { if (!confirm('This stops the drawing. Go on?')) throw new Error('Nothing was changed.'); await tell('/stop'); }
-      this.say("Sending the new version. Don't turn the table off."); await call('PUT', '/update', file); setTimeout(() => location.reload(), 9000);
-    }, 'The table is restarting. This page comes back in ten seconds.');
+      this.dispatchEvent(new CustomEvent('install', { detail: file }));
+    });
   };
 
+  /** Down to the arm's setup, for a button that is further up or on another page. */
+  async setup() {
+    while (!this.all) { if (!this.isConnected) return; await new Promise((r) => setTimeout(r, 100)); } await this.updateComplete;
+    const at = this.renderRoot.querySelector<HTMLDetailsElement>('#setup')!; at.open = true; at.parentElement!.closest('details')!.open = true; at.scrollIntoView({ block: 'start' }); at.querySelector('summary')!.focus({ preventScroll: true });
+  }
   private group(title: string, note: string, body: TemplateResult, open = false) { return html`<details ?open=${open}><summary><h2>${title}</h2> <small>${note}</small></summary><div>${body}</div></details>`; }
   private wifi(w: Wifi) {
     return this.group('WiFi', w.joined ? w.ssid : w.trying ? `joining ${w.ssid}` : 'not joined', html`
@@ -65,7 +74,7 @@ export class TableSettings extends LitElement {
   }
   private arm(b: Bench, s: Status) {
     return this.group('Arm', s.fault ? 'stopped' : b.unlocked ? 'ready' : 'locked', html`
-      ${s.fault ? html`<p class="bad">${s.fault}</p>` : nothing}<p>${b.unlocked ? 'The arm is unlocked, so the table can draw.' : "The arm is locked, so the table won't draw."}</p>
+      ${b.unlocked ? html`${s.fault ? html`<p class="bad">${s.fault}</p>` : nothing}<p>The arm is unlocked, so the table can draw.</p>` : nothing}
       <div class="buttons"><button id="halt" @click=${() => this.do(() => tell('/bench/stop'), 'Stop sent.')}>Stop the arm</button><button id="lock" ?disabled=${b.busy} @click=${() => this.do(() => tell(`/bench/${b.unlocked ? 'lock' : 'unlock'}`))}>${b.unlocked ? 'Lock the arm' : 'Unlock the arm'}</button></div>
       ${s.reach ? html`<label for="reach">How far out drawings go</label><select id="reach" ?disabled=${!!s.playing} @change=${(e: Event) => this.do(() => tell(`/reach?percent=${(e.target as HTMLSelectElement).value}`), 'Saved.')}>
         ${[97, 98, 98.5, 99].map((p) => html`<option value=${p} ?selected=${s.reach === p}>${p}% of the arm's length</option>`)}</select><p class="dim">97% is the maker's own. Go up one step at a time, and watch the ball go once around the edge before the next.</p>` : nothing}
@@ -99,7 +108,8 @@ export class TableSettings extends LitElement {
     const a = this.all;
     return html`<h1 class="heard">Settings</h1><div class="tell" role="status">${this.said ? html`<p class="said wait ${this.bad ? 'bad' : ''}">${this.said === WORKING ? html`<sand-wait></sand-wait>` : nothing}${this.said}</p>` : nothing}</div>
       ${a ? html`${this.wifi(a.wifi)}${this.arm(a.bench, a.status)}${this.keys(a.keys, a.mayHook)}${a.matter ? this.home(a.matter) : nothing}${this.hooks(a.hooks)}` : html`<p class="dim wait"><sand-wait></sand-wait>Asking the table…</p>`}
-      ${this.group('Version', '', html`<p>If a new version doesn't stay up for half a minute, the table goes back to the one before.</p><form @submit=${this.install}><label for="bin">Program file</label><input id="bin" type="file" accept=".bin" required><button>Update the table</button></form>`)}
+      ${this.group('Version', a?.status.version ?? '', html`${a?.status.version ? html`<p>The table runs version ${a.status.version}.</p>` : nothing}<p>If a new version doesn't stay up for half a minute, the table goes back to the one before.</p><form @submit=${this.install}><label for="bin">Program file</label><input id="bin" type="file" accept=".bin" required><button>Update the table</button></form>`)}
       ${this.group('Sign-in', '', html`<div class="buttons"><button @click=${() => this.dispatchEvent(new Event('password'))}>Change password</button><button @click=${() => this.do(async () => { await tell('/logout'); window.dispatchEvent(new Event('signed-out')); })}>Sign out</button></div>`)}`;
   }
 }
+declare global { interface HTMLElementTagNameMap { 'table-settings': TableSettings } }
