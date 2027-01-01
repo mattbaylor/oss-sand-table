@@ -21,6 +21,9 @@ must end with "VERIFY OK". The chip then waits, so stock doesn't start and move 
 verified backup by itself. `STAY=1` on the flash tool too leaves our firmware waiting, for a flash with nobody there; `tools/listen.sh /dev/cu.XXXX` starts it.
 **Interrupted:** during the backup nothing has changed. During the flash neither firmware starts (rehearsed: ring and motors get nothing); run the same command again. Afterwards make a second copy, like A3.
 
+**If the table already runs our firmware** and you want to start from nothing, all of it goes too: drawings, playlists, password, keys, WiFi. Save the drawings first. Keep this backup apart, or `restore_stock.sh` would take it
+for stock: put `OASIS_BACKUP_DIR=~/oasis-firmware/ours` before both commands. Bring the ball about halfway out with a drawing beforehand. After that our firmware moves nothing by itself when the power comes back, so the plug may be moved.
+
 **B0, the sum.** The LEDs may take 0.5 A at most (`LED_MAX_MA`), by the usual 20 mA per colour. The board, WiFi and motors come on top, and the
 motor current is not known. A USB meter in the cable while stock draws gives it. Go only if the label is at least 0.5 A above what stock
 draws with its lights off. Raise `LED_MAX_MA` only from those two readings.
