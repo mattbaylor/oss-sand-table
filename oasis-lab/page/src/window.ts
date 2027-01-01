@@ -9,6 +9,7 @@ import { base } from '@thrl/ui/style';
 import { sun } from '@thrl/ui/theme';
 import { Track } from '@thrl/ui/track';
 import '@thrl/ui/sand-view';
+import '@thrl/ui/sand-wait';
 
 /** What run.py says about the table as a thing. The firmware has no part in this page. */
 interface About { on: boolean; why: string; fault: string; caught: boolean; seed: number; port: number; held: number; measures: Record<'switch' | 'play' | 'half' | 'ring' | 'arm', number> }
@@ -64,7 +65,7 @@ export class TableWindow extends LitElement {
     const a = this.about, off = !a?.on, table = a ? `https://${location.hostname}:${a.port}/` : '';
     return html`<header class="sun"><h1>Emulated sand table</h1>${a ? html`<a class="button" href=${table} target="sand-table" rel="noopener">Open the table's own page</a>` : nothing}</header><div class="stage"><sand-view></sand-view></div><aside>
       <p>This is the table as you would see it standing over it, with its cable at the top. The lights sit under the edge, so you see only what they do to the sand. The real firmware runs inside. Nothing here can touch a real table.</p>
-      <p role="status">${this.lost ? 'Lost touch with the emulator. Trying again.' : !a ? 'Looking for the table…' : a.on ? (this.held ? `The button is held for ${this.held} more seconds.` : 'The power is on.') : 'The power is off.'}</p>
+      <p role="status">${this.lost ? 'Lost touch with the emulator. Trying again.' : !a ? html`<span class="wait"><sand-wait></sand-wait>Looking for the table…</span>` : a.on ? (this.held ? `The button is held for ${this.held} more seconds.` : 'The power is on.') : 'The power is off.'}</p>
       ${a?.why ? html`<p class="bad">${a.why}</p>` : nothing}${a?.caught ? html`<p class="bad" role="alert">The elbow has folded as far as its catch. On a real table that can damage the arm. If you changed the firmware, that is what to look at.</p>` : nothing}${this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing}
       <h2>The first time</h2>
       <ol><li>Open the table's own page. The browser warns, because the table made its certificate itself. Go on anyway.</li>

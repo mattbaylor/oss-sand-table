@@ -10,6 +10,7 @@ import { nice, paces, points, secondsLeft, timeLeft, type Pace, type Point } fro
 import { base } from '@thrl/ui/style';
 import { Track } from '@thrl/ui/track';
 import '@thrl/ui/sand-view';
+import '@thrl/ui/sand-wait';
 import { ask, call, form, tell } from './table';
 import './playlists';
 
@@ -102,7 +103,7 @@ export class TableNow extends LitElement {
   override render() {
     const d = this.drawing, s = this.settings, on = !!d?.playing, q = this.list, [title, line] = this.words(), speed = this.hand.speed ?? s?.speed ?? 6, dim = this.hand.dim ?? Math.round((s?.dim ?? 1) * 100);
     return html`<div class="stage"><sand-view></sand-view></div><aside>
-      <div><h1>${title}</h1><p class="dim">${line}</p><p class="heard" role="status">${title}${this.up && this.arm === 'paused' ? ', paused' : on && this.resting ? ', resting' : ''}</p>${this.list ? html`<p id="list">${this.listed(this.list)}</p>` : nothing}${d?.note && on ? html`<p class="bad">Part of the file isn't used: ${d.note}</p>` : nothing}${this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing}
+      <div><h1 class=${this.up ? '' : 'wait'}>${this.up ? nothing : html`<sand-wait></sand-wait>`}${title}</h1><p class="dim">${line}</p><p class="heard" role="status">${title}${this.up && this.arm === 'paused' ? ', paused' : on && this.resting ? ', resting' : ''}</p>${this.list ? html`<p id="list">${this.listed(this.list)}</p>` : nothing}${d?.note && on ? html`<p class="bad">Part of the file isn't used: ${d.note}</p>` : nothing}${this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing}
         ${on ? html`<div class="bar" role="progressbar" aria-label="Drawn" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${Math.round(this.done * 100)}><i style="width:${this.done * 100}%"></i></div>` : nothing}
         <div class="buttons">${on ? html`${this.arm === 'moving' || this.arm === 'paused' ? html`<button ?disabled=${this.busy} @click=${() => this.do(() => tell(this.arm === 'paused' ? '/resume' : '/pause'))}>${this.arm === 'paused' ? 'Go on' : 'Pause'}</button>` : nothing}
           <button ?disabled=${this.busy} @click=${() => this.do(() => tell('/stop'))}>Stop</button>` : q ? html`<button ?disabled=${this.busy} @click=${() => this.do(() => tell('/stop'))}>End the playlist</button>` : this.up && this.arm !== 'homing' ? html`<button class="main" @click=${() => this.dispatchEvent(new Event('drawings'))}>Choose a drawing</button><button ?disabled=${this.busy} @click=${() => this.do(() => tell('/home'))}>Find the center</button>` : nothing}${q && (q.doing !== 'drawing' || q.next) ? html`<button ?disabled=${this.busy} @click=${() => this.do(() => tell('/next'))}>${q.doing === 'waiting' ? 'Start it now' : q.doing === 'wipe' ? 'Skip the wipe' : 'Next drawing'}</button>` : nothing}</div></div>
