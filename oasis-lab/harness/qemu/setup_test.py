@@ -10,7 +10,8 @@ setup_test.py <port> <case> [seed]     A run prints its seed; the same seed give
                it gets this version over WiFi, and the setup brings the ball out. Needs ready.bin
   lean:N       the sensor's place differs by N steps with the side the shoulder came to its mark from: 17 to 19 on the real table, and v1.0.1 stopped there.
                Three setups in a row may not move the middle. Needs ready.bin
-  late:N       from the setup's own homing on, the sensor lets go N steps further in. Up to 35 it must find it. Further: locked, the ball out again, and the short way open
+  late:N:P     a sensor at P that lets go N steps further in from the setup's own homing on. Up to 40 steps, and never beyond 475 in all, it must find it. Further:
+               locked, the ball out again, and the short way open. So 35:430 passes, while 45:430 and 25:460 end that way
   slip         as sound, but the second comparison of two circles gets the wrong answer: it must find the way from there, or say to start over
   jam0:N jam1:N    a motor stops turning after N steps  taps   someone who always takes the first answer     stop   Stop, then on from there
 A sound run takes about half an hour, most faults a minute or two. test_setup.c tries the decisions on many more tables and people."""
@@ -134,14 +135,14 @@ if CASE == "recover":
         t.call("PUT", "/files/x.thr", b"0 0\n0 1\n1 1\n"); time.sleep(4); t.call("POST", "/home"); ck("homes", t.wait("/status", lambda s: s["state"] == "homing", 5) and (t.wait("/status", lambda s: s["state"] in ("idle", "fault"), 200) or {}).get("state") == "idle"); t.call("POST", "/play?file=x.thr"); ck("and draws", t.wait("/status", lambda s: s["state"] == "moving", 90) is not None and t.wait("/status", lambda s: not s["playing"], 90) is not None and not t.call("GET", "/status")[1]["fault"])
     os.remove(OUT + img); t.name = "setup " + NAME; t.result(); sys.exit(bool(t.bad))
 if CASE.startswith(("lean", "late:")):
-    img = f"setup-{NAME}.tmp"; N = float(CASE[5:]); shutil.copy(OUT + "ready.bin", OUT + img); place(img, 1700); out = 1700; got = []
+    img = f"setup-{NAME}.tmp"; N = float(CASE.split(":")[1]); switch = float((CASE.split(":") + [switch])[2]); FAR = CASE.startswith("late") and N > min(40, 475 - switch); shutil.copy(OUT + "ready.bin", OUT + img); place(img, 1700); out = 1700; got = []
     with Table(PORT, NAME, 2400, IMG=img, KEEP="1", OASIS_THIN="1", OASIS_HOME=f"{at}:{half}:{out}", OASIS_TABLE=f"{switch}:{CATCH}:0", OASIS_FAULT=CASE) as t:
         ck = t.check; t.up(); t.login()
-        if CASE.startswith("late") and N > 35:
+        if FAR:
             ck("starts", t.call("POST", "/bench/setup?ball=left")[0] == 200); b, asked, low = person(t); e = last(t)["e"]; ck("it ends at the last move, locked, and the sensor isn't blamed", b and "never reached its mark" in b["result"] and not b["unlocked"] and b["ready"] and b["quick"] and b["once"], b)
             ck("never as far as the catch", low > -CATCH and not t.catch(), round(low)); ck("the ball is halfway out again", 1650 < e < 1760, round(e)); ck("no Home, no drawing", [t.call("POST", p)[0] for p in ("/home", "/play?file=a.thr")] == [409] * 2)
             ck("the short way is open", t.call("POST", "/bench/setup?ball=near")[0] == 200); b, asked, low = person(t); ck("and works", b and b["result"] == "done" and b["circles"] <= 5 and low > -CATCH and not t.catch(), b and (b["result"], b["circles"], round(low)))
-        for i in range(0 if CASE.startswith("late") and N > 35 else 3):
+        for i in range(0 if FAR else 3):
             ck("starts", t.call("POST", "/bench/setup?ball=left")[0] == 200); b, asked, low = person(t); ck(f"setup {i + 1}", b and b["result"] == "done" and low > -CATCH and not t.catch(), b and b["result"]); time.sleep(3); t.call("POST", "/home"); t.wait("/status", lambda s: s["state"] == "homing", 5)
             t.wait("/status", lambda s: s["state"] in ("idle", "fault"), 200); b = t.call("GET", "/bench")[1]; got.append((b["fold"], round(last(t)["e"], 1), b.get("strayed"))); print("  fold, where homing ends, strayed:", got[-1], flush=True)
         if got: ck("no setup moves the middle", max(abs(g[1] - got[0][1]) for g in got) <= 6 and max(abs(g[0] - got[0][0]) for g in got) <= 6, got); ck("and it is where the person saw it", all(abs(g[1]) <= 25 for g in got), got)
