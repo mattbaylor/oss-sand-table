@@ -19,7 +19,7 @@ ARM = ["first-start", "setup-good", "setup-stop", "setup-sensor0", "setup-sensor
 WORDS = {"first-start": "first start and sign-in", "swap": "from the release to this build and back: settings and the arm's place", "power-cut": "power cut while it draws", "setup-good": "the whole first setup", "setup-blind": "setup with a sensor the elbow doesn't switch",
          "setup-sensor0": "setup with a dead sensor", "setup-sensor1": "setup with a stuck sensor", "geometry": "the arm's geometry", "decisions": "the setup's decisions, on made-up tables", "page": "the page in a real browser",
          "setup-slip-3": "setup with a wrong third answer", "setup-slip-8": "setup with a wrong eighth answer", "setup-no-further": "setup, and a no to going on", "setup-lost-no": "setup of a table that lost its arm's place, with the circles",
-         "setup-lost-blind": "the same with a dead sensor and a yes each time", "log": "the table's log", "home-rest": "homing from rest, and with a sensor that fails", "home-cut": "homing after a power cut while it draws", "home-save": "a power cut while a file is saved", "home-lost": "homing when the place is lost or old", "home-far": "homing from far away, and with a stuck motor"}
+         "setup-lost-blind": "the same with a dead sensor and a yes each time", "setup-lost-untapped": "the same, and nobody taps", "setup-lost-far": "setup of a table that lost its place, from further out", "log": "the table's log", "home-rest": "homing from rest, and with a sensor that fails", "home-cut": "homing after a power cut while it draws", "home-save": "a power cut while a file is saved", "home-lost": "homing when the place is lost or old", "home-far": "homing from far away, and with a stuck motor"}
 
 class Stop(Exception): pass
 def sh(*a, cwd=None, ok=False, log=None, env=None, secs=None):
@@ -56,13 +56,12 @@ def settle(how):
     For others a person may have written down what belongs there: clashes/<name>.settled beside the .clash file that this makes. Else take it back."""
     c = (git("diff", "--name-only", "--diff-filter=U") or "").split(); any_ = bool(c)
     for x in [x for x in c if not x.endswith(".html.gz")]:
-        git("checkout", "--conflict=merge", "--", x); f = WORK / x; t = f.read_text(errors="replace") if f.exists() else ""; spots = CLASH.findall(t)
+        git("checkout", "--conflict=merge", "--", x); f = WORK / x; t = f.read_text(errors="replace") if f.exists() else ""; spots = CLASH.findall(t); open_ = not spots
         for ours, theirs in spots:
             k = DIR / "clashes" / hashlib.sha256(f"{ours}=======\n{theirs}".encode()).hexdigest()[:16]
-            if not k.with_suffix(".settled").exists(): k.parent.mkdir(exist_ok=True); k.with_suffix(".clash").write_text(f"{x}\n<<<<<<<\n{ours}=======\n{theirs}>>>>>>>\n"); say(f"{x} clashes: {k}.clash"); spots = []; break
-            t = CLASH.sub(lambda _: k.with_suffix(".settled").read_text(), t, count=1)
-        if not spots: break
-        f.write_text(t); git("add", "--", x); c.remove(x)
+            if k.with_suffix(".settled").exists(): t = t.replace(next(m[0] for m in CLASH.finditer(t) if m.groups() == (ours, theirs)), k.with_suffix(".settled").read_text(), 1)
+            else: open_ = True; k.parent.mkdir(exist_ok=True); k.with_suffix(".clash").write_text(f"{x}\n<<<<<<<\n{ours}=======\n{theirs}>>>>>>>\n"); say(f"{x} clashes: {k}.clash")
+        if not open_: f.write_text(t); git("add", "--", x); c.remove(x)
     if any_ and all(x.endswith(".html.gz") for x in c): c and (git("checkout", "--theirs", "--", *c), git("add", "--", *c)); git("-c", "core.editor=true", how, "--continue"); return True
     git(how, "--abort", ok=True); return False
 def mark(): return hashlib.sha256("\n".join(l for l in git("ls-tree", "-r", "HEAD", "--", *PARTS).splitlines() if not l.endswith(".html.gz")).encode()).hexdigest()[:16]
@@ -112,21 +111,28 @@ def old_emulator(tag):
     """The release's program for the emulated table, for the swap test. Built once for each release."""
     d = DIR / "releases" / tag
     if not (d / "emulator" / "fw-update.bin").exists():
-        src = d / "src"; shutil.rmtree(src, ignore_errors=True); src.mkdir(); t = d / "src.tar"; git("archive", "-o", t, tag, "oasis-lab"); sh("tar", "-xf", t, "-C", src); t.unlink(); build(src, "emulator", tag, d / "emulator"); shutil.rmtree(src)
+        src = d / "src"; shutil.rmtree(src, ignore_errors=True); src.mkdir(parents=True); t = d / "src.tar"; git("archive", "-o", t, tag, "oasis-lab"); sh("tar", "-xf", t, "-C", src); t.unlink(); build(src, "emulator", tag, d / "emulator"); shutil.rmtree(src)
     return d / "emulator"
+def older(tag):
+    """The releases before the last one, whole, for upgrade_test.py: people who skipped one go from there straight to this build."""
+    to = DIR / "older"; to.mkdir(exist_ok=True); tags = [x["tagName"] for x in json.loads(sh("gh", "release", "list", "-R", GITHUB, "--exclude-drafts", "--limit", "4", "--json", "tagName"))]
+    for f in to.glob("*.bin"): f.stem in tags and f.stem != tag or f.unlink()
+    for t in tags:
+        if t != tag and not (to / f"{t}.bin").exists(): shutil.copy(old_emulator(t) / "fw.bin", to / f"{t}.bin")
+    return to
 def quick_tests(run):
     """What needs no emulator, as on GitHub."""
     fw = WORK / "oasis-lab/firmware"; res = {}
     for name, srcs in (("geometry", ["test_kin.c", "main/kin.c"]), ("decisions", ["test_setup.c", "main/setup.c"])):
         exe = run / name; good = sh("cc", "-O2", "-Imain", "-o", exe, *srcs, "-lm", cwd=fw, ok=True) is not None and sh(exe, cwd=fw, ok=True, log=run / f"{name}.txt", secs=3600) is not None; res[name] = ("ok" if good else "FAIL", 1)
     return res
-def emulated(run, old):
+def emulated(run, old, tag):
     """The harness, in a container. Gives back {test: (ok or FAIL, tries)}; a test that never ran counts as failed."""
     say("getting the emulator ready"); sh("docker", "build", "-q", "-f", "oasis-lab/emulated-table/Dockerfile", "--target", "qemu", "-t", "sand-table-daily-qemu", ".", cwd=WORK, secs=3600); sh("docker", "build", "-q", "-t", "sand-table-daily", HERE, secs=1800)
     kept = DIR / "ready.bin"
     if kept.exists(): shutil.copy(kept, run / "ready.bin")
     name = f"sand-table-{WORK.name}"; sh("docker", "rm", "-f", name, ok=True); say("testing on emulated tables; this is the long part")
-    sh("docker", "run", "-d", "--name", name, "--init", "-p", f"127.0.0.1:{PAGE_PORT}:18270", "-v", f"{WORK}/oasis-lab:/src:ro", "-v", f"{HERE}:/daily:ro", "-v", f"{old}:/release:ro", "-v", f"{run}:/fr", "sand-table-daily", "bash", "/daily/lanes.sh")
+    sh("docker", "run", "-d", "--name", name, "--init", "-p", f"127.0.0.1:{PAGE_PORT}:18270", "-v", f"{WORK}/oasis-lab:/src:ro", "-v", f"{HERE}:/daily:ro", "-v", f"{old}:/release:ro", "-v", f"{older(tag)}:/older:ro", "-v", f"{run}:/fr", "sand-table-daily", "bash", "/daily/lanes.sh")
     end = time.time() + 4 * 3600; seen = 0; res = {}
     def news():
         nonlocal seen
@@ -139,6 +145,8 @@ def emulated(run, old):
         news()
         if (run / "page-ready").exists():
             good = sh("uv", "run", "--with", "playwright", "python", WORK / "oasis-lab/harness/qemu/page_test.py", PAGE_PORT, run / "fw-update.bin", ok=True, log=run / "log/page.txt", secs=900) is not None
+            if good and (more := WORK / "oasis-lab/harness/qemu/settings_page_test.py").exists():
+                good = sh("uv", "run", "--with", "playwright", "python", more, PAGE_PORT, ok=True, log=run / "log/settings.txt", secs=600) is not None; (run / "log/page.txt").open("a").write((run / "log/settings.txt").read_text())
             t = (run / "log/page.txt").read_text(); res["page"] = ("ok" if good and "RESULT page PASS" in t and "\nFAIL" not in "\n" + t else "FAIL", 1); say("  page:", res["page"][0])
     except Stop as x: res["page"] = ("FAIL", 1); say(x)
     finally: (run / "page-done").touch(); sh("docker", "rm", "-f", name, ok=True)
@@ -146,6 +154,7 @@ def emulated(run, old):
     also = (run / "also").read_text().split() if (run / "also").exists() else []
     return {**{n: ("FAIL", 0) for n in [*ARM, *also, "page"]}, **res}
 
+def words(n): return WORDS.get(n) or (f"from {n[8:]} straight to this build" if n.startswith("upgrade-") else n)
 def whys(run, n, tries):
     """The checks that failed in the last of these tries, in the test's own words."""
     f = run / "log" / (f"{n}.txt" if n == "page" else f"{n}-{tries}.txt"); return [x[6:].strip()[:160] for x in f.read_text(errors="replace").splitlines() if x.startswith("FAIL")][:4] if f.exists() else []
@@ -161,7 +170,7 @@ def note(run, title, file, into, out, last, tag, rel, res, subjects, version):
     L += ["", "TO TRY"] + ([f"- {e['try']}" for e in into if e.get("try") and not (e.get("in_main") and e not in fresh)] or ["- Home, and one drawing."])
     L += ["", "KNOWN NOT TO WORK"] + ([f"- {e['known']}" for e in into if e.get("known")] or ["- Nothing that we know of."]) + [f"- Left out today: {b}, because {why}." for b, why in out]
     bad = [n for n, r in res.items() if r[0] != "ok"]; twice = [n for n, r in res.items() if r[0] == "ok" and r[1] > 1]
-    L += ["", "TESTS, ALL ON EMULATED TABLES", f"- {len(res) - len(bad)} of {len(res)} passed."] + [x for n in bad for x in (f"- FAILED: {WORDS.get(n, n)}.", *(f"    not so: {w}" for w in whys(run, n, res[n][1])))] + [x for n in twice for x in (f"- Passed only on the second try: {WORDS.get(n, n)}.", *(f"    the first time not so: {w}" for w in whys(run, n, 1)))]
+    L += ["", "TESTS, ALL ON EMULATED TABLES", f"- {len(res) - len(bad)} of {len(res)} passed."] + [x for n in bad for x in (f"- FAILED: {words(n)}.", *(f"    not so: {w}" for w in whys(run, n, res[n][1])))] + [x for n in twice for x in (f"- Passed only on the second try: {words(n)}.", *(f"    the first time not so: {w}" for w in whys(run, n, 1)))]
     L += ["", "GOING BACK", f"- Load {rel} (version {tag[1:]}, the last release) the same way. Your settings, your drawings and the arm's place stay." if res.get("swap", ("",))[0] == "ok" else f"- The last release is {rel}. Going back to it failed in the test today."]
     return "\n".join(L) + "\n"
 
@@ -190,7 +199,7 @@ def main(a):
     say("building the pages"); sh(WORK / "oasis-lab/build.sh", "pages", cwd=WORK, log=run / "pages.log", secs=1200)
     if git("status", "--porcelain"): git("add", "-A", "oasis-lab/firmware/main"); git("commit", "-q", "-m", "The pages, built from this source", ok=True)
     old = old_emulator(tag); build(WORK, "emulator", version, run); build(WORK, "table", version, run / "table")
-    res = {**quick_tests(run), **emulated(run, old)}; bad = [n for n, r in res.items() if r[0] != "ok"]; stops = [n for n in bad if n not in ("page", "log")]
+    res = {**quick_tests(run), **emulated(run, old, tag)}; bad = [n for n, r in res.items() if r[0] != "ok"]; stops = [n for n in bad if n not in ("page", "log")]
     name = f"sand-table-{TODAY}-{version}"; file = HAND / f"{name}.bin" if not stops else None; back = HAND / f"sand-table-released-{tag[1:]}.bin"
     if file: shutil.copy(run / "table/table-update.bin", file); back.exists() or shutil.copy(relfile, back)
     title = f"Sand table, {'urgent fix' if urgent else 'daily build'} {version}" + ("" if file else ": NO FILE TODAY. A test that protects the arm or the way back failed")

@@ -17,17 +17,29 @@ run() { once 1 "$@" || { echo "$*" >> /fr/again; return 1; }; }        # the sec
 now() { once 1 "$@" || once 2 "$@"; }        # for what the others wait for
 S="python3 setup_test.py"
 # Tests that only newer source has. What is in this list has to have a result at the end, or it counts as failed.
-new=(); grep -q 'slip:N' setup_test.py && new+=(slip:3 slip:8); grep -q '"no-further"' setup_test.py && new+=(no-further); late=(); grep -q '"lost-blind"' setup_test.py && late+=(lost-no lost-blind)
-for c in "${new[@]}" "${late[@]}"; do echo "setup-${c//:/-}"; done > /fr/also; [ -f log_test.py ] && echo log >> /fr/also
-more() { for c in "$@"; do run arm setup-${c//:/-} $S 8114 $c; done; }
+new=(); grep -q 'slip:N' setup_test.py && new+=(slip:3 slip:8); grep -q '"no-further"' setup_test.py && new+=(no-further); late=(); grep -q '"lost-blind"' setup_test.py && late+=(lost-no lost-blind); grep -q '"lost-untapped"' setup_test.py && late+=(lost-untapped lost-far)
+olds=(); grep -q old_releases upgrade_test.py && olds=(/older/*.bin)
+for c in "${new[@]}" "${late[@]}"; do echo "setup-${c//:/-}"; done > /fr/also; for o in "${olds[@]}"; do [ -f "$o" ] && echo "upgrade-$(basename $o .bin)"; done >> /fr/also; [ -f log_test.py ] && echo log >> /fr/also
 now arm first-start python3 auth_test.py || exit 1
 cp /fr/locked.bin /fr/fw.bin /fr/fw-update.bin /fr/fresh/
-good() { FW_RUN=/fr/fresh ${1:-run} arm setup-good $S 8090 good; }
+# Four workers take the tests from one list, the long ones first, so that none of them is left with a long row at the end. @ is the worker's own number in the port.
+all_of_it() {
+  for c in "${new[@]}"; do echo "arm setup-${c//:/-} $S 81@4 $c"; done
+  [ "$1" = good ] && echo "arm setup-good $S 80@0 good"
+  for c in "${late[@]}" blind; do echo "arm setup-${c//:/-} $S 81@4 $c"; done
+  for p in cut far lost; do echo "arm home-$p python3 home_test.py 82@1 $p"; done
+  for c in late:45:430 recover again:cut:last; do echo "arm setup-${c//:/-} $S 81@4 $c"; done
+  echo "arm swap python3 swap_test.py 83@0 /release/fw.bin /release/fw-update.bin"
+  for o in "${olds[@]}"; do [ -f "$o" ] && echo "arm upgrade-$(basename $o .bin) python3 upgrade_test.py 84@0 $o"; done
+  for p in save rest; do echo "arm home-$p python3 home_test.py 82@1 $p"; done
+  echo "arm power-cut python3 power_test.py 85@0"; [ -f log_test.py ] && echo "arm log python3 log_test.py 86@0"
+  for c in stop pushed sensor0 sensor1 jam1:300 jam0:100; do echo "arm setup-${c//:/-} $S 81@4 $c"; done
+}
+take() { flock 8; IFS= read -r t < /fr/list; sed -i 1d /fr/list; flock -u 8; [ -n "$t" ]; } 8> /fr/list.lock
+worker() { local t; while take; do t=${t//@/$1}; [[ $t == *setup-good* ]] && export FW_RUN=/fr/fresh || export FW_RUN=/fr; run $t; done; }
 # ready.bin is a table that has been set up. With one from an earlier run the others needn't wait half an hour for it: they get this build's program in it.
-if [ -f /fr/ready.bin ]; then bash splice.sh; { good; more "${new[@]}"; } & else good now || exit 1; cp /fr/fresh/ready.bin /fr/ready.bin; more "${new[@]}" & fi
-{ for p in rest cut save; do run arm home-$p python3 home_test.py 8201 $p; done; run arm power-cut python3 power_test.py 8198; run arm setup-stop $S 8111 stop; [ -f log_test.py ] && run arm log python3 log_test.py 8216; } &
-{ for p in lost far; do run arm home-$p python3 home_test.py 8202 $p; done; for c in sensor0 sensor1 blind; do run arm setup-$c $S 8112 $c; done; } &
-{ run arm swap python3 swap_test.py 8250 /release/fw.bin /release/fw-update.bin; for c in recover again:cut:last late:45:430 pushed jam0:100 jam1:300 "${late[@]}"; do run arm setup-${c//:/-} $S 8113 $c; done; } &
+if [ -f /fr/ready.bin ]; then bash splice.sh; all_of_it good > /fr/list; else FW_RUN=/fr/fresh now arm setup-good $S 8090 good || exit 1; cp /fr/fresh/ready.bin /fr/ready.bin; all_of_it > /fr/list; fi
+for w in 1 2 3 4; do worker $w & done
 wait
 while read -r t <&9; do [[ $t == *setup-good* ]] && export FW_RUN=/fr/fresh || export FW_RUN=/fr; once 2 $t; done 9< /fr/again; export FW_RUN=/fr
 # Last, when the computer is quiet: one table for the page test, which runs in a real browser outside. The little relay below brings its port out.
@@ -47,6 +59,7 @@ while True:
     a, _ = l.accept()
     try: b = socket.create_connection(("127.0.0.1", 8270), 5)
     except OSError: a.close(); continue
+    b.settimeout(None)      # the 5 seconds were for connecting: an update takes longer to send, and the table says nothing until it has all of it
     for x in ((a, b), (b, a)): threading.Thread(target=pipe, args=x, daemon=True).start()
 P
 touch /fr/page-ready; for _ in $(seq 890); do [ -f /fr/page-done ] && break; sleep 1; done; exit 0

@@ -20,6 +20,7 @@ It never talks to a table, and it never pushes, tags or publishes. A person load
 4. Puts the file in `~/Downloads`, with a note beside it: what is new, what to try, what is known not to work, and how to go back. The last release's file lies there too.
 
 **If a test of the arm or of the way back fails, there is no file.** The note then says which one. A failure of the page test or the log test alone doesn't hold the file back, but the note names it.
+Four tests run at a time. The workers take them from one list, the long ones first. Where the source has the tests for it, the build also goes straight onto tables that run each of the last releases.
 A failed test on an emulated table gets a second try, alone at the end, and the note says when one needed it.
 
 These tests don't replace the whole suite (`harness/qemu/all.sh`), which a release still needs. And no emulated table proves what a real arm does: the file is for somebody who stands beside the table.
@@ -40,5 +41,5 @@ Known: what doesn't work yet.
 git, `gh` (signed in), Docker, Node, a C compiler, [uv](https://docs.astral.sh/uv/) and Chrome, on a Mac. The first run also builds the emulator, and takes longer.
 `DAILY_DIR` and `HAND_OVER` name other folders than `~/sand-table-daily` and `~/Downloads`.
 
-To start it each morning on a Mac, use launchd (`StartCalendarInterval`): a run that was due while the Mac slept starts when it wakes. Give it about an hour and a half.
+To start it each morning on a Mac, use launchd (`StartCalendarInterval`): a run that was due while the Mac slept starts when it wakes. Give it two hours and a half.
 macOS doesn't let a background job write in `~/Downloads`, so point `HAND_OVER` at another folder, and put a link to that folder in Downloads.
