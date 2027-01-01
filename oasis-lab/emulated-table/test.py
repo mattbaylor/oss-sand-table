@@ -42,7 +42,11 @@ class Seen(Table):
             s.run[1] += (a - s.run[2] + 180) % 360 - 180; s.run[2] = a
             if abs(s.run[1]) > 300 and not s.run[3]: s.flat.append(r); s.run[3] = True
         else: s.run = [r, 0, a, False]
-    def lit(s): p = [sum(s.leds[i:i + 3]) for i in range(0, 129, 3)]; k = max(range(43), key=lambda i: p[i]); return -k * ONE, sum(x > 30 for x in p)
+    def lit(s):
+        """Where the marker's middle is, and how many LEDs wide it is. The soft white around it doesn't count."""
+        p = [max(s.leds[i:i + 3]) - min(s.leds[i:i + 3]) for i in range(0, 129, 3)]; on = [-i * ONE for i in range(43) if p[i] > 60]
+        return (math.degrees(math.atan2(sum(math.sin(math.radians(a)) for a in on), sum(math.cos(math.radians(a)) for a in on))) if on else 0), len(on)
+    def hue(s): r, g, b = max((s.leds[i:i + 3] for i in range(0, 129, 3)), key=lambda x: max(x) - min(x)); return "yellow" if r > b else "blue"
     def do(s, path, **b):
         c = http.client.HTTPConnection("localhost", W, timeout=30); c.request("POST", path, json.dumps(b), {"Content-Type": "application/json"}); return c.getresponse().status
     def until(s, f, secs=30):
@@ -52,7 +56,7 @@ class Seen(Table):
 
 def person(t):
     """Answers the first setup's questions by what the window shows."""
-    seen, no, n = [None, None], 0, 0
+    seen, no, n, before, drawn = [None, None], 0, 0, None, 0
     while True:
         b = t.wait("/bench", lambda b: not b["busy"] or b["ask"] and b["no"] != no, 420)
         if not b or not b["busy"]: return b
@@ -61,10 +65,16 @@ def person(t):
             k = min(range(43), key=lambda i: off(-i * ONE, a)); t.call("POST", f"/bench/light?led={k}"); t.check("one light, where the person puts it", t.until(lambda: t.lit()[1] == 1 and off(t.lit()[0], a) <= ONE / 2 + .5, 10), t.lit()); say = "yes"
         elif q == "together": say = "yes" if off(t.lit()[0], a) < 1.6 * ONE else "no"
         elif q == "distance": say = "yes" if abs(r - seen[0]) < 3 else "no"
-        elif q == "size": say = "still" if r < .7 else "smaller" if r < seen[1] else "bigger"
-        elif q == "pair": d = t.flat[-1] - t.flat[-2]; say = "same" if abs(d) < .4 else "first" if d < 0 else "second"
+        elif q == "closer": say = "yes" if r < seen[1] - 1 else "no"
+        elif q == "roll":
+            while b["ask"] == "roll" and b["no"] == no and r > .5: time.sleep(.1); r, a = t.at(); b = t.call("GET", "/bench")[1]
+            if b["ask"] != "roll" or b["no"] != no: continue                  # it stopped by itself, before the middle
+            say = "there"
+        elif q == "pair":       # the newest circle has the marker's color, the one before it the other
+            old = t.flat[-2] if b["circles"] - drawn > 1 else before; d = r - old; c = t.hue(); say = "same" if abs(d) < .25 else (c if d > 0 else {"yellow": "blue", "blue": "yellow"}[c]) + ("2" if max(r, old) >= 2 * min(r, old) else "")
+        elif q == "still": say = "yes" if r < .7 else "no"
         else: say = "yes" if r < 1 else "no"
-        print(f"  {n:2} {q}: ball {r:.1f} mm out, '{say}'", flush=True); seen = [seen[1], r]; t.call("POST", f"/bench/answer?no={no}&is={say}")
+        print(f"  {n:2} {q}: ball {r:.1f} mm out, '{say}'", flush=True); seen = [seen[1], r]; drawn = b["circles"]; before = r if q in ("distance", "pair") else before; t.call("POST", f"/bench/answer?no={no}&is={say}")
 
 def raw(method, path, body=None, **h):
     c = http.client.HTTPConnection("127.0.0.1", W, timeout=10); c.request(method, path, body, h); return c.getresponse().status

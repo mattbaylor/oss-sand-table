@@ -27,7 +27,7 @@ export class StopBar extends LitElement {
 }
 /** The setup runs: from the table's /status, and /bench where that can't be told from it. */
 export async function setupRuns(): Promise<boolean> {
-  const get = async (path: string) => (await fetch(path, { signal: AbortSignal.timeout(6000) })).json(), s = await get('/status'); if (!s.locked && s.state !== 'homing') return false;
+  const get = async (path: string) => { const r = await fetch(path, { signal: AbortSignal.timeout(6000) }); if (r.status === 401) window.dispatchEvent(new Event('signed-out')); return r.json(); }, s = await get('/status'); if (!s.locked && s.state !== 'homing') return false;
   const b = await get('/bench'); return !!b.busy && b.step > 0;
 }
 declare global { interface HTMLElementTagNameMap { 'stop-bar': StopBar } }
