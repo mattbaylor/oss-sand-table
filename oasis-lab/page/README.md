@@ -16,6 +16,7 @@ Every color is in `thrl-converter/src/ui/theme.ts`, once for dark and once for l
 - `button`, `button.main`, `button.plain`, fields and their disabled state come from `thrl-converter/src/ui/style.ts`. Don't fade things with `opacity`.
 - A button's spoken name starts with the words on it, and says which thing it acts on when there are several alike: `aria-label="Remove Two suns"`.
 - What changes by itself is said in a `role="status"` that is on the page before the words are. `class="heard"` is for a screen reader only. Leave out what changes all the time, such as seconds.
+- While the table is being read or asked, put `<sand-wait>` (`thrl-converter/src/ui/sand-wait.ts`, a ball drawing in sand) beside the words that say so, in a `class="wait"`.
 - When a button takes itself away, move the keyboard to what took its place.
 
 ## Sharing a drawing

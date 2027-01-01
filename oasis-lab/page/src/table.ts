@@ -26,5 +26,5 @@ export function tableName(file: string): string | undefined {
 export const form = css`
   * { box-sizing: border-box; }
   button, .button { min-height: 42px; } label { display: block; margin: 12px 0 4px; } input:not([type=checkbox], [type=range], [type=color]) { width: 100%; min-height: 42px; background: var(--field); border: 1px solid var(--edge); border-radius: 6px; padding: 5px 10px; }
-  form button { margin-top: 12px; } p { margin: 6px 0; } .dim { color: var(--dim); } .bad { color: var(--bad); } a { color: var(--sand); } code { overflow-wrap: anywhere; } h2 { font-size: 17px; margin: 0; }
+  form button { margin-top: 12px; } p { margin: 6px 0; } .dim { color: var(--dim); } .wait { display: flex; align-items: center; gap: 10px; } .bad { color: var(--bad); } a { color: var(--sand); } code { overflow-wrap: anywhere; } h2 { font-size: 17px; margin: 0; }
   .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .row { display: flex; align-items: center; gap: 10px; margin: 8px 0; } .row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }`;

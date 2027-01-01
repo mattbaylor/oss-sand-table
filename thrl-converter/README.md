@@ -59,6 +59,8 @@ Give `chosen`, a set of LED numbers, to show the ring as well, where people choo
 
 `drawing-card.ts`, `<drawing-card>`: one drawing as a square card, with its picture, title, a small line and tags. It sends `open` and `tag`. A page puts its own buttons in the slots `left`, `right` and `do`, and the cards in a `<ul class="cards">` with the style `cards`.
 
+`sand-wait.ts`, `<sand-wait>`: a ball drawing in a small dish of sand, for while something is being read. It is a picture only, so say in words beside it what is going on. It stands still for who asked for less motion. A `<drawing-card waiting>` shows it until there is a picture.
+
 `sand-picture.ts`, `pictureOf(track)`: the picture for a card, as a webp. Feed it the track that `points(text)` or `know()` gives.
 
 `shelf.ts`: keeps what was read and drawn in the browser (`recall`, `know`, `keep`, `forget`), so each file is fetched once.

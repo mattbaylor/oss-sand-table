@@ -3,6 +3,7 @@
 import { css, html, LitElement, nothing, type TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
+import '@thrl/ui/sand-wait';
 import { base } from '@thrl/ui/style';
 import type { Bench } from './setup';
 import './setup';
@@ -13,6 +14,7 @@ interface Wifi { joined: boolean; ssid: string; ip: string; trying: boolean; fai
 interface Hook { name: string; url: string; last: string; seconds_ago: number }
 interface Matter { homes: number; code?: string; open_seconds: number }
 interface All { status: Status; wifi: Wifi; bench: Bench; keys: string[]; mayHook: string[]; hooks: Hook[]; matter?: Matter }
+const WORKING = 'Working…';
 const NAME = '[A-Za-z0-9_\\-]+';
 
 /** What is set once and rarely looked at again. */
@@ -43,7 +45,7 @@ export class TableSettings extends LitElement {
     if (this.isConnected) this.timer = window.setTimeout(() => this.load(), 3000);
   }
   private say(text: string, bad = false) { this.said = text; this.bad = bad; }
-  private async do(f: () => Promise<unknown>, done = '') { this.say('Working…'); try { await f(); this.say(done); } catch (e) { this.say((e as Error).message, true); } void this.load(); }
+  private async do(f: () => Promise<unknown>, done = '') { this.say(WORKING); try { await f(); this.say(done); } catch (e) { this.say((e as Error).message, true); } void this.load(); }
   private sent = (f: (d: Record<string, string>) => Promise<unknown>, done = '') => (e: Event) => { e.preventDefault(); const el = e.target as HTMLFormElement, d = Object.fromEntries([...new FormData(el)].map(([k, v]) => [k, String(v)])); void this.do(async () => { await f(d); el.reset(); }, done); };
   private scan = () => { if (!this.nets.length) void ask<string[]>('/wifi/scan').then((l) => { this.nets = l; }, () => {}); };
   private install = (e: Event) => {
@@ -95,8 +97,8 @@ export class TableSettings extends LitElement {
   }
   override render() {
     const a = this.all;
-    return html`<h1 class="heard">Settings</h1><div class="tell" role="status">${this.said ? html`<p class="said ${this.bad ? 'bad' : ''}">${this.said}</p>` : nothing}</div>
-      ${a ? html`${this.wifi(a.wifi)}${this.arm(a.bench, a.status)}${this.keys(a.keys, a.mayHook)}${a.matter ? this.home(a.matter) : nothing}${this.hooks(a.hooks)}` : html`<p class="dim">Asking the table…</p>`}
+    return html`<h1 class="heard">Settings</h1><div class="tell" role="status">${this.said ? html`<p class="said wait ${this.bad ? 'bad' : ''}">${this.said === WORKING ? html`<sand-wait></sand-wait>` : nothing}${this.said}</p>` : nothing}</div>
+      ${a ? html`${this.wifi(a.wifi)}${this.arm(a.bench, a.status)}${this.keys(a.keys, a.mayHook)}${a.matter ? this.home(a.matter) : nothing}${this.hooks(a.hooks)}` : html`<p class="dim wait"><sand-wait></sand-wait>Asking the table…</p>`}
       ${this.group('Version', '', html`<p>If a new version doesn't stay up for half a minute, the table goes back to the one before.</p><form @submit=${this.install}><label for="bin">Program file</label><input id="bin" type="file" accept=".bin" required><button>Update the table</button></form>`)}
       ${this.group('Sign-in', '', html`<div class="buttons"><button @click=${() => this.dispatchEvent(new Event('password'))}>Change password</button><button @click=${() => this.do(async () => { await tell('/logout'); window.dispatchEvent(new Event('signed-out')); })}>Sign out</button></div>`)}`;
   }
