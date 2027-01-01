@@ -14,7 +14,7 @@
 <a class="skip" href="#main">Skip to the content</a>
 <header class="sun"><div class="wrap bar">
   <a class="mark" href="#main"><svg viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="17" cy="17" r="15"/><path d="M17 17c1-2 4-1 4 2s-4 5-7 3-4-7-1-10 9-3 12 1 2 7 1 9"/></svg>{{name}}</a>
-  <nav aria-label="On this page"><a href="#story">The story</a><a href="#format">The format</a><a href="#parts">What’s here</a><a href="#drawings">Drawings</a><a href="#flash">Before you flash</a><a href="{{repository}}">GitHub</a></nav>
+  <nav aria-label="On this page"><a href="#story">The story</a><a href="#format">The format</a><a href="#parts">What’s here</a><a href="#home">Smart home</a><a href="#drawings">Drawings</a><a href="#flash">Before you flash</a><a href="{{repository}}">GitHub</a></nav>
 </div></header>
 <main id="main">
   <section class="sun hero"><div class="wrap top">
@@ -44,6 +44,7 @@
       <li><strong>Set the pace.</strong> Slow the ball for a fine detail, or let it rest while the colors change.</li>
       <li><strong>Share the whole performance.</strong> One file carries the drawing and its light, even to a table with a different number of LEDs.</li>
       <li><strong>Keep your table yours.</strong> It works on your own network, without a cloud.</li>
+      <li><strong>Make it part of the room.</strong> With Matter, your smart home can switch, dim and color the table’s light <a href="#home">along with your lamps</a>.</li>
       <li><strong>Build on it.</strong> The code and the format are open, so you can write your own tools, or let an AI assistant draw.</li>
     </ul>
   </div></section>
@@ -59,11 +60,25 @@
   <section id="parts"><div class="wrap">
     <h2>What’s here</h2>
     <ul class="parts">
-      <li><h3>Firmware</h3><div><p>Draws <code>.thr</code> and <code>.{{extension}}</code> files, with a color and a brightness for each of the 43 LEDs. Playlists, drawings and settings are on a page the table serves itself. Programs and AI assistants can control it through MCP, and a build with Matter is optional.</p><a href="{{repository}}/releases">Releases on GitHub</a></div><p class="state">Early <small>Tried on one table</small></p></li>
+      <li><h3>Firmware</h3><div><p>Draws <code>.thr</code> and <code>.{{extension}}</code> files, with a color and a brightness for each of the 43 LEDs. Playlists, drawings and settings are on a page the table serves itself. Programs and AI assistants can control it through MCP, and with the Matter build the light joins <a href="#home">your smart home</a>.</p><a href="{{repository}}/releases">Releases on GitHub</a></div><p class="state">Early <small>Tried on one table</small></p></li>
       <li><h3>Light editor</h3><div><p>Opens SVG, <code>.thr</code> and <code>.{{extension}}</code> files, shows the finished sand, and lets you set the light along the line. It runs in your browser, and your files stay on your computer.</p><a href="./editor/index.html">Open the editor</a></div><p class="state">Ready to try</p></li>
       <li><h3>THRL</h3><div><p>One text file for a drawing, its light and its pace. Anyone may build it into their own table or program, open or closed.</p><a href="{{files}}/rfc/0001-thrl.md">Read the request for comments</a></div><p class="state">Open for comments <small>Version 1.1 is settled</small></p></li>
       <li><h3>Emulator</h3><div><p>The firmware on a pretend table, in one container, so you can try it or work on it without owning a table.</p></div><p class="state">Not ready yet</p></li>
     </ul>
+  </div></section>
+
+  <section class="blue" id="home"><div class="wrap two">
+    <div><h2>Your table’s light, in your smart home</h2><p style="margin-top:18px">Matter is a standard that smart homes share. One build of the firmware speaks it, and the ring of LEDs shows up as a color light beside your other lamps.</p></div>
+    <div>
+      <ul>
+        <li><strong>Use it like any color light.</strong> On at sunset, dimmed with the lamps when a film starts, or red when the washing machine is done.</li>
+        <li><strong>Dim a drawing without losing its light.</strong> Brightness is the table’s own dimmer, so the drawing keeps its colors. Choosing a color replaces them until the next drawing with light.</li>
+        <li><strong>You decide who gets in.</strong> You open pairing on the table’s page, with a new code that works for 15 minutes. The table itself needs no cloud for it.</li>
+      </ul>
+      <p>Your smart home gets the light, not the ball: drawings still start on the table’s page.</p>
+      <p><strong>So far it’s tried only on an emulated table,</strong> with a controller that Home Assistant used. No real table has been paired yet, and Google Home, Alexa and Apple Home are untried. The firmware isn’t a certified Matter device, so expect a warning or an extra step.</p>
+      <p><a href="{{files}}/oasis-lab/MATTER.md">What it can do, and how to pair it</a></p>
+    </div>
   </div></section>
 
   <section class="coral" id="drawings"><div class="wrap two">

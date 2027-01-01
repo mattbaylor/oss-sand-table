@@ -131,5 +131,7 @@ jobs:
           gh run download ${{ github.run_id }} --name firmware-matter --dir matter
           (cd table/licenses && zip -q ../../licenses.zip *)
           gh release create "$TAG" --draft --verify-tag --title "$TAG" \
-            --notes "Built from this tag by [this run]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/${{ github.run_id }}). Read oasis-lab/BACKOUT.md and oasis-lab/BENCH.md before you load it." \
+            --notes "**[Which file do I need?]($GITHUB_SERVER_URL/$GH_REPO/blob/$TAG/oasis-lab/FILES.md)** \`table-update.bin\` is for a table that already runs this firmware, \`table.bin\` for the first time, over USB.
+
+          Built from this tag by [this run]($GITHUB_SERVER_URL/$GH_REPO/actions/runs/${{ github.run_id }}). Read oasis-lab/BACKOUT.md and oasis-lab/BENCH.md before you load it." \
             table/*.bin table/SHA256SUMS-table.txt matter/*.bin matter/SHA256SUMS-matter.txt licenses.zip
