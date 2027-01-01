@@ -814,6 +814,19 @@ static const char *sense(float origin, find_t *f)
     return want_stop ? STOPPED : r == 1 ? NULL : "the sensor didn't respond where it should. It may not be working, and going further could damage the table, so this firmware doesn't suit this table";
 }
 
+/* One motor step further in, and then a rest in which the sensor is read. As jog(): 1 = it responded, 0 = it didn't, -1 = stop requested or the limit. */
+#define LAST_BIT 30             /* steps, 0.9 mm: the end of the search goes one by one, because the catch may begin 19 steps beyond it */
+static int one_step_in(void)
+{
+    int r = jog(1, -1, SEEK_SLOW, 0);
+    for (int i = 0, off = 0; i < HZ / 5 && !r; i++) {
+        tick();
+        off = gpio_get_level(PIN_HOME) ? 0 : off + 1;
+        r = want_stop ? -1 : off >= 3;
+    }
+    return r;
+}
+
 /* From the middle on: where does the elbow switch the sensor? This is homing's dangerous move, with the middle seen by a person.
  * It ends f->reach beyond the middle, and setup.c asks for no more than LOOK_PAST. Found: the arm stays there. Not found: back to the middle. */
 static const char *look(float origin, find_t *f, answer_t *a)
@@ -824,7 +837,10 @@ static const char *look(float origin, find_t *f, answer_t *a)
     }
     float middle = elbow(), reach = fminf(f->reach, LOOK_PAST);
     search_low = middle - reach - 1;
-    int r = jog(1, -reach, SEEK, 0);
+    int r = jog(1, LAST_BIT - reach, SEEK, 0);
+    for (int i = 0; i < LAST_BIT && !r; i++) {
+        r = one_step_in();
+    }
     went = elbow() - origin;
     limited = false;
     if (want_stop) {

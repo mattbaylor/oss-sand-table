@@ -29,7 +29,7 @@ const STEPS: Step[] = [
   { name: 'To the middle', look: 'The ball rolls inwards, and you say when it is there. Then it draws circles, yellow and blue in turn. Compare the last two.', drawing: svg`<circle cx="32" cy="32" r="25" stroke="#ffaa00"/><circle cx="32" cy="32" r="14" stroke="#4d9dff"/>` },
   { name: 'Until the ball stands still', look: 'With a green light. The ball tries a few places close to the middle.', drawing: svg`<circle cx="32" cy="32" r="7" stroke="#3ddc68" fill="#3ddc68"/>` },
   { name: 'Until it just moves', look: 'A little further out, then a little further in. The middle is halfway.', drawing: svg`<circle cx="32" cy="32" r="7" stroke="#3ddc68" fill="#3ddc68"/><path d="M14 32H4m46 0h10" stroke="#3ddc68"/>` },
-  { name: 'Past the middle and back', look: 'The ball goes about 14 mm past the middle and comes back. Then the table checks itself.' },
+  { name: 'Past the middle and back', look: 'The ball goes about 14 mm past the middle, the last bit in tiny steps, and comes back. Then the table checks itself.' },
 ];
 /** Where the sensor is known to respond to the elbow, it finds the middle, and step 6 is left out. */
 const QUICK: Record<number, Step> = {
