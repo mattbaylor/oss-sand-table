@@ -517,6 +517,7 @@ static esp_err_t get_bench(httpd_req_t *r)
     cJSON_AddNumberToObject(j, "circles", b.circles);
     cJSON_AddBoolToObject(j, "quick", b.quick);
     cJSON_AddStringToObject(j, "doing", b.doing);
+    if (b.part >= 0) cJSON_AddNumberToObject(j, "percent", lroundf(b.part * 100));     /* of the move that runs now */
     cJSON_AddStringToObject(j, "result", b.result);
     cJSON *in = cJSON_AddObjectToObject(j, "inputs");
     for (int i = 0; i < 2; i++) {
