@@ -4,7 +4,7 @@
   python3 compare.py        random files, both ways: what each line means, and the light it gives"""
 import json, os, random, subprocess, tempfile, thrl
 D = os.path.dirname(os.path.abspath(__file__)); T = tempfile.mkdtemp(); X = T + "/t"
-subprocess.run(["cc", "-O1", "-g", "-fsanitize=address,undefined", "-Wall", "-Werror", "-o", X, D + "/test_c.c", D + "/../firmware/main/thrl.c", "-lm"], check=True)
+subprocess.run(["cc", "-O1", "-g", "-fsanitize=address,undefined", "-Wall", "-Werror", "-o", X, D + "/test_c.c", D + "/thrl.c", "-lm"], check=True)
 R = random.Random(7); KEYS = ["bright", "dir", "width", "soft", "color", "fade"]
 def run(data, clock=None):
     open(T + "/f", "wb").write(data); a = [X, T + "/f"]
