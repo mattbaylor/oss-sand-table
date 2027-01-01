@@ -784,14 +784,21 @@ const char *api_delete(const char *name, const char **status)
     return NULL;
 }
 
+#define OUTLINE "?outline"
 static esp_err_t file(httpd_req_t *r);
+static esp_err_t outline(httpd_req_t *r);
 static esp_err_t aside(httpd_req_t *r);
+static esp_err_t file_busy(httpd_req_t *r);
 
 static esp_err_t files(httpd_req_t *r)
 {
     const char *name = r->uri + strlen("/files");
     if (r->method == HTTP_GET && (!*name || !strcmp(name, "/"))) {
         return send_json(r, api_files());
+    }
+    const char *q = strchr(name, '?');
+    if (r->method == HTTP_GET && q && !strcmp(q, OUTLINE)) {
+        return web_aside(r, outline) ? ESP_OK : file_busy(r);
     }
     if (*name++ != '/' || !name_ok(name)) {
         return fail(r, "400 Bad Request", "name must be letters, digits, _ or -, ending .thr or .thrl, 27 at most");
@@ -854,13 +861,64 @@ static void remarks(const look_t *l, char *b, size_t size)
     }
 }
 
+/* Each piece costs three encrypted writes, so small ones are slow. */
+#define PIECE 8192
+
+static esp_err_t file_busy(httpd_req_t *r) { return fail(r, "503 Service Unavailable", "another file is on its way: try again in a moment"); }
+
+typedef struct { httpd_req_t *r; int64_t began; size_t sent, n; thrl_outline_t o; char buf[PIECE]; } outline_t;
+
+static bool flush(outline_t *o)
+{
+    bool ok = !o->n || (!web_too_slow(o->began, o->sent) && httpd_resp_send_chunk(o->r, o->buf, o->n) == ESP_OK);
+    o->sent += o->n;
+    o->n = 0;
+    return ok;
+}
+
+static bool gather(void *to, const void *data, int n)
+{
+    outline_t *o = to;
+    if (o->n + n > PIECE && !flush(o)) {
+        return false;
+    }
+    memcpy(o->buf + o->n, data, n);
+    o->n += n;
+    return true;
+}
+
+/* What the page needs for a card: the file's own words and a line thinned out, see thrl.h. */
+static esp_err_t outline(httpd_req_t *r)
+{
+    char name[48], path[48];
+    strlcpy(name, r->uri + strlen("/files/"), sizeof name);
+    name[strcspn(name, "?")] = 0;
+    if (r->uri[strlen("/files")] != '/' || !name_ok(name)) return fail(r, "400 Bad Request", "no such name");
+    snprintf(path, sizeof path, FILES "/%.39s", name);
+    FILE *f = fopen(path, "r");
+    if (!f) return fail(r, "404 Not Found", "no such file");
+    outline_t *o = malloc(sizeof *o);
+    if (!o) {
+        fclose(f);
+        return fail(r, "500 Internal Server Error", "out of memory");
+    }
+    o->r = r;
+    o->began = esp_timer_get_time();
+    o->sent = o->n = 0;
+    httpd_resp_set_type(r, "application/octet-stream");
+    bool ok = thrl_outline(f, &o->o, gather, o) && flush(o);
+    free(o);
+    fclose(f);
+    return ok ? httpd_resp_send_chunk(r, NULL, 0) : ESP_FAIL;
+}
+
 static esp_err_t aside(httpd_req_t *r)
 {
     if (web_aside(r, file)) {
         return ESP_OK;
     }
-    fail(r, "503 Service Unavailable", "another file is on its way: try again in a moment");
-    return ESP_FAIL;                    /* close, and don't wait for the file */
+    file_busy(r);
+    return r->method == HTTP_GET ? ESP_OK : ESP_FAIL;   /* close, and don't wait for the file */
 }
 
 static esp_err_t file(httpd_req_t *r)
@@ -887,11 +945,13 @@ static esp_err_t file(httpd_req_t *r)
             httpd_resp_set_hdr(r, "Content-Encoding", "gzip");
             return httpd_resp_send(r, editor, editor_end - editor);
         }
-        esp_err_t e = ESP_OK;
+        char *big = malloc(PIECE);
+        esp_err_t e = big ? ESP_OK : ESP_ERR_NO_MEM;
         size_t sent = 0;
-        for (size_t n; e == ESP_OK && (n = fread(buf, 1, sizeof buf, f)) > 0; sent += n) {
-            e = web_too_slow(began, sent) ? ESP_FAIL : httpd_resp_send_chunk(r, buf, n);
+        for (size_t n; e == ESP_OK && (n = fread(big, 1, PIECE, f)) > 0; sent += n) {
+            e = web_too_slow(began, sent) ? ESP_FAIL : httpd_resp_send_chunk(r, big, n);
         }
+        free(big);
         fclose(f);
         return e == ESP_OK ? httpd_resp_send_chunk(r, NULL, 0) : e;
     }

@@ -5,14 +5,15 @@ import { customElement, query, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { matches, nice, runTime, secondsLeft, titles } from '@thrl/core/drawing';
 import { cards } from '@thrl/ui/drawing-card';
+import '@thrl/ui/sand-wait';
 import { base } from '@thrl/ui/style';
 import { pictureOf } from '@thrl/ui/sand-picture';
-import { forget, keep, keyOf, know, recall, type Item, type Known } from '@thrl/ui/shelf';
+import { forget, keep, keyOf, knowOutline, recall, type Item, type Known } from '@thrl/ui/shelf';
 import { fresh, MOST, type List } from './playlist-form';
 import './playlist-form';
 import './picker';
 import './share-form';
-import { ask, call, form, tableName, tell } from './table';
+import { ask, call, form, Refused, tableName, tell } from './table';
 
 interface Doing { state: string; playing: string; speed: number; list?: { name: string } }
 interface Card extends Item { known?: Known; url?: string; time?: number }
@@ -39,6 +40,8 @@ export class TableDrawings extends LitElement {
   @state() private lists: List[] = [];
   @state() private making?: { list: List; was: string };
   @state() private saved = '';
+  /** could not be read */
+  private missed = new Set<string>();
   private timer = 0; private turn = 0; private inView = new Set<string>(); private eye?: IntersectionObserver;
 
   static override styles = [base, form, cards, css`
@@ -67,20 +70,25 @@ export class TableDrawings extends LitElement {
   }
   private with(i: Item, known: Known): Card { return { ...i, known, url: known.picture && URL.createObjectURL(known.picture), time: this.time(known) }; }
   private sort() { this.cards = [...this.cards!].sort((a, b) => this.name(a).localeCompare(this.name(b))); }
-  /** The files this browser doesn't know yet, one at a time and what is on the screen first. While the table draws, it gets most of the time to itself. */
+  /** The drawings this browser doesn't know yet: an outline of each, one at a time and what is on the screen first. The next one comes while this one's picture is made.
+   *  While the table draws, it gets most of the time to itself. When it is busy with another file it is asked again. */
   private async read(mine: number) {
-    const missed = new Set<string>(); await this.updateComplete;
+    const missed = this.missed = new Set<string>(), asked = new Set<string>(), tries = new Map<string, number>(), rest = (ms: number) => new Promise((r) => setTimeout(r, ms)); let drawn: Promise<unknown> = Promise.resolve(); await this.updateComplete;
+    const finish = async (k: Known) => { k.picture = await pictureOf(k.track); if (mine !== this.turn) return; void keep(k); this.cards = this.cards!.map((x) => (x.name === k.name ? this.with(x, k) : x)); };
     for (;;) {
-      const left = this.cards!.filter((c) => !c.known && !missed.has(c.name)), c = left.find((x) => this.inView.has(x.name)) ?? left[0]; if (!c) break;
-      const began = performance.now();
+      const left = this.cards!.filter((c) => !c.known && !asked.has(c.name)), c = left.find((x) => this.inView.has(x.name)) ?? left[0]; if (!c) break;
+      const began = performance.now(); asked.add(c.name);
       try {
-        const text = await (await call('GET', `/files/${c.name}`)).text(); if (mine !== this.turn) return;
-        const k = know(c, text); k.picture = await pictureOf(k.track); if (mine !== this.turn) return;
-        void keep(k); this.cards = this.cards!.map((x) => (x.name === c.name ? this.with(x, k) : x));
-      } catch { missed.add(c.name); /* its card does without a picture */ }
-      const took = performance.now() - began; await new Promise((r) => setTimeout(r, this.doing?.playing ? Math.max(1000, 3 * took) : 20)); while (document.hidden && mine === this.turn) await new Promise((r) => setTimeout(r, 500));
+        const k = knowOutline(c, await (await call('GET', `/files/${c.name}?outline`)).arrayBuffer()); await drawn; if (mine !== this.turn) return;
+        drawn = finish(k).catch(() => { missed.add(c.name); this.requestUpdate(); });
+      } catch (e) {
+        if (mine !== this.turn) return; const n = (tries.get(c.name) ?? 0) + 1, busy = !(e instanceof Refused) || e.status === 503; tries.set(c.name, n);
+        if (busy && n < 20) { asked.delete(c.name); await rest(Math.min(3000, 400 * n)); } else { missed.add(c.name); this.requestUpdate(); /* its card does without a picture */ }
+      }
+      if (this.doing?.playing) await rest(Math.max(300, 2 * (performance.now() - began))); while (document.hidden && mine === this.turn) await rest(500);
       if (mine !== this.turn) return;
     }
+    await drawn;
     if (mine === this.turn) this.sort();      // titles are known now
   }
 
@@ -123,7 +131,7 @@ export class TableDrawings extends LitElement {
   private tag(t: string) { return html`<button class="tag" title=${t} aria-label="${t}, find this tag" @click=${() => this.find(t)}>${t}</button>`; }
   private card(c: Card) {
     const name = this.name(c), twin = this.cards!.some((x) => x !== c && this.name(x) === name), at = this.picked.indexOf(c.name) + 1;
-    return html`<li data-of=${c.name}><drawing-card .name=${name} .picture=${c.url ?? ''} .instead=${c.known ? 'No picture' : 'Reading…'} .line=${c.time ? runTime(c.time) : ''} .file=${twin ? c.name : ''} .tags=${c.known?.words.tags ?? []} ?picked=${at > 0} @open=${() => this.show(c)} @tag=${(e: CustomEvent<string>) => this.find(e.detail)}>
+    return html`<li data-of=${c.name}><drawing-card .name=${name} .picture=${c.url ?? ''} .instead=${c.known || this.missed.has(c.name) ? 'No picture' : 'Reading…'} ?waiting=${!c.known && !this.missed.has(c.name)} .line=${c.time ? runTime(c.time) : ''} .file=${twin ? c.name : ''} .tags=${c.known?.words.tags ?? []} ?picked=${at > 0} @open=${() => this.show(c)} @tag=${(e: CustomEvent<string>) => this.find(e.detail)}>
       <button slot="left" class="take" aria-pressed=${at > 0} aria-label=${at ? `${at}, ${name} is picked for a playlist` : `Pick ${name} for a playlist`} title="Pick for a playlist" @click=${() => this.take(c)}>${at || '+'}</button>
       <button slot="right" class="gone" aria-label="Remove ${name}" title="Remove" @click=${() => this.discard(c)}>×</button>
       <button slot="do" ?disabled=${this.busy} aria-label="Draw ${name}" @click=${() => this.draw(c)}>Draw</button></drawing-card></li>`;
@@ -136,14 +144,14 @@ export class TableDrawings extends LitElement {
   }
   private shareSheet() {
     const s = this.sharing; if (!s) return nothing; const c = this.cards?.find((x) => x.name === s.file), names = titles(this.cards?.map((x) => x.name) ?? [], this.known);
-    return html`<h2 id="what" tabindex="-1">${c ? `Share ${this.name(c)}` : 'Share a drawing'}</h2>${c ? (s.text !== undefined ? html`<share-form .file=${s.file} .text=${s.text} @cancel=${() => this.out.close()}></share-form>` : s.error ? html`<p class="bad" role="alert">${s.error}</p><div class="buttons"><button @click=${() => this.out.close()}>Close</button></div>` : html`<p role="status">Reading it from the table…</p>`)
+    return html`<h2 id="what" tabindex="-1">${c ? `Share ${this.name(c)}` : 'Share a drawing'}</h2>${c ? (s.text !== undefined ? html`<share-form .file=${s.file} .text=${s.text} @cancel=${() => this.out.close()}></share-form>` : s.error ? html`<p class="bad" role="alert">${s.error}</p><div class="buttons"><button @click=${() => this.out.close()}>Close</button></div>` : html`<p class="wait" role="status"><sand-wait></sand-wait>Reading it from the table…</p>`)
       : html`<p>It goes to the directory on thrl.ing, for other people's tables.</p><drawing-picker label="Which one?" .names=${names} .words=${this.known} @choose=${(e: CustomEvent<string>) => { void this.share(this.cards!.find((x) => x.name === e.detail)); }}></drawing-picker><div class="buttons" style="margin-top:min(320px, 40vh)"><button @click=${() => this.out.close()}>Cancel</button></div>`}`;
   }
   override render() {
     const all = this.cards, shown = all?.filter((c) => matches(this.typed, c.name, c.known?.words)) ?? [], why = this.why();
     return html`<h1 class="heard">Drawings</h1><div class="bar"><div><label for="find">Find a drawing</label><input id="find" type="search" autocomplete="off" placeholder="Title, tag or words about it" @input=${(e: Event) => { this.typed = (e.target as HTMLInputElement).value; }}></div>
         <button aria-haspopup="dialog" ?disabled=${!all?.length} @click=${() => this.share()}>Share a drawing</button><button @click=${() => this.pick.click()}>Add drawings</button><input type="file" accept=".thr,.thrl" multiple hidden @change=${this.add}></div>
-      <div class="dim" role="status">${this.note || (all?.length ? (this.typed.trim() ? `${shown.length} of ${all.length} drawings` : `${all.length} drawing${all.length > 1 ? 's' : ''}`) : '')}${why ? html`<p>${why}</p>` : nothing}${this.saved ? html`<p>${this.saved}</p>` : nothing}</div>
+      <div class="dim" role="status">${this.note ? html`<p class="wait"><sand-wait></sand-wait>${this.note}</p>` : !all && !this.error ? html`<p class="wait"><sand-wait></sand-wait>Asking the table…</p>` : nothing}${!this.note && all?.length ? (this.typed.trim() ? `${shown.length} of ${all.length} drawings` : `${all.length} drawing${all.length > 1 ? 's' : ''}`) : ''}${why ? html`<p>${why}</p>` : nothing}${this.saved ? html`<p>${this.saved}</p>` : nothing}</div>
       ${this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing}${this.warnings.map((w) => html`<p class="warn" role="status">${w}</p>`)}
       ${all?.length === 0 ? html`<p>No drawings yet. Add a .thr or .thrl file.</p>` : nothing}
       <ul class="cards" role="list">${repeat(shown, (c) => c.name, (c) => this.card(c))}</ul>
