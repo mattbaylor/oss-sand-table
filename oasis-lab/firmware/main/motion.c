@@ -620,30 +620,29 @@ static void light_at(int led)
     follow();
 }
 
-/* The light beside the ball says what to look at: white for one circle, yellow for the first of two, blue for the second, green for no circle at all.
- * When the kind of question changes, the whole ring shows the new color for two seconds first. People who didn't notice the change answered the old question. */
+/* The ring during the setup: soft white all around, so that a person sees the sand, and a marker beside the ball. At most 450 mA, under the ring's limit. */
+static void mark(int leds, uint8_t r, uint8_t g, uint8_t b)
+{
+    led_set(&(led_t){ .mode = L_FOLLOW, .width = leds * 360.0f / NUM_LEDS, .bright = 1, .r = r, .g = g, .b = b, .around = 0.15f });
+}
+#define PINK 255, 0, 160
+
+/* The marker's color says what to look at: pink for one circle, yellow for the first of two, blue for the second, green for no circle at all.
+ * Before a new color the whole ring shows it, two seconds when the kind of question changes and one for the second circle. People who didn't
+ * notice the change answered the old question. */
 static void show(ask_t what, bool second)
 {
-    led_t l = { .mode = L_FOLLOW, .width = what == ASK_PAIR ? 5 * 360.0f / NUM_LEDS : 360.0f / NUM_LEDS, .bright = 1, .r = 255, .g = 255, .b = 255 };
-    if (what == ASK_PAIR) {
-        l.r = second ? 0 : 255;
-        l.g = second ? 90 : 170;
-        l.b = second ? 255 : 0;
-    } else if (what == ASK_STILL) {
-        l.r = l.b = 0;
-    }
-    if (what != coming) {
-        bool first = coming == ASK_NOTHING;
-        coming = what;
-        led_t all = l;
-        all.mode = L_SOLID;
-        all.bright = 0.3f;
-        led_set(&all);
-        for (int i = 0; i < 2 * HZ && !first && !want_stop; i++) {
+    static const uint8_t colors[4][3] = { { PINK }, { 255, 170, 0 }, { 0, 90, 255 }, { 0, 255, 0 } };
+    const uint8_t *c = colors[what == ASK_PAIR ? 1 + second : what == ASK_STILL ? 3 : 0];
+    bool change = (what != coming && coming != ASK_NOTHING) || second;
+    coming = what;
+    if (change) {
+        led_set(&(led_t){ .mode = L_SOLID, .bright = 0.3f, .r = c[0], .g = c[1], .b = c[2] });
+        for (int i = 0; i < (second ? 1 : 2) * HZ && !want_stop; i++) {
             tick();
         }
     }
-    led_set(&l);
+    mark(what == ASK_PAIR ? 5 : 3, c[0], c[1], c[2]);
 }
 
 static answer_t ask(ask_t what)
@@ -836,7 +835,7 @@ static const char *look_for_middle(bool *wrong)
     }
     step = SETUP_STEPS;
     coming = ASK_NOTHING;
-    led_set(&(led_t){ .mode = L_FOLLOW, .width = 360.0f / NUM_LEDS, .bright = 1, .r = 255, .g = 255, .b = 255 });
+    mark(3, PINK);
     /* From the middle: where does the elbow switch the sensor? This is homing's dangerous move, with the middle seen by a person. */
     doing = "Looking for the sensor's place past the middle";
     if ((err = elbow_to(origin, f.at))) {
@@ -903,7 +902,8 @@ static void setup(void)
 {
     float old_fold = fold, old_ring = led_placed();
     bool wrong = false, dark = !led_lit(), was = sure && !doubt;
-    led_t old = led_get(), dot = { .mode = L_FOLLOW, .width = 360.0f / NUM_LEDS, .bright = 1, .r = 255, .g = 255, .b = 255 };
+    led_t old = led_get();
+    float dimmer = led_dimmer();
     limited = false;
     fault = NULL;
     circles = 0;
@@ -912,7 +912,8 @@ static void setup(void)
     strcpy(result, "");
     state = M_HOMING;
     xQueueReset(q);
-    led_set(&dot);
+    led_dim_now(1);                     /* whatever the dimmer says, a person has to see the sand */
+    mark(1, PINK);
     energize(true);
     const char *err = look_for_middle(&wrong);
     energize(false);
@@ -941,6 +942,7 @@ static void setup(void)
         unlocked = ready = true;
         state = M_IDLE;
     }
+    led_dim_now(dimmer);
     dark ? led_power(false) : led_set(&old);
     want_stop = limited = false;
     coming = ASK_NOTHING;

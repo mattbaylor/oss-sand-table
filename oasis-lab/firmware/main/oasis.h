@@ -109,7 +109,7 @@ bool motion_unlock(bool on);                    /* on needs a first setup done, 
 
 /* ---- led.c. Directions are degrees, same sense as theta. */
 typedef enum { L_OFF, L_SOLID, L_ARC, L_FOLLOW } lmode_t;
-typedef struct { lmode_t mode; float dir, width, falloff, bright; uint8_t r, g, b; } led_t;
+typedef struct { lmode_t mode; float dir, width, falloff, bright; uint8_t r, g, b; float around; } led_t;     /* around: this much white on the rest of the ring. Only the setup uses it */
 void led_init(void);
 void led_set(const led_t *l);       /* by hand: wins over the pattern until the next one starts */
 led_t led_get(void);

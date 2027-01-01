@@ -92,7 +92,7 @@ Then make the fresh backup (A7) and flash without cutting the power, because sto
 
 Smooth the sand, open Settings, Arm, "Set up the arm", and answer what the page asks. The page lists these seven steps and checks them off. Nothing moves until you answer. Allow half an hour, and stay with the table.
 
-1. **Light.** Move the one white light to the ball. This tells the firmware where the ring begins.
+1. **Light.** The whole ring glows softly during the setup, so that you see the sand. Move the one pink light to the ball. This tells the firmware where the ring begins.
 2. **An eighth of a turn.** The light must stay with the ball, and the ball must keep its distance. If either is wrong, the arm stays locked:
 
    | What is wrong | The ball goes round | Its distance from the middle, starting 72 mm out |

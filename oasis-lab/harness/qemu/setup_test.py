@@ -33,18 +33,26 @@ def ball(t):
     m = last(t); s, e = (m["p0"] - at) / 10240 * 360, m["e"] / 10240 * 360; r = arm * math.sin(math.radians(e / 2)); return abs(r), (s - 90 + e / 2 + (180 if r < 0 else 0)) % 360
 def off(a, b): return abs((a - b + 180) % 360 - 180)
 def led_angle(i): return ring + turned * i * ONE
+def colored(b):
+    """How strongly each light stands out: by its color, where the rest of the ring is white."""
+    c = [max(b[i:i + 3]) - min(b[i:i + 3]) for i in range(0, 129, 3)]; return c if max(c) > 30 else [sum(b[i:i + 3]) for i in range(0, 129, 3)]
 def lit(t):
     """The direction the one light is in, from what the ring was sent."""
     with open(OUT + t.name + "trace.jsonl", "rb") as f:
         f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x]
-    b = bytes.fromhex(json.loads(l[-1])["bytes"]); p = [sum(b[i:i + 3]) for i in range(0, 129, 3)]; return led_angle(max(range(43), key=lambda i: p[i])), sum(x > 30 for x in p)
+    b = bytes.fromhex(json.loads(l[-1])["bytes"]); p = colored(b); return led_angle(max(range(43), key=lambda i: p[i])), sum(x > 30 for x in p)
+def glow(t):
+    """How many lights shine softly in white."""
+    with open(OUT + t.name + "trace.jsonl", "rb") as f:
+        f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x]
+    b = bytes.fromhex(json.loads(l[-1])["bytes"]); return sum(b[i] == b[i + 1] == b[i + 2] > 25 for i in range(0, 129, 3))
 def hue(t, n=1):
     """The color of the brightest light, in what the ring was sent: the newest, or n pictures back."""
     with open(OUT + t.name + "trace.jsonl", "rb") as f:
         f.seek(0, 2); k = f.tell(); f.seek(max(0, k - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x]
-    b = bytes.fromhex(json.loads(l[-n])["bytes"]); g, r, b = max((b[i:i + 3] for i in range(0, 129, 3)), key=sum); return "white" if r == g == b else "yellow" if r > g > b else "blue" if b > g > r else "green" if g > r == b else (r, g, b)
+    b = bytes.fromhex(json.loads(l[-n])["bytes"]); g, r, b = max((b[i:i + 3] for i in range(0, 129, 3)), key=lambda x: max(x) - min(x)); return "white" if r == g == b else "pink" if r > b > g else "yellow" if r > g > b else "blue" if b > g > r else "green" if g > r == b else (r, g, b)
 STEPS = {"light": (1,), "together": (2, 3), "distance": (2, 3), "size": (4,), "pair": (4, 5), "still": (6,), "middle": (7,)}
-HUES = {"size": "white", "pair": "blue", "still": "green"}
+HUES = {"size": "pink", "pair": "blue", "still": "green"}
 class Watch:
     """The deepest the elbow has been, kept up while the run goes on."""
     def __init__(s, t): s.t, s.at, s.low = t, 0, out
@@ -70,7 +78,7 @@ def person(t, stop_at=None):
         if q == "light":
             i = min(range(43), key=lambda i: off(led_angle(i), a)); t.call("POST", "/bench/light?led=43"); t.check("one light, where the person puts it", t.call("POST", f"/bench/light?led={i}")[0] == 200); end = time.time() + 8; d, n = lit(t)
             while time.time() < end and (off(d, a) > ONE / 2 + .1 or n != 1): time.sleep(.3); d, n = lit(t)
-            t.check("next to the ball", off(d, a) <= ONE / 2 + .1 and n == 1, (round(off(d, a), 1), n)); say = "yes"
+            t.check("the rest of the ring is lit too, so that the sand shows", glow(t) >= 36, glow(t)); t.check("next to the ball", off(d, a) <= ONE / 2 + .1 and n == 1, (round(off(d, a), 1), n)); say = "yes"
         elif q == "together": d, _ = lit(t); say = "yes" if off(d, a) < 1.6 * ONE else "no"; print(f"  light {off(d, a):.0f} degrees from the ball")
         elif q == "distance": say = "yes" if abs(r - seen[0]) < 3 else "no"; print(f"  {r - seen[0]:+.1f} mm")
         elif q == "size": d = r - seen[1] + R.gauss(0, eye); say = "still" if r < .7 else "smaller" if d < 0 else "bigger"

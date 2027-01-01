@@ -11,7 +11,7 @@ export interface Bench { unlocked: boolean; ready: boolean; busy: boolean; senso
 interface Question { title: string; help: string; answers: [string, string][]; again?: boolean }
 const yesNo = (yes: string, no: string): [string, string][] => [['yes', yes], ['no', no]];
 const QUESTIONS: Record<string, Question> = {
-  light: { title: 'Which light is nearest the ball?', help: 'One light on the ring is white. Move it until it is the one nearest the ball.', answers: [['yes', 'This is the nearest']] },
+  light: { title: 'Which light is nearest the ball?', help: 'One light on the ring is pink. Move it until it is the one nearest the ball.', answers: [['yes', 'This is the nearest']] },
   together: { title: 'Did the light stay with the ball?', help: 'Both should have gone round in the same direction, by the same amount. The light may be one place off.', answers: yesNo('Yes, together', 'No') },
   distance: { title: 'Is the ball as far from the edge as before?', help: 'The line it drew should follow the ring. It should not come closer to the middle or go further out.', answers: yesNo('Yes, the same', 'No') },
   size: { title: 'How big was that circle?', help: 'Compare it with the one the ball drew before it.', answers: [['smaller', 'Smaller'], ['still', 'The ball only turned in place'], ['bigger', 'Bigger']], again: true },
@@ -22,10 +22,10 @@ const QUESTIONS: Record<string, Question> = {
 interface Step { name: string; look: string; drawing?: TemplateResult }
 /** The steps, as motion.c counts them from 1. The ring beside the ball has the same colors: show() there. The two circles are drawn alike, so as not to suggest an answer. */
 const STEPS: Step[] = [
-  { name: 'The light by the ball', look: 'Move the white light until it is the one nearest the ball.' },
+  { name: 'The light by the ball', look: 'Move the pink light until it is the one nearest the ball.' },
   { name: 'A short move', look: 'The ball goes an eighth of the way round. The light should stay with it.' },
   { name: 'The first circle', look: 'In two halves. The ball should keep its distance, and the light should stay with it.' },
-  { name: 'One circle at a time', look: 'Compare each circle with the one before it.', drawing: svg`<circle cx="32" cy="32" r="25" stroke="#fff" stroke-dasharray="4 5"/><circle cx="32" cy="32" r="16" stroke="#fff"/>` },
+  { name: 'One circle at a time', look: 'With a pink light. Compare each circle with the one before it.', drawing: svg`<circle cx="32" cy="32" r="25" stroke="#ff5cc8" stroke-dasharray="4 5"/><circle cx="32" cy="32" r="16" stroke="#ff5cc8"/>` },
   { name: 'Two circles at a time', look: 'First one with a yellow light, then one with a blue light. Compare those two.', drawing: svg`<circle cx="17" cy="32" r="13" stroke="#ffaa00"/><circle cx="47" cy="32" r="13" stroke="#4d9dff"/>` },
   { name: 'No circle at all', look: 'The light is green. The ball should turn in one place.', drawing: svg`<circle cx="32" cy="32" r="7" stroke="#3ddc68" fill="#3ddc68"/>` },
   { name: 'Past the middle and back', look: 'The ball goes about 12 mm past the middle and comes back. Then the table checks itself.' },
