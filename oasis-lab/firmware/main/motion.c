@@ -113,6 +113,7 @@ static float elbow(void) { return pos[1] - COUPLE * pos[0]; }
  * After a run fast enough to slip (motion_doubt()) the count may be a little off. It still holds as the limit, and the next homing counts anew.
  * And if someone turns the arm by hand while the power is off, the count is wrong and nothing here can tell. */
 static bool learning;           /* the setup's own homing at its end: the count is right, so this run tells what `fold` is */
+static bool kept;               /* a setup on a table that knew its arm's place: the count goes on, so a power cut meanwhile doesn't lose it */
 static float tight;             /* the power went while the place was being written, so it may be this much older: that much less far in, until the next homing */
 static float lowest(void)
 {
@@ -157,7 +158,7 @@ static void note(int16_t at, int16_t in)          /* in: the same for a first se
 static void track(bool now)
 {
     static float at;
-    if (!sure) {
+    if (!sure && !kept) {
         place_lost();
         at = INFINITY;
     } else if (now || fabsf(elbow() - at) >= TRACK) {
@@ -400,6 +401,7 @@ static const char *elbow_returns(void)
  *
  * The order matters. Before the elbow goes in, the shoulder steps have seen the sensor go off, on, off and on again. So a sensor
  * that is dead or stuck is found while nothing can break yet. Keep those checks in front of the elbow move. */
+static const char NOT_REACHED[] = "the elbow never reached its mark";
 static float let_go;            /* where that was, in the count of the moment */
 static int strayed;             /* how many steps the last homing found the elbow away from where the count had it. 0 would be perfect */
 
@@ -460,7 +462,7 @@ static const char *find_marks(void)
      * switch the sensor on this table, only lowest() ends it. So it must be able to
      * get that far, from wherever the elbow is: half a turn was too short from the rim. */
     if (jog(1, lowest() - elbow() - 1, SEEK, 0) != 1) {
-        return "the elbow never reached its mark";
+        return NOT_REACHED;
     }
     let_go = elbow();
     if (jog(1, 100, SEEK_SLOW, 1) != 1) {
@@ -970,6 +972,7 @@ static const char *look_for_middle(bool *wrong)
     float origin = elbow();
     went = 0;
     sense_low = as_left && sure ? lowest() : origin - STEPS_REV / 2 - LOOK_PAST;
+    kept = as_left && sure;
     sure = false;
     searching = true;
     search_low = origin - 1;
@@ -1099,7 +1102,7 @@ static bool keep(void)
 static void setup(void)
 {
     float old_fold = fold, old_ring = led_placed();
-    bool wrong = false, dark = !led_lit(), was = sure;
+    bool wrong = false, dark = !led_lit(), was = sure && as_left;     /* else it may have been pushed, so what we knew is worth nothing */
     led_t old = led_get();
     float dimmer = led_dimmer();
     limited = false;
@@ -1108,6 +1111,7 @@ static void setup(void)
     color = 0;
     step = 1;
     strcpy(result, "");
+    sure = was;
     state = M_HOMING;
     xQueueReset(q);
     led_dim_now(1);                     /* whatever the dimmer says, a person has to see the sand */
@@ -1115,6 +1119,7 @@ static void setup(void)
     energize(true);
     const char *err = look_for_middle(&wrong);
     bool responded = !searching;        /* it got to the end, so the sensor has responded to the elbow more than once: it isn't the sensor that failed */
+    bool moved = responded && ready && err == NOT_REACHED;      /* but it may have moved. After any other failure nothing is taken for granted */
     /* Never leave the ball near the middle with the arm locked: the next setup on a new table has to begin halfway out, and nobody could bring it there. */
     if (err && err != STOPPED && !want_stop && (responded || went < 0)) {
         doing = "Bringing the ball back out";
@@ -1134,7 +1139,7 @@ static void setup(void)
             led_place(old_ring);
         }
         if (wrong && !stopped) {
-            if (responded && ready) {
+            if (moved) {
                 bool counted = sure;
                 lock();                 /* so the short way stays open. The middle was seen and counted from, so the count still holds, and it
                                          * must: without it only the sensor would stop the next try, and that one may have moved */
@@ -1156,6 +1161,10 @@ static void setup(void)
     } else {
         unlocked = ready = once = true;
         state = M_IDLE;
+    }
+    kept = false;
+    if (!sure) {
+        place_lost();
     }
     led_dim_now(dimmer);
     dark ? led_power(false) : led_set(&old);
