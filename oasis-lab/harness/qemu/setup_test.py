@@ -41,19 +41,20 @@ def colored(b):
     """How strongly each light stands out: by its color, where the rest of the ring is white."""
     c = [max(b[i:i + 3]) - min(b[i:i + 3]) for i in range(0, 129, 3)]; return c if max(c) > 30 else [sum(b[i:i + 3]) for i in range(0, 129, 3)]
 def lit(t):
-    """The direction of the middle of the marker, which is one to five lights wide, from what the ring was sent."""
+    """The direction of the middle of the marker, which is one to five lights wide, from what the ring was sent. Only pictures that
+    left on time: when the computer is busy, the emulated ring gets some with a stray light in them, and says so (`late`)."""
     with open(OUT + t.name + "trace.jsonl", "rb") as f:
-        f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x]
+        f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x and b'"late":0,' in x]
     b = bytes.fromhex(json.loads(l[-1])["bytes"]); p = [x if x > 30 else 0 for x in colored(b)]; x = sum(v * math.cos(math.radians(led_angle(i))) for i, v in enumerate(p)); y = sum(v * math.sin(math.radians(led_angle(i))) for i, v in enumerate(p)); return math.degrees(math.atan2(y, x)) % 360, sum(x > 0 for x in p)
 def glow(t):
     """How many lights shine softly in white."""
     with open(OUT + t.name + "trace.jsonl", "rb") as f:
-        f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x]
+        f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x and b'"late":0,' in x]
     b = bytes.fromhex(json.loads(l[-1])["bytes"]); return sum(b[i] == b[i + 1] == b[i + 2] > 25 for i in range(0, 129, 3))
 def hue(t, n=1):
     """The color of the brightest light, in what the ring was sent: the newest, or n pictures back."""
     with open(OUT + t.name + "trace.jsonl", "rb") as f:
-        f.seek(0, 2); k = f.tell(); f.seek(max(0, k - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x]
+        f.seek(0, 2); k = f.tell(); f.seek(max(0, k - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x and b'"late":0,' in x]
     b = bytes.fromhex(json.loads(l[-n])["bytes"]); g, r, b = max((b[i:i + 3] for i in range(0, 129, 3)), key=lambda x: max(x) - min(x)); return "white" if r == g == b else "pink" if r > b > g else "yellow" if r > g > b else "blue" if b > g > r else "green" if g > r == b else (r, g, b)
 STEPS = {"light": (1,), "together": (2, 3), "distance": (2, 3), "closer": (4,), "roll": (4,), "pair": (4, 5, 6, 7), "still": (5, 6, 7), "middle": (7,)}
 HUES = {"closer": ("pink",), "roll": ("pink",), "pair": ("yellow", "blue"), "still": ("green",)}

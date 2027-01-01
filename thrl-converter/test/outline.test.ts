@@ -24,7 +24,7 @@ describe('the outline a table sends', () => {
     const text = readFileSync(join(__dirname, '../examples/two-suns.thrl'), 'utf8'), o = made(text), all = points(text);
     expect(o.words).toEqual(words(text)); expect(o.size).toBeLessThan(text.length / 3); expect(off(all, o.track)).toBeLessThan(0.03);
     expect(secondsLeft(o.track, 0, 15, o.pace) / secondsLeft(all, 0, 15, paces(text, all.length))).toBeCloseTo(1, 1);
-  });
+  }, 60_000);       // 12,000 points against a line: seconds on a small machine
   it('fits speeds and rests to the thinner line', () => {
     const text = `#@ thrl: 1\n#@ title: "Ä \\"b\\""\n#@ light[1]{point,leds,level}:\n#@   0,all,50\n#@ ball[3]{point,speed,over,rest}:\n#@   100,50,0,0\n#@   700.5,null,0,5000\n#@   900,100,200,0\n${flower}\n`;
     const o = made(text), all = points(text), was = paces(text, all.length);
