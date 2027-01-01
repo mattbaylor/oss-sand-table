@@ -23,6 +23,7 @@ Every color is in `thrl-converter/src/ui/theme.ts`, once for dark and once for l
 - When a button takes itself away, move the keyboard to what took its place.
 - Nothing may jump under a finger. What takes the place of a question is as high as it was, "Working…" comes only when something takes longer than a moment, and a button that waits for its answer stays as it is.
 - Stop, while the arm's setup runs, is a red bar at the very top of the screen on every page, the editor included (`thrl-converter/src/ui/stop-bar.ts`). Nothing else may look like it or come where it is. It takes one press and asks nothing, because it protects the arm.
+- In Settings a green check is for what is set up and works, a red mark with words for what needs somebody (the arm is locked, WiFi is lost, a message failed), and nothing for what was never set up. A mark never stands alone: the words beside it say the same.
 - Ask before something is lost or stopped with `sure()` (`thrl-converter/src/ui/are-you-sure.ts`), never with the browser's own box.
 - While the arm is locked, a notice under the header says so on every tab, and the page offers nothing that the table would refuse.
 - While the arm moves for longer than a moment, something on the page moves too (`<sand-wait>`), and it stops when the table stops answering.
