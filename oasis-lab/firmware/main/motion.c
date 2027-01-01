@@ -145,9 +145,9 @@ static void note(int16_t at, int16_t in)          /* in: the same for a first se
     noted = at != NOWHERE || in;              /* also when it failed: the next move then tries to wipe it again */
 }
 
-/* And while it moves: see place.c. After a power cut the count is then off by 16 steps at most, and by the few the arm coasts. lowest() allows 5 more for that, so
+/* And while it moves: see place.c. Written every 14 steps, and the arm gets about 2 further until it is. After a power cut the count is then off by 16 steps at most, and by the few the arm coasts. lowest() allows 5 more for that, so
  * that a sound table isn't locked, but never more than PAST_ROUGH: with a failed sensor the elbow then ends at 491 at most, and the catch is at 494. More often would wear the flash, more seldom reach the catch. */
-#define TRACK 16
+#define TRACK 14
 static void track(bool now)
 {
     static float at;

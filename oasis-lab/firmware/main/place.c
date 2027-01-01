@@ -7,13 +7,14 @@
  * (3 at the very most, by the chips' datasheets; GET /bench shows the longest, `place_us`). Erasing is left to moments when the arm stands still
  * (place_room()), and a drawing that goes on and on stands still for it about every half hour, for half a second.
  *
- * Wear: 56 real drawings write 50,000 records an hour on average and 68,000 at most. The 13 sectors hold 26,572, and each may be erased 100,000 times. That is
- * six years of drawing day and night, or 36 at four hours a day.
+ * Wear: 56 real drawings write 57,000 records an hour on average and 78,000 at most. The 13 sectors hold 26,572, and each may be erased 100,000 times. That is
+ * five years of drawing day and night, or 32 at four hours a day.
  *
  * A record holds the place in units of 2 steps (12 bits) and how many of those bits are 0 (4 bits). Writing only ever turns ones into zeros, so a record
  * that was cut off in the middle has too few zeros for its count, whatever bits it had reached. Then the record before it counts. */
 #include "place.h"
 #include <math.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include "esp_flash.h"
 #include "esp_timer.h"
@@ -36,9 +37,14 @@ unsigned place_us;                      /* the longest that writing a record too
 int place_behind;                       /* the furthest the elbow got from what was written, in steps */
 
 /* The motor task must not write itself. While a file is saved, the flash is busy erasing, and a write waits for that: on 2026-12-31 uploads stopped the
- * motors that way for up to two seconds. So it only leaves the newest place here, and this task writes it. */
+ * motors that way for up to two seconds. So it only leaves the newest place here, and this task writes it.
+ * It would come too late then, and a power cut would leave a place the arm has long left. So whoever saves a file says so first (SAVING): until it is saved,
+ * the flash says that the place isn't known, and after a power cut in that time the arm stays locked until its setup. At rest this costs nothing, because
+ * then motion.c has the place in NVS. */
 static TaskHandle_t writer;
-static volatile int want = -1, written = -1;
+static volatile int newest = -1, written = -1;
+static atomic_int savers;
+static int want(void) { return savers ? LOST : newest; }
 
 static uint16_t code(int x) { return x << 4 | (12 - __builtin_popcount(x & 0xFFF)); }
 static uint32_t start(int s) { return BASE + s * SECTOR; }
@@ -153,7 +159,7 @@ static void run(void *arg)
 {
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        for (int x; (x = want) != written;) {
+        for (int x; (x = want()) != written;) {
             if (!put(x)) {
                 vTaskDelay(1);          /* and again: an older place must not stay the last word */
                 continue;
@@ -165,16 +171,36 @@ static void run(void *arg)
 
 static void leave(int x)
 {
-    if (x == want) {
+    if (x == newest) {
         return;
     }
-    want = x;
+    newest = x;
     int far = written > LOST && x > LOST ? abs(x - written) * 2 : 0;
     place_behind = far > place_behind ? far : place_behind;
     if (!writer) {
         xTaskCreatePinnedToCore(run, "place", 3072, NULL, configMAX_PRIORITIES - 4, &writer, 0);
     }
     xTaskNotifyGive(writer);
+}
+
+int place_saving(void)
+{
+    savers++;
+    if (writer) {
+        xTaskNotifyGive(writer);
+        while (written != LOST) {       /* first this, then the file */
+            vTaskDelay(1);
+        }
+    }
+    return 0;
+}
+
+void place_saved(int *unused)
+{
+    savers--;
+    if (writer) {
+        xTaskNotifyGive(writer);
+    }
 }
 
 void place_put(float at)
@@ -187,7 +213,7 @@ void place_lost(void) { leave(LOST); }
 
 void place_wait(void)
 {
-    while (want != written) {
+    while (want() != written) {
         vTaskDelay(1);
     }
 }

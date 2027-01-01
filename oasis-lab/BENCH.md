@@ -50,7 +50,7 @@ until the first setup has been done again. `lowest()` and `refuse()` in `motion.
 | After any homing since the power came on | The first homing after this version is installed |
 | At the end of the first setup, when a person has found the middle | After a fault, or when the elbow was stopped by force. Then nothing moves: the arm is locked until the setup is done again |
 | After a power cut at rest, also in a rest within a drawing: the place is saved two seconds after the arm stops, and wiped before it moves again | |
-| After a power cut while it moves: the place is written down every 16 steps (`place.c`), and homing counts its limit from there | |
+| After a power cut while it moves: the place is written down every 14 steps (`place.c`), and homing counts its limit from there. Not while a file is saved: a power cut then locks the arm, and the setup has to be done again | |
 | After a run faster than 15 mm/s. The elbow may have slipped a little, so the next homing counts anew | |
 
 **When it knows where the arm is, homing brings the ball out to 19 mm first** and then turns the shoulder the short way to its mark. That leaves a short line in the sand. It is there because a motor that

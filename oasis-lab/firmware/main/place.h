@@ -9,5 +9,9 @@ void place_wait(void);          /* until it is written. Only while the arm stand
 void place_lost(void);          /* from here on it isn't known */
 bool place_full(void);          /* stand still soon, and call place_room(): it erases, which takes half a second */
 void place_room(void);
+/* In any block that saves, renames or deletes a file: it says so until the end of the block. */
+#define SAVING __attribute__((cleanup(place_saved), unused)) int saving_ = place_saving()
+int place_saving(void);
+void place_saved(int *unused);
 extern unsigned place_us;
 extern int place_behind;

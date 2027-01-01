@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Ordinary homing when the elbow doesn't switch the sensor off: the arm must stop before the catch, and stay locked.
 Also what must still work: a sound arm after a power cut, at rest and while drawing, wherever the ball was. And a table that has lost its arm's place
-must not move at all.   home_test.py [port] [rest|cut|lost|far], else all"""
-import json, shutil, sys, time
+must not move at all.   home_test.py [port] [rest|cut|lost|save|far], else all"""
+import json, shutil, socket, sys, time
 from table import *
 PORT = int((sys.argv + ["8206"])[1]); PART = (sys.argv + ["", ""])[2]; bad = 0; IMG = f"home{PART}.bin"; RESTED = f"home-rested{PART}.bin"
 CATCH = 494      # the nearer of the two figures there are for it
@@ -80,6 +80,18 @@ if PART in ("", "lost"):
     shutil.copy(OUT + "ready.bin", OUT + IMG); place(IMG, None)
     with On("near", -320) as t:         # as on the real table on 2026-12-31: just short of the sensor's place
         t.check("the ball close to the middle: the setup brings it out first", t.call("POST", "/bench/setup?ball=near")[0] == 200 and t.wait("/bench", lambda b: b["ask"] == "light", 60) is not None); e = [e["e"] for e in newest(t)]; t.check("outwards only, to halfway", min(e) > -325 and 1850 < e[-1] < 1910, (round(min(e)), round(e[-1]))); t.call("POST", "/bench/stop")
+if PART in ("", "save"):
+    # A file is saved while a drawing runs. Writing the place would have to wait for that, so meanwhile the flash says it isn't known: a power cut then locks the arm.
+    for name, whole in (("half", False), ("whole", True)):
+        shutil.copy(OUT + RESTED, OUT + IMG)
+        with On("save-" + name, 0, 0) as t:
+            t.call("PUT", "/files/a.thr", "".join(f"{i / 5:.2f} {.2 + .7 * i / 400:.4f}\n" for i in range(400)).encode()); t.call("POST", "/play?file=a.thr"); t.check("draws", t.wait("/status", lambda s: s["state"] == "moving" and s["point"] > 3, 150) is not None)
+            x = t.ctx.wrap_socket(socket.create_connection(("127.0.0.1", t.port), 10)); x.sendall(f"PUT /files/b.thr HTTP/1.1\r\nHost: 127.0.0.1:{t.port}\r\nCookie: s={t.cookie}\r\nContent-Length: 20000\r\n\r\n".encode() + b"0 0\n" * 2500); time.sleep(1.5)
+            if whole: x.sendall(b"0 1\n" * 2500); t.check("saved", b"200" in x.recv(200)); time.sleep(2)
+            t.check("still draws", t.call("GET", "/status")[1]["state"] == "moving"); at, mark = [(round(e["e"]), round(-e["p0"]) % 10240) for e in newest(t)[-1:]][0]
+        with On("saved-" + name, at, mark) as t:
+            b = t.call("GET", "/bench")[1]; t.check(f"power cut {'after' if whole else 'while'} a file is saved: the place is {'known' if whole else 'not known'}", b["known"] == whole); r = home(t)
+            t.check("homes" if whole else "locks and stays where it is", r == (200, "idle", "") if whole else r[1] == "fault" and "setup" in r[2] and abs(newest(t)[-1]["e"] - at) < 2 if newest(t) else not whole, r)
 if PART in ("", "far"):
     # At rest far from the mark, on either side of it, so that the shoulder has a long way to go. Then a motor sticks on that way.
     for side, sign in (("right", ""), ("left", "-")):
