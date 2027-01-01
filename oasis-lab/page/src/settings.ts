@@ -4,6 +4,7 @@ import { css, html, LitElement, nothing, type TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import '@thrl/ui/sand-wait';
+import { sure } from '@thrl/ui/are-you-sure';
 import { base } from '@thrl/ui/style';
 import type { Bench } from './setup';
 import './setup';
@@ -55,7 +56,7 @@ export class TableSettings extends LitElement {
   private install = (e: Event) => {
     e.preventDefault(); const file = (e.target as HTMLFormElement).querySelector('input')!.files![0];
     void this.do(async () => {
-      if ((await ask<Status>('/status')).playing) { if (!confirm('This stops the drawing. Go on?')) throw new Error('Nothing was changed.'); await tell('/stop'); }
+      if ((await ask<Status>('/status')).playing) { if (!await sure({ title: 'Stop the drawing?', text: 'The table is drawing. Installing new firmware stops it.', yes: 'Stop and install', no: 'Keep drawing' })) throw new Error('Nothing was changed.'); await tell('/stop'); }
       this.dispatchEvent(new CustomEvent('install', { detail: file }));
     });
   };
@@ -89,13 +90,13 @@ export class TableSettings extends LitElement {
     return this.group('Keys for programs', l.length ? String(l.length) : 'none', html`<p>A key lets one program, such as an AI companion, run the table. It can't change the password, WiFi, keys, version or arm lock.</p>
       <p>You can also let a key change the messages to other programs, further down this page. Its program can then have the table tell any address what it is drawing.</p>
       <p>An AI program that speaks MCP can use the table directly: address <code>https://sandtable.local/mcp</code>, with the key as its "Bearer" token. If it refuses the certificate, give it <a href="/sandtable.pem" download>this file</a> to trust.</p>
-      ${l.map((name) => html`<div class="row"><span>${name}<br><label class="check"><input type="checkbox" aria-label="${name} may change messages" .checked=${live(may.includes(name))} @change=${(e: Event) => this.allow(name, (e.target as HTMLInputElement).checked)}> May change messages</label></span><button aria-label="Cancel key ${name}" @click=${() => { if (confirm(`Cancel the key ${name}? Its program loses the table.`)) void this.do(() => tell('/keys/remove', { name })); }}>Cancel key</button></div>`)}
+      ${l.map((name) => html`<div class="row"><span>${name}<br><label class="check"><input type="checkbox" aria-label="${name} may change messages" .checked=${live(may.includes(name))} @change=${(e: Event) => this.allow(name, (e.target as HTMLInputElement).checked)}> May change messages</label></span><button aria-label="Cancel key ${name}" @click=${async () => { if (await sure({ title: `Cancel the key ${name}?`, text: 'Its program can no longer use the table.', yes: 'Cancel the key', no: 'Keep it', bad: true })) void this.do(() => tell('/keys/remove', { name })); }}>Cancel key</button></div>`)}
       <form @submit=${this.sent(async (d) => { this.newKey = await tell('/keys/add', { name: d.name, webhooks: !!d.webhooks }); })}><label for="key">Name for a new key</label><input id="key" name="name" maxlength="16" pattern=${NAME} required autocapitalize="none"><label class="check"><input type="checkbox" name="webhooks"> May change messages to other programs</label><button>Make a key</button></form>
       ${this.newKey ? html`<p>Shown only once. Key: <code>${this.newKey.key}</code> Certificate fingerprint: <code>${this.newKey.fingerprint}</code></p>` : nothing}`);
   }
   private home(m: Matter) {
     return this.group('Smart home', m.homes ? 'paired' : 'not paired', html`<p>The ring can join Home Assistant, Google Home or Alexa as a color light, through Matter.</p>${m.code ? html`<p>In the home's app, add a Matter device and type this code: <strong>${m.code}</strong>. It works for ${Math.ceil(m.open_seconds / 60)} more minutes.</p>` : nothing}
-      <div class="buttons"><button @click=${() => this.do(() => tell(m.code ? '/matter/close' : '/matter/open'))}>${m.code ? 'Stop pairing' : 'Pair with a home'}</button>${m.homes ? html`<button @click=${() => { if (confirm('Every smart home will lose the light.')) void this.do(() => tell('/matter/forget')); }}>Leave every home</button>` : nothing}</div>`);
+      <div class="buttons"><button @click=${() => this.do(() => tell(m.code ? '/matter/close' : '/matter/open'))}>${m.code ? 'Stop pairing' : 'Pair with a home'}</button>${m.homes ? html`<button @click=${async () => { if (await sure({ title: 'Leave every home?', text: 'Every smart home loses the light. To get it back, pair again.', yes: 'Leave them', no: 'Stay', bad: true })) void this.do(() => tell('/matter/forget')); }}>Leave every home</button>` : nothing}</div>`);
   }
   private hooks(l: Hook[]) {
     const ago = (h: Hook) => (h.last ? `Last message: ${h.last}, ${h.seconds_ago < 90 ? `${h.seconds_ago} seconds` : `${Math.round(h.seconds_ago / 60)} minutes`} ago.` : 'Nothing sent yet.');

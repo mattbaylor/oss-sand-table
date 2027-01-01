@@ -61,6 +61,8 @@ Give `chosen`, a set of LED numbers, to show the ring as well, where people choo
 
 `sand-wait.ts`, `<sand-wait>`: a ball drawing in a small dish of sand, for while something is being read. It is a picture only, so say in words beside it what is going on. It stands still for who asked for less motion. A `<drawing-card waiting>` shows it until there is a picture.
 
+`are-you-sure.ts`, `await sure({ title, text, yes, no, bad })`: the page's own question before something is lost or stopped. Never use the browser's `confirm()` or `alert()`. Name the buttons by what they do, and say `bad: true` when something is lost. The keyboard starts on the button that changes nothing.
+
 `sand-picture.ts`, `pictureOf(track)`: the picture for a card, as a webp. Feed it the track that `points(text)` or `know()` gives.
 
 `shelf.ts`: keeps what was read and drawn in the browser (`recall`, `know`, `keep`, `forget`), so each file is fetched once.

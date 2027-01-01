@@ -3,6 +3,7 @@
 import { css, html, LitElement, nothing } from 'lit';
 import { customElement, property, query, state } from 'lit/decorators.js';
 import { nice } from '@thrl/core/drawing';
+import { sure } from '@thrl/ui/are-you-sure';
 import { base } from '@thrl/ui/style';
 import type { DrawingPicker } from './picker';
 import './picker';
@@ -56,12 +57,12 @@ export class PlaylistForm extends LitElement {
       if (!name) throw new Error('Give the playlist a name with letters or digits.');
       if (!l.drawings.length) throw new Error('Add a drawing first.');
       if (l.drawings.length > MOST) throw new Error(`A playlist holds ${MOST} drawings at most. Take ${l.drawings.length - MOST} out.`);
-      if (name !== this.was && this.taken.includes(name) && !confirm(`Replace the playlist ${nice(name)}?`)) return;
+      if (name !== this.was && this.taken.includes(name) && !await sure({ title: `Replace the playlist ${nice(name)}?`, text: 'There is one with this name already. Yours takes its place.', yes: 'Replace it', bad: true })) return;
       await call('PUT', `/lists/${name}`, { drawings: l.drawings, shuffle: l.shuffle, repeat: l.repeat, wait_min: l.wait_min, wipe: l.wipe }); if (this.was && this.was !== name) await call('DELETE', `/lists/${this.was}?renamed=${name}`);
       this.send('saved', name);
     });
   };
-  private discard() { const on = this.playing === this.was; if (confirm(on ? `${nice(this.was)} is playing now. Remove it and stop the table? Its drawings stay.` : `Remove the playlist ${nice(this.was)}? Its drawings stay.`)) void this.do(async () => { await call('DELETE', `/lists/${this.was}${on ? '?playing=stop' : ''}`); this.send('removed'); }); }
+  private async discard() { const on = this.playing === this.was; if (await sure({ title: `Remove the playlist ${nice(this.was)}?`, text: on ? 'It is playing now, so the table stops. Its drawings stay.' : 'Its drawings stay.', yes: on ? 'Stop and remove it' : 'Remove it', no: 'Keep it', bad: true })) void this.do(async () => { await call('DELETE', `/lists/${this.was}${on ? '?playing=stop' : ''}`); this.send('removed'); }); }
 
   override render() {
     const l = this.edit, check = (k: 'shuffle' | 'repeat', label: string) => html`<label class="check"><input type="checkbox" .checked=${l[k]} @change=${(e: Event) => this.set({ [k]: (e.target as HTMLInputElement).checked })}> ${label}</label>`;
