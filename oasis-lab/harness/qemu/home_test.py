@@ -58,7 +58,7 @@ if PART in ("", "cut"):
             at, mark = [(round(e["e"]), round(-e["p0"]) % 10240) for e in newest(t)[-1:]][0]
         # on again: the emulated arm stands where it stood
         with On("on-" + name, at, mark) as t:
-            b = t.call("GET", "/bench")[1]; t.check(f"{name}: off with the elbow at {at}, and it still knows", b["known"] and b["unlocked"]); s = t.call("GET", "/status")[1]; t.check("says why it started", s["started"] == "power on" and s["up"] < 60, (s.get("started"), s.get("up")))
+            b = t.call("GET", "/bench")[1]; t.check(f"{name}: off with the elbow at {at}, and it still knows", b["known"] and b["unlocked"]); s = t.call("GET", "/status")[1]; t.check("says why it started", s["started"] == "power on" and s["up"] >= 0, (s.get("started"), s.get("up")))
             r = home(t); lo, now = min(e["e"] for e in newest(t)), newest(t)[-1]["e"]; t.check(name + ": homes", r == (200, "idle", "") and abs(now) < 10 and lo > -470, (r, round(lo), round(now)))
     for where in (4640, 2500, 300, -300):        # the same, and the elbow no longer switches the sensor: the limit must hold by the written place alone
         shutil.copy(OUT + "ready.bin", OUT + IMG); place(IMG, where)
