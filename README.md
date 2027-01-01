@@ -3,7 +3,7 @@
 A sand table draws pictures by rolling a ball through sand. This project has three parts:
 
 - **Firmware** for the Oasis Mini sand table (ESP32-S3, 43 LEDs), which replaces what the maker put on it.
-  The author has completed more than 100 drawings with it on their own table, and the table is fine.
+  The author has completed more than 100 drawings with it on their own table, without a drawing problem.
 - **THRL**, a file format that ties the light to the drawing. It is meant for any sand table, not only this one.
   It has nothing to do with the `.thrl` files of Throughline, a screenwriting app.
 - **An editor** that opens a drawing, shows it in sand and adds the light.
