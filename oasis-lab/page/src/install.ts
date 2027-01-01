@@ -6,7 +6,7 @@ import '@thrl/ui/sand-wait';
 import { base } from '@thrl/ui/style';
 import { ask, form } from './table';
 
-interface Status { version?: string; up: number }
+interface Status { version?: string }
 const STAGES = ['Sending it to the table', 'Checking it', 'Restarting the table', 'Trying it out for half a minute'];
 /** The table keeps a new version once it has run this long without a crash (api.c, settled), and a little more to be sure. Else it goes back to the one before. */
 const TRIED = 33;
@@ -27,6 +27,7 @@ export class NewVersion extends LitElement {
   @state() private left = 0;
   @state() private end?: { good: boolean; title: string; text: string };
   private want = '';
+  private restarts = 0;
 
   static override styles = [base, form, css`
     :host { display: block; max-width: 620px; margin: 5vh auto 0; padding: 0 18px 18px; } section { background: var(--panel); border: 3px solid var(--sand); border-radius: 14px; padding: 22px; } section.bad { border-color: var(--bad); color: inherit; }
@@ -50,20 +51,20 @@ export class NewVersion extends LitElement {
   }
   private async go() {
     const was = await ask<Status>('/status').then((s) => s.version, () => undefined); this.want = await inside(this.file);
-    const asked = Date.now();
     try { await this.send(); } catch (e) { this.end = { good: false, title: 'The new version is not on the table', text: `${(e as Error).message} Nothing was changed${was ? `: the table still runs version ${was}` : ''}.` }; return; }
     this.stage = 2; const from = Date.now(); await wait(2500);
-    for (;;) {
+    for (let gone = false, back = 0, again = true; ;) {
       await wait(1000); this.late = this.stage === 2 && Date.now() - from > 60000; let s: Status;
       try {
         const { access } = await ask<{ access: string }>('/session', AbortSignal.timeout(5000)); if (!this.isConnected) return;
-        if (access === 'none') { this.stage = 3; if (!this.locked) this.dispatchEvent(new Event('sign-in')); continue; }
-        s = await ask<Status>('/status', AbortSignal.timeout(5000));
-      } catch { if (this.stage === 3) this.left = 0; continue; }
-      if (s.up * 1000 > Date.now() - asked) { if (Date.now() - from < 30000) continue; this.end = { good: false, title: 'The table did not restart', text: `It still runs ${named(s.version)}. Unplug it, plug it in again, and look here under Settings, Version.` }; return; }
-      this.stage = 3; this.left = Math.max(0, TRIED - s.up); if (this.left) continue;
+        /* A restart signs everyone out. So the first "none" is the sign of it, and one after signing in means that it restarted again. */
+        if (access === 'none') { gone = true; if (again) { back = Date.now(); this.restarts++; } again = false; this.stage = 3; if (!this.locked) this.dispatchEvent(new Event('sign-in')); continue; }
+        again = true; s = await ask<Status>('/status', AbortSignal.timeout(5000));
+      } catch { gone = true; again = true; continue; }
+      if (!gone) { if (Date.now() - from < 30000) continue; this.end = { good: false, title: 'The table did not restart', text: 'Unplug it, plug it in again, and look here under Settings, Version.' }; return; }
+      back ||= Date.now(); this.stage = 3; this.left = Math.max(0, TRIED - Math.round((Date.now() - back) / 1000)); if (this.left) continue;
       this.end = s.version === undefined ? { good: true, title: 'The table is back', text: `It runs, but this version is too old to say its number. The file was ${named(this.want)}.` }
-        : s.version === this.want ? { good: true, title: `Your table now runs ${named(s.version)}`, text: was && was !== s.version ? `Before, it ran version ${was}.` : 'It started well and stayed up.' }
+        : s.version === this.want ? { good: true, title: `Your table now runs ${named(s.version)}`, text: this.restarts > 1 ? 'It restarted once more on the way, and has stayed up since.' : was && was !== s.version ? `Before, it ran version ${was}.` : 'It started well and stayed up.' }
           : { good: false, title: `The table went back to ${named(s.version)}`, text: `The new one, ${named(this.want)}, didn't stay up for half a minute. The table works as before.` };
       return;
     }
@@ -74,7 +75,7 @@ export class NewVersion extends LitElement {
     return i !== 3 ? nothing : html`<p class="dim">${this.locked ? 'It is back. Sign in below, and it says which version it runs.' : this.left ? `It is back. About ${this.left} more seconds. If it crashes, it goes back to the version before.` : 'Looking for the table…'}</p>`;
   }
   override render() {
-    const e = this.end, title = e?.title ?? `Installing ${named(this.want)}`;
+    const e = this.end, title = e?.title ?? `Installing ${this.want ? named(this.want) : 'new firmware'}`;
     return html`<section class=${e && !e.good ? 'bad' : ''}><div class="head">${e ? e.good ? html`<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="var(--done)"/><path d="M6 12.5l4 4L18 8" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>` : nothing : html`<sand-wait></sand-wait>`}
         <div><h1 tabindex="-1">${title}</h1><p>${e ? e.text : this.stage < 3 ? html`<strong>Don't unplug the table.</strong> This takes about a minute.` : 'Almost there.'}</p></div></div>
       <p class="heard" role="status">${e ? `${e.title}. ${e.text}` : `Step ${this.stage + 1} of ${STAGES.length}: ${STAGES[this.stage]}`}</p>

@@ -16,7 +16,9 @@ WORKDIR /w
 COPY oasis-lab/build.sh oasis-lab/
 COPY oasis-lab/format/*.md oasis-lab/format/
 COPY oasis-lab/firmware oasis-lab/firmware
-RUN OUT=/out bash oasis-lab/build.sh emulator
+# Git's history isn't in here, so the version comes from outside: --build-arg OASIS_VERSION=...
+ARG OASIS_VERSION=
+RUN OASIS_VERSION="$OASIS_VERSION" OUT=/out bash oasis-lab/build.sh emulator
 
 FROM debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979 AS qemu
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git build-essential ninja-build pkg-config python3-venv libglib2.0-dev libpixman-1-dev libslirp-dev libgcrypt20-dev xz-utils

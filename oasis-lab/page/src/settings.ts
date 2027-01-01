@@ -33,7 +33,7 @@ export class TableSettings extends LitElement {
   static override styles = [base, form, css`
     :host { display: block; max-width: 720px; margin: 0 auto; padding: 18px; } details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; } summary { padding: 13px 16px; cursor: pointer; font-weight: 600; } summary small { color: var(--dim); font-weight: 400; margin-left: 8px; font-size: 14px; }
     details > div { padding: 0 16px 16px; } details details { background: none; margin: 16px 0 0; } summary > * { display: inline; margin: 0; font-size: 16px; font-weight: 600; } h4 { font-size: 16px; margin: 20px 0 4px; }
-    .tell { position: sticky; top: 0; z-index: 1; } .said { margin: 0 0 12px; padding: 11px 16px; border-radius: 10px; background: var(--button); border: 1px solid var(--edge); }`];
+    .tell { position: sticky; top: var(--top, 0); z-index: 1; } .said { margin: 0 0 12px; padding: 11px 16px; border-radius: 10px; background: var(--button); border: 1px solid var(--edge); }`];
 
   override connectedCallback() { super.connectedCallback(); void this.load(); }
   override disconnectedCallback() { super.disconnectedCallback(); clearTimeout(this.timer); }

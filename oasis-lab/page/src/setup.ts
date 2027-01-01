@@ -30,12 +30,32 @@ const STEPS: Step[] = [
   { name: 'To the middle', look: 'The ball rolls inwards, and you say when it is there. Then it draws circles, yellow and blue in turn. Compare the last two.', drawing: svg`<circle cx="32" cy="32" r="25" stroke="#ffaa00"/><circle cx="32" cy="32" r="14" stroke="#4d9dff"/>` },
   { name: 'Until the ball stands still', look: 'With a green light. The ball tries a few places close to the middle.', drawing: svg`<circle cx="32" cy="32" r="7" stroke="#3ddc68" fill="#3ddc68"/>` },
   { name: 'Until it just moves', look: 'A little further out, then a little further in. The middle is halfway.', drawing: svg`<circle cx="32" cy="32" r="7" stroke="#3ddc68" fill="#3ddc68"/><path d="M14 32H4m46 0h10" stroke="#3ddc68"/>` },
-  { name: 'Past the middle and back', look: 'The ball goes about 14 mm past the middle, the last bit in tiny steps, and comes back. Then the table checks itself.' },
+  { name: 'Past the middle and back', look: 'The ball goes about 14 mm past the middle, the last bit in tiny steps, and comes back. Then the table checks itself: the ball goes out a little and past the middle again, twice.' },
 ];
 /** Where the sensor is known to respond to the elbow, it finds the middle, and step 6 is left out. */
 const QUICK: Record<number, Step> = {
   4: { name: 'To the sensor and back', look: 'The ball rolls in, and about 14 mm past the middle. There the sensor responds. If the ball goes clearly further than 15 mm past the middle, press Stop: the sensor may not work, and going on could damage the table.' },
   5: { name: 'The middle', look: 'With a green light. The ball comes back to the middle and turns there.', drawing: STEPS[4]?.drawing },
+};
+const PAST = 'If it goes clearly further than 15 mm past the middle, press Stop.';
+/** What the ball does now, for how long, and when to press Stop, by the words that motion.c has for it in `doing`. A move that isn't here gets no more than the last line. */
+const HINTS: [string, string][] = [
+  ['Moving the ball out', 'It rolls outwards. If it rolls towards the middle instead, press Stop.'],
+  ['Bringing the ball back out', 'It rolls outwards, so that the setup can begin there again.'],
+  ['Moving the ball an eighth', 'This takes about 15 seconds. If the ball leaves its circle, press Stop.'],
+  ['Drawing the first circle', 'Each half takes about 30 seconds. If the ball leaves its circle, press Stop.'],
+  ['The ball rolls in and', `It rolls slowly, for up to a minute. ${PAST}`],
+  ['The ball rolls', 'It rolls slowly, for up to a minute. If it rolls outwards instead, press Stop.'],
+  ['Looking for the sensor', PAST],
+  ['Turning once around the middle', 'This takes about 40 seconds. The ball should stay in one place. If it draws a circle you can see, press Stop.'],
+  ['Turning once', 'One takes about 40 seconds. If the ball wanders off, press Stop.'],
+  ['Drawing a', 'One takes about 40 seconds. If the ball leaves its circle, press Stop.'],
+  ['Finding the middle', `The ball rolls out a little, back, and past the middle once more. ${PAST}`],
+  ['Testing the outer arm', `The ball goes out about 4 cm and back, then past the middle once more. ${PAST}`],
+];
+const hint = ({ doing, circles, quick }: Bench) => {
+  const h = HINTS.find(([start]) => doing.startsWith(start))?.[1] ?? 'Keep your eyes on the ball.';
+  return circles && h.startsWith('One takes') ? `Circle ${circles}${quick ? ' of about 3' : ''}. ${h}` : h;
 };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -50,6 +70,8 @@ export class ArmSetup extends LitElement {
   /** the arm was repaired, or something pushed it */
   @state() private touched = false;
   @state() private halfway = false;
+  /** the page has Stop at its very top for as long as this is true */
+  private runs?: boolean;
   private shown = -1;
   /** the step on the screen, and whether it changed while the page was open */
   private step = 0;
@@ -88,15 +110,13 @@ export class ArmSetup extends LitElement {
     try { await tell(path); const b = await this.next(no); if (turn === this.turn) this.bench = b; } catch (e) { if (turn === this.turn) this.wrong = (e as Error).message; }
     if (turn === this.turn) { ++this.turn; this.sending = false; this.chosen = ''; }
   }
-  /** What the table does after an answer, or after Stop (-1). Often that is another question, a moment later: until then the old one stays, or the page would say for that moment that the ball moves. */
+  /** What the table does after an answer. Often that is another question, a moment later: until then the old one stays, or the page would say for that moment that the ball moves. */
   private async next(no?: number): Promise<Bench> {
     for (const was = this.bench, end = Date.now() + 900; ; await wait(100)) {
       const late = Date.now() > end, b = await now();
-      if (no === undefined || !was || !b.busy || (no >= 0 && b.ask && b.no !== no) || (no >= 0 && !b.ask && (b.step !== was.step || b.doing !== was.doing)) || late) return b;
+      if (no === undefined || !was || !b.busy || (b.ask && b.no !== no) || (!b.ask && (b.step !== was.step || b.doing !== was.doing)) || late) return b;
     }
   }
-  /** Stop waits for nothing that was sent before it. */
-  private stop() { this.sending = false; this.chosen = ''; void this.send('/bench/stop', -1); }
   private pick(led: number) {
     this.led = (led + 43) % 43; const mine = this.led;
     this.light = this.light.then(async () => { if (mine === this.led) await tell(`/bench/light?led=${mine}`).then(() => { this.wrong = ''; }, (e: Error) => { this.wrong = e.message; }); });
@@ -104,7 +124,8 @@ export class ArmSetup extends LitElement {
   private async answer(is: string, no: number) { if (this.sending || this.chosen || Date.now() - this.since < 400) return; this.chosen = is; await this.light; if (this.chosen) await this.send(`/bench/answer?no=${no}&is=${is}`, no); }
   /** A question takes the place of the buttons before it, so the keyboard goes to it. */
   protected override updated(_: PropertyValues) {
-    const b = this.bench; if (!b?.ask) { if (b && !b.busy) { this.shown = -1; this.tall = 0; } return; }
+    const b = this.bench, runs = !!b?.busy && b.step > 0; if (b && runs !== this.runs) { this.runs = runs; this.dispatchEvent(new CustomEvent('setup-runs', { detail: runs, bubbles: true, composed: true })); }
+    if (!b?.ask) { if (b && !b.busy) { this.shown = -1; this.tall = 0; } return; }
     this.tall = this.renderRoot.querySelector<HTMLElement>('#ask')?.offsetHeight ?? 0;
     if (b.no === this.shown) return; this.since = this.shown < 0 ? 0 : Date.now(); this.shown = b.no; if (b.ask === 'light') this.led = 0;
     this.renderRoot.querySelector<HTMLElement>('#question')?.focus();
@@ -136,18 +157,13 @@ export class ArmSetup extends LitElement {
       ${left ? nothing : html`<label class="check"><input id="halfway" type="checkbox" .checked=${this.halfway} @change=${(e: Event) => { this.halfway = (e.target as HTMLInputElement).checked; }}> I can see that the ball is at least halfway out</label>
       <button id="begin" class=${b.once ? '' : 'main'} ?disabled=${this.sending || !this.halfway} @click=${() => this.send('/bench/setup?ball=out')}>Start from where the ball is</button>`}`;
   }
-  /** How long the ball moves now, where that is known. */
-  private long(b: Bench) {
-    return b.step === 2 ? 'This takes about 15 seconds.' : b.step === 3 ? 'Each half takes about 30 seconds.' : b.doing.startsWith('The ball rolls') ? 'It rolls slowly, for up to a minute.' : b.circles ? `Circle ${b.circles}${b.quick ? ' of about 3' : ''}. One takes about 40 seconds.` : '';
-  }
   override render() {
     const b = this.bench, moves = b?.busy && !(b.ask in QUESTIONS && b.ask), lost = this.wrong === LOST;
     const now = !b ? 'Asking the table…' : b.busy ? (moves ? `${b.doing || 'Moving'}…` : '') : b.result === 'done' ? 'Done. The table knows its middle, and the arm is unlocked.' : b.result === 'stopped' ? 'Stopped. Nothing was changed.' : b.result && b.result !== 'scanned' ? `It ended: ${b.result}.` : '';
     /* While the ball moves there is nothing to do but watch, for a minute at times. So something on the page moves too, for as long as the table answers. */
-    return html`<div id="top" class=${moves ? 'moving' : ''} style="min-height: ${moves ? this.tall : 0}px">${moves && !lost ? html`<sand-wait></sand-wait>` : nothing}<div><p role="status">${now}</p>${moves && !lost ? html`<p class="dim">${this.long(b)} Keep your eyes on the ball. If it leaves its circle, press Stop.</p>` : this.wrong ? html`<p class="bad" role="alert">${this.wrong}</p>` : nothing}</div></div>
+    return html`<div id="top" class=${moves ? 'moving' : ''} style="min-height: ${moves ? this.tall : 0}px">${moves && !lost ? html`<sand-wait></sand-wait>` : nothing}<div><p role="status">${now}</p>${moves && !lost ? html`<p class="dim">${hint(b)}</p>` : this.wrong ? html`<p class="bad" role="alert">${this.wrong}</p>` : nothing}</div></div>
       ${moves && !lost && this.wrong ? html`<p class="bad" role="alert">${this.wrong}</p>` : nothing}
       ${!b || moves ? nothing : b.busy ? this.question(b) : this.begin(b)}
-      ${b?.busy ? html`<p><button id="stop-setup" @click=${this.stop}>Stop the setup</button></p>` : nothing}
       ${b?.busy ? this.steps(b) : nothing}`;
   }
 }
