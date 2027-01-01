@@ -7,8 +7,9 @@ export QEMU_DIR=/q FW_RUN=/fr; mkdir -p /w /fr/log /fr/fresh; tar -C /src -cf - 
 run() {     # run <group> <name> <command...>
   local g=$1 n=$2 s=$(date +%s) try; shift 2
   for try in 1 2; do
-    timeout 5400 "$@" > /fr/log/$n-$try.txt 2>&1
+    touch /fr/log/$n-$try.start; timeout 5400 "$@" > /fr/log/$n-$try.txt 2>&1
     if grep -q '^RESULT.*PASS' /fr/log/$n-$try.txt && ! grep -q '^FAIL' /fr/log/$n-$try.txt; then echo "$n|$g|ok|$(( $(date +%s) - s ))|$try" >> /fr/results; return 0; fi
+    mkdir -p /fr/log/$n-$try; find /fr -maxdepth 1 -name '*serial.log' -newer /fr/log/$n-$try.start -exec cp {} /fr/log/$n-$try/ \;     # the next try writes over them; other lanes' are among them
   done
   echo "$n|$g|FAIL|$(( $(date +%s) - s ))|2" >> /fr/results; return 1
 }

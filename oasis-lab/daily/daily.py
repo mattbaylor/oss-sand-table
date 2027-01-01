@@ -17,7 +17,8 @@ PARTS = ["oasis-lab/firmware", "oasis-lab/page", "oasis-lab/format", "oasis-lab/
 ARM = ["first-start", "setup-good", "setup-stop", "setup-sensor0", "setup-sensor1", "setup-blind", "setup-recover", "setup-again-cut-last", "setup-late-45-430", "setup-pushed", "setup-jam0-100", "setup-jam1-300",
        "home-rest", "home-cut", "home-lost", "home-far", "home-save", "power-cut", "swap"]
 WORDS = {"first-start": "first start and sign-in", "swap": "from the release to this build and back: settings and the arm's place", "power-cut": "power cut while it draws", "setup-good": "the whole first setup", "setup-blind": "setup with a sensor the elbow doesn't switch",
-         "setup-sensor0": "setup with a dead sensor", "setup-sensor1": "setup with a stuck sensor", "geometry": "the arm's geometry", "decisions": "the setup's decisions, on made-up tables", "page": "the page in a real browser"}
+         "setup-sensor0": "setup with a dead sensor", "setup-sensor1": "setup with a stuck sensor", "geometry": "the arm's geometry", "decisions": "the setup's decisions, on made-up tables", "page": "the page in a real browser",
+         "home-rest": "homing from rest, and with a sensor that fails", "home-cut": "homing after a power cut while it draws", "home-save": "a power cut while a file is saved", "home-lost": "homing when the place is lost or old", "home-far": "homing from far away, and with a stuck motor"}
 
 class Stop(Exception): pass
 def sh(*a, cwd=None, ok=False, log=None, env=None, secs=None):
@@ -133,7 +134,10 @@ def emulated(run, old):
     if not kept.exists() and res.get("setup-good", ("",))[0] == "ok": shutil.copy(run / "fresh/ready.bin", kept)
     return {**{n: ("FAIL", 0) for n in [*ARM, "page"]}, **res}
 
-def note(title, file, into, out, last, tag, rel, res, subjects, version):
+def whys(run, n, tries):
+    """The checks that failed in the last of these tries, in the test's own words."""
+    f = run / "log" / (f"{n}.txt" if n == "page" else f"{n}-{tries}.txt"); return [x[6:].strip()[:160] for x in f.read_text(errors="replace").splitlines() if x.startswith("FAIL")][:4] if f.exists() else []
+def note(run, title, file, into, out, last, tag, rel, res, subjects, version):
     """What Matt reads in the morning."""
     fresh = [e for e in into if last.get("heads", {}).get(e["branch"]) != e["sha"]]; L = [title, ""]
     if file: L += [f"File: {file.name}", f"On the table's page: Settings, Version. It then says it runs {version}.", ""]
@@ -145,7 +149,7 @@ def note(title, file, into, out, last, tag, rel, res, subjects, version):
     L += ["", "TO TRY"] + ([f"- {e['try']}" for e in into if e.get("try") and not (e.get("in_main") and e not in fresh)] or ["- Home, and one drawing."])
     L += ["", "KNOWN NOT TO WORK"] + ([f"- {e['known']}" for e in into if e.get("known")] or ["- Nothing that we know of."]) + [f"- Left out today: {b}, because {why}." for b, why in out]
     bad = [n for n, r in res.items() if r[0] != "ok"]; twice = [n for n, r in res.items() if r[0] == "ok" and r[1] > 1]
-    L += ["", "TESTS, ALL ON EMULATED TABLES", f"- {len(res) - len(bad)} of {len(res)} passed."] + [f"- FAILED: {WORDS.get(n, n)}." for n in bad] + [f"- Passed only on the second try: {WORDS.get(n, n)}." for n in twice]
+    L += ["", "TESTS, ALL ON EMULATED TABLES", f"- {len(res) - len(bad)} of {len(res)} passed."] + [x for n in bad for x in (f"- FAILED: {WORDS.get(n, n)}.", *(f"    not so: {w}" for w in whys(run, n, res[n][1])))] + [x for n in twice for x in (f"- Passed only on the second try: {WORDS.get(n, n)}.", *(f"    the first time not so: {w}" for w in whys(run, n, 1)))]
     L += ["", "GOING BACK", f"- Load {rel} (version {tag[1:]}, the last release) the same way. Your settings, your drawings and the arm's place stay." if res.get("swap", ("",))[0] == "ok" else f"- The last release is {rel}. Going back to it failed in the test today."]
     return "\n".join(L) + "\n"
 
@@ -176,7 +180,7 @@ def main(a):
     name = f"sand-table-{TODAY}-{version}"; file = HAND / f"{name}.bin" if not stops else None; back = HAND / f"sand-table-released-{tag[1:]}.bin"
     if file: shutil.copy(run / "table/table-update.bin", file); back.exists() or shutil.copy(relfile, back)
     title = f"Sand table, {'urgent fix' if urgent else 'daily build'} {version}" + ("" if file else ": NO FILE TODAY. A test that protects the arm or the way back failed")
-    text = note(title, file, into, out, last, tag, back.name if file else f"{relfile}", res, subjects, version); (run / "note.txt").write_text(text); (HAND / f"{name}.txt").write_text(text)
+    text = note(run, title, file, into, out, last, tag, back.name if file else f"{relfile}", res, subjects, version); (run / "note.txt").write_text(text); (HAND / f"{name}.txt").write_text(text)
     if not urgent:
         keep = {"heads": {e["branch"]: e["sha"] for e in into}, "main": main_now} if file else {k: last[k] for k in ("heads", "main") if k in last}        # what is new counts from the last file Matt got
         state.write_text(json.dumps({"mark": m, "release": tag, "date": TODAY, "good": bool(file), "bad": stops, **keep}, indent=1))

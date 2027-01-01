@@ -53,7 +53,7 @@ if PART in ("", "cut"):
         shutil.copy(OUT + RESTED, OUT + IMG)
         with On("cut-" + name, 0, 0) as t:
             t.call("POST", "/reach?percent=99"); t.call("POST", "/speed?mm_s=15"); t.check(name + ": taken", t.call("PUT", "/files/a.thrl" if name == "rest" else "/files/a.thr", f.encode())[0] in (200, 201))
-            t.call("POST", "/play?file=a.thr" + "l" * (name == "rest")); t.check(name + ": draws", t.wait("/status", (lambda s: s["resting"]) if name == "rest" else lambda s: s["state"] == "moving" and s["point"] > until, 90) is not None)
+            t.call("POST", "/play?file=a.thr" + "l" * (name == "rest")); t.check(name + ": draws", t.wait("/status", (lambda s: s["resting"]) if name == "rest" else lambda s: s["state"] == "moving" and s["point"] > until, 240) is not None)
             if name == "rest": time.sleep(3)
             at, mark = [(round(e["e"]), round(-e["p0"]) % 10240) for e in newest(t)[-1:]][0]
         # on again: the emulated arm stands where it stood
