@@ -22,11 +22,11 @@ def add(name): i = P.locator("#add input"); i.fill(name); i.press("Enter"); i.pr
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome"); c = b.new_context(ignore_https_errors=True, viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True); g = c.new_page(); errs = []; g.on("pageerror", lambda e: errs.append(str(e))); asked = []; g.on("dialog", lambda d: (asked.append(d.message), d.accept()))
     g.goto(f"https://127.0.0.1:{PORT}/"); g.fill("#pw", "harness-owner"); g.press("#pw", "Enter"); g.wait_for_selector("table-now", timeout=8000)
-    g.click("nav button >> text=Drawings")
+    g.click("nav a >> text=Drawings")
     for n, d in FILES:
         with g.expect_file_chooser() as fc: g.click("text=Add")
         fc.value.set_files({"name": n, "mimeType": "text/plain", "buffer": d}); ck("added " + n, until(lambda: g.locator(f"[aria-label='Remove {n[0].upper() + n[1:-4].replace('-', ' ')}']").count(), 8))
-    g.click("nav button >> text=Table"); P = g.locator("table-playlists"); P.scroll_into_view_if_needed(); g.click("[aria-label='New playlist']"); g.fill("#name", "Sunday evening"); ck("the wipe is suggested", P.locator("#wipe input").input_value() == "Comet wipe", P.locator("#wipe input").input_value())
+    g.click("nav a >> text=Table"); P = g.locator("table-playlists"); P.scroll_into_view_if_needed(); g.click("[aria-label='New playlist']"); g.fill("#name", "Sunday evening"); ck("the wipe is suggested", P.locator("#wipe input").input_value() == "Comet wipe", P.locator("#wipe input").input_value())
     P.locator("button.main").click(); ck("an empty one is refused", until(lambda: "Add a drawing first" in text(P), 3))
     add("half turn"); add("two suns"); ck("two in the list", until(lambda: P.locator("ol li").count() == 2, 3)); g.click("[aria-label='Move Two suns up']"); ck("moved", until(lambda: "Two suns" in P.locator("ol li").first.inner_text(), 3))
     P.locator("#wait").fill("1"); P.get_by_text("Start again after the last one").click(); ck("nothing is wider than the phone", g.evaluate("document.documentElement.scrollWidth") <= 390); P.screenshot(path=TO + "/list-edit.png"); P.locator("button.main").click(); ck("saved", until(lambda: "2 drawings, repeats, 1 min between" in text(P), 5), text(P)[:90].replace("\n", " | "))

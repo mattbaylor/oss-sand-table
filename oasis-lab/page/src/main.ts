@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { css, html, LitElement, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
-import { sun } from '@thrl/ui/theme';
+import '@thrl/ui/stop-bar';
+import '@thrl/ui/table-bar';
+import type { Tab } from '@thrl/ui/table-bar';
 import { base } from '@thrl/ui/style';
 import { ask, call, form, tell } from './table';
 import './drawings';
@@ -27,16 +29,11 @@ export class SandTable extends LitElement {
   @state() private why = '';
   /** the arm's setup is running */
   @state() private setup = false;
-  @state() private halt: '' | 'sent' | 'lost' = '';
   /** new firmware that is going on the table */
   @state() private file?: File;
   private timer = 0;
 
-  static override styles = [base, form, sun, css`
-    header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 18px; border-bottom: 1px solid var(--line); } header strong { flex: 1; font-size: 17px; }
-    nav { display: flex; gap: 6px; } @media (max-width: 520px) { header { padding: 8px 10px; } nav { width: 100%; gap: 2px; } nav button, nav a { flex: auto; justify-content: center; padding: 6px 8px; } } nav button, nav a { background: none; border: 1px solid transparent; color: var(--dim); } nav button[aria-current=page] { background: var(--button); color: var(--text); border-color: var(--edge); box-shadow: inset 0 -3px var(--sand); } nav a:hover { color: var(--text); } nav a { display: inline-flex; align-items: center; padding: 6px 12px; text-decoration: none; }
-    #running { position: sticky; top: 0; z-index: 5; height: 72px; display: flex; align-items: center; gap: 14px; padding: 0 18px; background: #a3122e; color: #fff; border-bottom: 2px solid #fff; } #running p { flex: 1; margin: 0; line-height: 1.25; } @media (max-width: 520px) { #running { padding: 0 10px; } #running span { display: none; } }
-    #stop-setup { flex: none; display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 18px; background: #fff; color: #a3122e; border: 3px solid #1b0a4a; border-radius: 26px; font-size: 18px; font-weight: 800; } #stop-setup:hover { background: #ffe3e8; } #stop-setup svg { width: 28px; } #stop-setup:focus-visible { outline: 3px solid #fff; }
+  static override styles = [base, form, css`
     #locked { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 18px; background: var(--panel); border-bottom: 4px solid var(--bad); } #locked svg { width: 34px; flex: none; color: var(--bad); } #locked div { flex: 1; min-width: 220px; } #locked strong { font-size: 20px; } #locked p { margin: 2px 0 0; }
     main.card { max-width: 380px; margin: 8vh auto 0; padding: 0 18px; } h1 { font-size: 25px; margin: 0 0 8px; } .card button.main { width: 100%; }`];
 
@@ -54,19 +51,13 @@ export class SandTable extends LitElement {
     } catch { /* the page itself says when the table is out of reach */ }
     if (this.isConnected) this.timer = window.setTimeout(this.look, this.locked === undefined ? 500 : 3000);
   };
-  private runs(on: boolean) { if (on === this.setup) return; this.setup = on; this.halt = ''; }
-  /** Stop is what protects the arm. So one press is enough, it asks nothing, waits for nothing else, and tries again if the table doesn't hear it. */
-  private async stop() {
-    this.halt = 'sent';
-    for (let i = 0; i < 4; i++) try { await call('POST', '/bench/stop', undefined, AbortSignal.timeout(2500)); return; } catch { /* again */ }
-    if (this.setup) this.halt = 'lost';
-  }
-  private async toSetup() { this.view = 'settings'; await this.updateComplete; await this.renderRoot.querySelector('table-settings')?.setup(); }
+  private runs(on: boolean) { this.setup = on; }
+  private async toSetup() { this.to('settings'); await this.updateComplete; await this.renderRoot.querySelector('table-settings')?.setup(); }
 
   private start = async () => {
     try {
       const s = await ask<Session>('/session'); this.error = ''; this.code = !!s.code; this.first = s.access === 'must_set';
-      const next: View = s.access === 'none' ? 'sign-in' : this.first ? 'password' : 'table'; if (next !== 'table' || (this.view !== 'settings' && this.view !== 'drawings')) this.view = next;
+      const next: View = s.access === 'none' ? 'sign-in' : this.first ? 'password' : location.hash === '#drawings' ? 'drawings' : location.hash === '#settings' ? 'settings' : 'table'; if (next === 'sign-in' || next === 'password' || !this.inside) this.view = next;
     } catch (e) { this.error = (e as Error).message; setTimeout(this.start, 3000); }
   };
   private async submit(e: Event, f: (d: Record<string, string>) => Promise<void>) {
@@ -76,13 +67,15 @@ export class SandTable extends LitElement {
   private signIn = (e: Event) => this.submit(e, async (d) => { await call('POST', '/login', { password: d.password }); await this.start(); });
   private choose = (e: Event) => this.submit(e, async (d) => { if (d.next !== d.again) throw new Error('The two passwords differ.'); await tell('/password', { password: d.next, old: d.old ?? '' }); this.view = 'wait'; await this.start(); });
 
+  /** The address says which tab it is, so that the editor can send people to one, and a reload stays on it. */
+  private to(v: View) { this.view = v; history.replaceState(null, '', v === 'table' ? '/' : `/#${v}`); }
+  private tab = (e: CustomEvent<Tab>) => { const v = e.detail; if (v === 'editor') return; e.preventDefault(); this.to(v); if (v === 'settings' && this.setup) void this.toSetup(); };
   /** To another tab from a button that goes away with this one. */
-  private go(v: View) { this.view = v; void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('[aria-current=page]')?.focus()); }
+  private go(v: View) { this.to(v); void this.updateComplete.then(() => this.renderRoot.querySelector('table-bar')?.updateComplete).then(() => this.renderRoot.querySelector('table-bar')?.focus()); }
 
   override render() {
-    const inside = this.inside && !this.file, said = this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing, tab = (v: View, label: string) => html`<button aria-current=${this.view === v ? 'page' : nothing} @click=${() => { if (v === 'settings' && this.setup) void this.toSetup(); else this.view = v; }}>${label}</button>`;
-    return html`${inside && this.setup ? html`<section id="running" aria-label="The arm's setup is running"><p role="status">${this.halt === 'lost' ? html`<strong>The table didn't hear it.</strong> Press again, or unplug the table.` : this.halt ? 'Stopping…' : html`<strong>The arm's setup is running.</strong> <span>If anything looks wrong, stop it.</span>`}</p>
-        <button id="stop-setup" @click=${this.stop}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 1h9L23 7.5v9L16.5 23h-9L1 16.5v-9z" fill="currentColor"/><path d="M8 8h8v8H8z" fill="#fff"/></svg>Stop the setup</button></section>` : nothing}<header class="sun"><strong>Sand table</strong>${inside ? html`<nav aria-label="Pages">${tab('table', 'Table')}${tab('drawings', 'Drawings')}${tab('settings', 'Settings')}<a href="/editor">Editor</a></nav>` : nothing}</header>
+    const inside = this.inside && !this.file, said = this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing;
+    return html`<stop-bar .on=${inside && this.setup}></stop-bar><table-bar here=${inside ? this.view as Tab : ''} @go=${this.tab}></table-bar>
       ${this.file ? html`<new-version .file=${this.file} .locked=${this.view === 'sign-in'} @sign-in=${this.start} @closed=${() => { this.file = undefined; void this.look(); }}></new-version>` : nothing}
       ${inside && this.locked && !this.setup ? html`<section id="locked" aria-label="The arm is locked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="4" y="11" width="16" height="11" rx="2" fill="currentColor"/></svg><div><strong>The arm is locked, so the table can't draw.</strong><p>${this.why}</p></div><button class="main" @click=${this.toSetup}>Set up the arm</button></section>` : nothing}<p class="heard" role="status">${inside && this.locked ? 'The arm is locked.' : ''}</p>
       ${this.view === 'wait' ? html`<main class="card">${said}</main>` : nothing}
