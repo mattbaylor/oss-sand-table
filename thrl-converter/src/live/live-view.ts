@@ -73,15 +73,18 @@ export class LiveView extends LitElement {
   };
   private leave() { this.stop?.abort(); this.up = false; this.now = undefined; this.drawing = undefined; this.settings = undefined; this.doc = this.bytes = this.exp = undefined; this.gap = undefined; }
 
+  /** the drawing on the table, once it has been read */
+  get current() { return this.bytes && this.drawing ? { name: this.drawing.file, bytes: this.bytes } : undefined; }
+
   // ---- what comes in ----
   private async starts(d: Drawing) {
     const was = this.drawing; this.drawing = d;
     if (!d.run || !d.file) return;
     if (was?.run === d.run && this.doc) return;
-    const mine = ++this.loads; this.doc = this.exp = undefined; this.gap = undefined; this.worst = { ball: 0, steps: 0 };
+    const mine = ++this.loads; this.doc = this.bytes = this.exp = undefined; this.dispatchEvent(new Event('changed')); this.gap = undefined; this.worst = { ball: 0, steps: 0 };
     try {
       const bytes = await this.link.file(d.file); if (mine !== this.loads) return;
-      this.bytes = bytes; this.doc = openFile(d.file, bytes); this.joined = false;
+      this.bytes = bytes; this.doc = openFile(d.file, bytes); this.joined = false; this.dispatchEvent(new Event('changed'));
       if (this.doc.points.length !== d.points) this.error = `The table counts ${d.points} points in ${d.file}, and this page ${this.doc.points.length}.`;
       this.expect();
     } catch (e) { if (mine === this.loads) this.error = `Couldn't read ${d.file} back from the table: ${(e as Error).message}`; }
@@ -137,7 +140,6 @@ export class LiveView extends LitElement {
         <button ?disabled=${!playing || !!this.busy} @click=${() => this.tell('Stop', (l) => l.say('stop'))}>Stop</button>
         ${d?.file && !playing ? html`<button ?disabled=${!!this.busy} @click=${() => this.replay(d.file)}>Draw it again</button>` : nothing}
         <button class="main" ?disabled=${!mine || !!this.busy} title=${mine ? '' : 'Open a drawing in the editor first'} @click=${this.send}>${mine ? `Send "${mine.title}" and draw it` : 'Send the open drawing'}</button>
-        ${this.bytes && d ? html`<button @click=${() => this.dispatchEvent(new CustomEvent('edit', { detail: { name: d.file, bytes: this.bytes } }))}>Open this file in the editor</button>` : nothing}
         <span class="gap"></span><label>Picture brightness <input type="range" min="1" max="12" step="0.5" .value=${String(this.gain)} @input=${(x: Event) => { this.gain = (x.target as HTMLInputElement).valueAsNumber; this.paint(); }}></label></div>
       <div role="status">${this.busy ? html`<p class="dim">${this.busy}…</p>` : nothing}</div>${this.error ? html`<p class="bad" role="alert">${this.error} ${this.again && !this.busy ? html`<button @click=${this.again.run}>${this.again.label}</button>` : nothing}</p>` : nothing}
       ${idle && halt !== undefined && !this.busy ? html`<p class="note" role="status"><strong>This drawing was stopped at point ${halt} of ${d!.points - 1}, before its end.</strong> The table is waiting and won't go on by itself. You can draw it again from the start, or send another drawing.</p>` : nothing}

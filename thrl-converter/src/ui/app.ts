@@ -1,7 +1,7 @@
 // Copyright (C) 2026 Matt Baylor
 // SPDX-License-Identifier: GPL-3.0-only
 import { css, html, LitElement, nothing, svg } from 'lit';
-import { customElement, query, state } from 'lit/decorators.js';
+import { customElement, property, query, state } from 'lit/decorators.js';
 import { live } from 'lit/directives/live.js';
 import { atSetting, CUSTOM, STOCK, type ArmReport, type Machine, type Spot } from '../core/arm';
 import { alter, angles, clear, copy, count, frames, lightAt, MAX_LEDS, OASIS_MINI, nearest, paste, picks, put, relayout, remove, Ruler, SAME, slide, thin, valueAt, type Channel, type Clip, type Light, type Picked, type Ring, type Value } from '../core/light';
@@ -62,13 +62,16 @@ export class ThrlApp extends LitElement {
   /** a control being held while the ball moves: what it changes, and how far that has been recorded */
   private touch?: { ch: Channel; from: number; last: number; when: number; value: Value; leds: readonly number[] };
   private held = false; private slid?: { light: Light; picked: Picked };
+  /** the page around it has the header */
+  @property({ type: Boolean, reflect: true }) bare = false;
+  private head = '';
   private tick = 0; private spot = -1; private ghosted = false;
 
   static override styles = [base, sun, css`
     :host { display: grid; grid-template-rows: auto 1fr; min-height: 100vh; }
-    header.bar { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; } h1 { font-size: 17px; margin: 0; font-weight: 600; flex: 1; min-width: 180px; } h1 span { color: var(--dim); font-weight: 400; }
+    :host([bare]) { --head: 134px; grid-template-rows: 1fr; min-height: calc(100vh - 134px); } header.bar { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--line); flex-wrap: wrap; } h1 { font-size: 17px; margin: 0; font-weight: 600; flex: 1; min-width: 180px; } h1 span { color: var(--dim); font-weight: 400; }
     main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; } .stage { padding: 14px 20px; display: grid; align-content: start; justify-items: center; }
-    .stage > * { width: min(100%, calc(100vh - 215px)); min-width: min(100%, 300px); } aside { border-left: 1px solid var(--line); background: var(--panel); padding: 0 18px 30px; overflow: auto; scroll-padding-top: 70px; max-height: calc(100vh - 57px); }
+    .stage > * { width: min(100%, calc(100vh - 158px - var(--head, 57px))); min-width: min(100%, 300px); } aside { border-left: 1px solid var(--line); background: var(--panel); padding: 0 18px 30px; overflow: auto; scroll-padding-top: 70px; max-height: calc(100vh - var(--head, 57px)); }
     @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } aside { border-left: 0; border-top: 1px solid var(--line); max-height: none; } .stage { padding: 8px 12px; } .stage > * { width: 100%; } }
     .play { display: grid; grid-template-columns: 82px 1fr auto; gap: 4px 12px; align-items: center; margin-top: 10px; } .scrub { position: relative; } .scrub input { width: 100%; display: block; } .scrub rect { fill: var(--live); } .scrub svg { display: block; width: 100%; height: 12px; overflow: visible; }
     .play output { min-width: 118px; text-align: right; } .opts { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; margin-top: 8px; color: var(--dim); font-size: 14px; } .opts label { display: flex; gap: 6px; align-items: center; }
@@ -138,7 +141,9 @@ export class ThrlApp extends LitElement {
   }
   /** the open drawing as a .thrl file */
   get current() { return this.doc && { title: this.doc.info.title || this.doc.file, text: this.file.text, problems: this.file.problems }; }
-  private get unsaved() { return !!this.doc && this.doc.light !== this.saved?.light && frames(this.doc.light) > 0; }
+  /** the page goes, and the person knows what is lost */
+  forget() { this.saved = this.doc; }
+  get unsaved() { return !!this.doc && this.doc.light !== this.saved?.light && frames(this.doc.light) > 0; }
   private save(kind: 'thrl' | 'thr' | 'json') {
     const d = this.doc!, text = kind === 'thrl' ? this.file.text : kind === 'thr' ? writeThr(this.all.out.points, d.info) : saveProject(d), link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([text], { type: kind === 'json' ? 'application/json' : 'text/plain' })); if (kind === 'json' || (kind === 'thrl' && !d.cues.size)) { this.saved = d; this.requestUpdate(); }
@@ -180,6 +185,7 @@ export class ThrlApp extends LitElement {
   private seek(t: number, keep = false) { this.finishTouch(); this.playing = false; if (!keep) this.picked = new Map(); this.passes = ''; this.t = t; }
 
   override updated() {
+    const head = `${this.doc?.info.title || this.doc?.file} ${!!this.past.length} ${!!this.next.length}`; if (head !== this.head) { this.head = head; this.dispatchEvent(new Event('changed')); }
     if (!this.doc || !this.view) return;
     const { track, line, out, arm, ruler, places: at0 } = this.all, v = this.view, d = this.shown!;
     if (!v.hasUpdated) { void v.updateComplete.then(() => this.requestUpdate()); return; }
@@ -295,10 +301,14 @@ export class ThrlApp extends LitElement {
   }
 
   // ---- what you see ----
+  /** Undo, Redo and Open another. A page that has its own header puts them there, and draws it again on `changed`. */
+  tools() {
+    return this.doc ? html`<button @click=${() => this.undo()} ?disabled=${!this.past.length}>Undo</button><button @click=${() => this.redo()} ?disabled=${!this.next.length}>Redo</button><button @click=${(e: Event) => ((e.currentTarget as HTMLElement).nextElementSibling as HTMLInputElement).click()}>Open another</button><input type="file" hidden accept=".thr,.thrl,.svg,.txt,.json" @change=${this.chosen}>` : nothing;
+  }
   override render() {
     const d = this.doc;
-    return html`<header class="bar sun"><h1>${d ? html`${d.info.title || d.file}` : html`Sand and light <span>.thr and .svg to .thrl</span>`}</h1>
-        ${d ? html`<button @click=${this.undo} ?disabled=${!this.past.length}>Undo</button><button @click=${this.redo} ?disabled=${!this.next.length}>Redo</button><button @click=${(e: Event) => ((e.currentTarget as HTMLElement).nextElementSibling as HTMLInputElement).click()}>Open another</button><input type="file" accept=".thr,.thrl,.svg,.txt,.json" @change=${this.chosen}>` : nothing}</header>
+    return html`${this.bare ? nothing : html`<header class="bar sun"><h1>${d ? html`${d.info.title || d.file}` : html`Sand and light <span>.thr and .svg to .thrl</span>`}</h1>
+        ${this.tools()}</header>`}
       <main class=${d && this.tab === 'light' && !this.trial ? 'lit' : ''}>${d ? html`<section class="stage">${this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing}<sand-view @pick=${this.pick} @led=${this.led}></sand-view>${this.tab === 'light' && !this.trial ? nothing : this.controls()}</section><aside>${this.trial ? this.trying(this.trial) : html`
         <nav aria-label="Parts of the editor">${([['arm', 'Drawing'], ['light', 'Light'], ['save', 'Save']] as const).map(([k, l]) => html`<button aria-current=${this.tab === k ? 'true' : nothing} @click=${() => { this.finishTouch(); this.tab = k; if (k === 'light' && this.room > 0.3) this.room = 0.25; }}>${l}</button>`)}</nav>
         ${this.tab === 'arm' ? this.armTab() : this.tab === 'light' ? this.lightTab() : this.saveTab()}`}</aside>${this.tab === 'light' && !this.trial ? this.lanePart(d) : nothing}` : this.empty()}</main>`;

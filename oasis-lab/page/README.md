@@ -22,9 +22,15 @@ Every color is in `thrl-converter/src/ui/theme.ts`, once for dark and once for l
 - While the table is being read or asked, put `<sand-wait>` (`thrl-converter/src/ui/sand-wait.ts`, a ball drawing in sand) beside the words that say so, in a `class="wait"`.
 - When a button takes itself away, move the keyboard to what took its place.
 - Nothing may jump under a finger. What takes the place of a question is as high as it was, "Working…" comes only when something takes longer than a moment, and a button that waits for its answer stays as it is.
-- Stop, while the arm's setup runs, is a red bar at the very top of the screen on every tab (`main.ts`). Nothing else may look like it or come where it is. It takes one press and asks nothing, because it protects the arm.
+- Stop, while the arm's setup runs, is a red bar at the very top of the screen on every page, the editor included (`thrl-converter/src/ui/stop-bar.ts`). Nothing else may look like it or come where it is. It takes one press and asks nothing, because it protects the arm.
+- Ask before something is lost or stopped with `sure()` (`thrl-converter/src/ui/are-you-sure.ts`), never with the browser's own box.
 - While the arm is locked, a notice under the header says so on every tab, and the page offers nothing that the table would refuse.
 - While the arm moves for longer than a moment, something on the page moves too (`<sand-wait>`), and it stops when the table stops answering.
+
+## The bar at the top
+
+`thrl-converter/src/ui/table-bar.ts` is on every page that the table serves: Table, Drawings, Editor, and a gear for Settings at the far right. They are links, and the address says which one is open: `/`, `/#drawings`, `/editor`, `/#settings`. `/editor#NAME` opens that drawing from the table in the editor.
+Editor and Live table, under the bar in the editor, are one toggle and not tabs: the same drawing, as the file says it and as the table draws it. With nothing open, the editor takes what the table draws. Something of one's own stays, and "Edit this drawing" beside the name on the live side opens the table's.
 
 ## The pictures on the Drawings tab
 
