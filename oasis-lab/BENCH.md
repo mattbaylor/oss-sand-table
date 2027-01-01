@@ -133,7 +133,7 @@ On that way in only the sensor ends the move, as in homing. If it failed just th
 Of the long way, steps 1 to 3, comparing circles, the ball standing still, and the way to the sensor and back, each in one build or another. Not yet from start to finish: the one full run, in an earlier version,
 ended after 37 circles without settling on a middle, and steps 4 to 6 have been rewritten since. On the emulated table the long way runs whole.
 
-Each of those setups found the sensor 15 to 19 steps nearer to the middle than the one before. Since then the setup ends by homing once and keeps what that found.
+By that table's own readings, the middle it saved moved with each setup: 460 steps from the sensor, then 443, then 424. That is about half a millimeter each time, too small to see in the sand. Since then the setup ends by homing once and keeps what that found.
 That fix has run on the emulated table only. `strayed` in `GET /bench` says how many steps the last homing was off.
 
 **If it is stopped,** the table remembers the way back out, also through a power cut, and can start over from there. After opening the arm, tick the box that says so.
@@ -141,6 +141,7 @@ That fix has run on the emulated table only. `strayed` in `GET /bench` says how 
 **What the ball can't show:** where the arm itself is while the ball sits in the middle, and how close the elbow came to the catch. The 14 mm in step 7 is the only sign of that.
 
 ## What the arm protection can't do
+- **A stuck motor was never tested on a real table,** because it can't be tried on a fully working one. What this guide says about it comes from the emulated table.
 - There is one position sensor and no current sensing. While drawing, only the shoulder's mark is checked, once a turn, which can take most of a minute at full speed and longer in a slow drawing.
   **A jammed elbow may go unnoticed until the next homing.**
 - **If a motor sticks while the shoulder turns, the elbow folds or opens by itself,** because its belt runs over the shoulder: 2,048 steps for each whole turn, so the catch
