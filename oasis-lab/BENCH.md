@@ -1,7 +1,7 @@
 # Before our firmware goes on the table
 
 Every line needs a yes, in order. "Done" in part A is about the one table this has run on: do A1, A3, A4 and A7 again for yours.
-**The full first setup in part C has only run on an emulated table.** The short one has worked on one real table.
+**The full first setup in part C has run step by step on one real table, but not yet from start to finish.** The short one has worked there. Part C says what ran.
 Times, from a rehearsal against an emulated chip at real USB speed (`harness/qemu/usb.py`) and one real backup: backup 27 minutes, flash 3 to 5, B and C about an hour. Back to stock: 13 to 16 minutes.
 
 ## A. Before flashing
@@ -129,9 +129,12 @@ On that way in only the sensor ends the move, as in homing. If it failed just th
 
 **Why it stops at 475.** Careful people on made-up tables whose sensor doesn't notice the elbow, 40,000 runs, counting the catch at 494: none reach it when the search ends at 475, 2 at 480, 162 at 485, 4,434 at 490.
 
-**Done on a real table so far:** the short way, on 2026-12-31, in builds that were told that table's measure. The long way has only run on the emulated table.
+**Done on a real table so far:** the short way, on 2026-12-31. The first of those builds had been told that table's measure.
+Of the long way, steps 1 to 3, comparing circles, the ball standing still, and the way to the sensor and back, each in one build or another. Not yet from start to finish: the one full run, in an earlier version,
+ended after 37 circles without settling on a middle, and steps 4 to 6 have been rewritten since. On the emulated table the long way runs whole.
+
 Each of those setups found the sensor 15 to 19 steps nearer to the middle than the one before. Since then the setup ends by homing once and keeps what that found.
-That has only run on the emulated table. `strayed` in `GET /bench` says how many steps the last homing was off.
+That fix has run on the emulated table only. `strayed` in `GET /bench` says how many steps the last homing was off.
 
 **If it is stopped,** the table remembers the way back out, also through a power cut, and can start over from there. After opening the arm, tick the box that says so.
 
