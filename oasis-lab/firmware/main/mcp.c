@@ -5,6 +5,7 @@
  * Each message is one POST to /mcp with a program's key, and is answered on the spot: no sessions, no streams, nothing kept between
  * messages. It speaks the version of 2026-07-28, where every message says who asks, and the two before it, which begin with a greeting.
  * Espressif's own library was looked at and not used: its messages end at 64 KB and it brings a second sign-in. */
+#include "place.h"
 #include "oasis.h"
 #include <math.h>
 #include <stdio.h>
@@ -188,6 +189,7 @@ static void save(const cJSON *a, out_t *o)
     snprintf(path, sizeof path, FILES "/%.39s", name);
     snprintf(aside, sizeof aside, FILES "/ai.tmp");
     size_t n = strlen(s);
+    SAVING;
     f = fopen(aside, "w");
     bool good = f && fwrite(s, 1, n, f) == n && (s[n - 1] == '\n' || fputc('\n', f) == '\n');
     good = (!f || !fclose(f)) && good;

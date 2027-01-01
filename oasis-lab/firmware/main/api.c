@@ -506,6 +506,7 @@ static esp_err_t get_bench(httpd_req_t *r)
     cJSON_AddBoolToObject(j, "button", b.button);
     cJSON_AddBoolToObject(j, "known", b.known);
     cJSON_AddNumberToObject(j, "place_us", place_us);
+    cJSON_AddNumberToObject(j, "place_behind", place_behind);
     cJSON_AddNumberToObject(j, "strayed", b.strayed);
     cJSON_AddNumberToObject(j, "let_go", b.let_go);      /* how far past folded the sensor let go, in steps; 0 = not homed yet */
     cJSON_AddNumberToObject(j, "fold", b.fold);
@@ -776,6 +777,7 @@ const char *api_delete(const char *name, const char **status)
     if (p.on && !strcmp(p.name, name)) NO("409 Conflict", "that file is playing");
     snprintf(path, sizeof path, FILES "/%.39s", name);
     if (!name_ok(name)) NO("404 Not Found", "no such file");
+    SAVING;
     for (int i = 0; unlink(path); i++) {            /* can't go while someone reads it, such as the page making its picture */
         struct stat s;
         if (stat(path, &s)) NO("404 Not Found", "no such file");
@@ -963,6 +965,7 @@ static esp_err_t file(httpd_req_t *r)
         fail(r, "413 Payload Too Large", "empty or too big for the space left");
         return ESP_FAIL;
     }
+    SAVING;
     FILE *f = fopen(UPLOAD, "w");
     if (!f) return fail(r, "500 Internal Server Error", "cannot write");
     size_t left = r->content_len;

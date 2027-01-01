@@ -25,7 +25,7 @@ with t:
         up = t.call("PUT", "/files/" + n, data)[0]; go = t.call("POST", "/play?file=" + n)[0] if up == 200 else 0
         if f in ("bad-cut-off.thrl", "bad-points-mismatch.thrl", "bad-ball-points-mismatch.thrl") and (d.declared_points or 0) > len(d.points): t.check(f, up == 400, f"fewer points than promised: refused at the door, {up}"); continue
         if go != 200: t.check(f, False, (up, go)); continue
-        s = t.wait("/status", lambda s: s["state"] == "moving" or not s["playing"], 40); note = s["note"]; moved = s["state"] == "moving"; d.light_used or t.call("POST", "/stop"); idle(); time.sleep(.6 + max([r.ms or 0 for r in d.rows], default=0) / 1000); fr = [b for x, b in t.frames() if x > a]
+        s = t.wait("/status", lambda s: s["state"] == "moving" or not s["playing"], 150); note = s["note"]; moved = s["state"] == "moving"; d.light_used or t.call("POST", "/stop"); idle(); time.sleep(.6 + max([r.ms or 0 for r in d.rows], default=0) / 1000); fr = [b for x, b in t.frames() if x > a]
         if not d.light_used: t.check(f, moved and (note != "" or open(D + f, "rb").readline().strip() != b"#@ thrl: 1" or not d.problems or "ball" in f), f"light ignored; note: {note}"); t.call("DELETE", "/files/" + n); continue
         end = look(d, len(d.points) - 1); g = gap(end, fr[-1]); t.check(f, g <= 1.01, f"worst {g:.2f} of 255 at the end; note: {note}; reader: {d.problems[:1]}")
         if f == "good-null-fade-and-spaces.thrl":

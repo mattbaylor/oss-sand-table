@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: GPL-3.0-only
  * With the additional permission in LICENSE-EXCEPTION.md. */
 /* Playlists: several drawings one after another, with a wipe and a wait between them if wanted. A list is a small JSON file. */
+#include "place.h"
 #include "oasis.h"
 #include <math.h>
 #include <stdio.h>
@@ -124,6 +125,7 @@ const char *lists_save(const char *name, const cJSON *j)
         cJSON *k = as_json(name, l);
         char *s = cJSON_PrintUnformatted(k);
         cJSON_Delete(k);
+        SAVING;
         FILE *f = s ? fopen(ASIDE, "w") : NULL;
         bool good = f && fputs(s, f) >= 0;
         good = (!f || !fclose(f)) && good;
@@ -145,6 +147,7 @@ const char *lists_remove(const char *name)
     char path[48];
     if (*name && !strcmp(lists_now().name, name)) return LISTS_PLAYING;
     snprintf(path, sizeof path, FILES "/%.20s" ENDING, name);
+    SAVING;
     return list_ok(name) && !unlink(path) ? NULL : "no such playlist";
 }
 
