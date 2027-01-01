@@ -12,7 +12,7 @@ style from `thrl-converter` (also its `node_modules`, through a link), so that t
 Every color is in `thrl-converter/src/ui/theme.ts`, once for dark and once for light; the browser's setting picks. They are the colors of thrl.ing. Use the names, never a color of your own:
 
 - `--text` and `--dim` are for words, `--bad` for what went wrong, `--sand` for links and the one main thing to do.
-- `--edge` outlines anything that can be used (3:1 or more), `--line` only parts things. `class="sun"` is the yellow bar at the top. `--night` is behind whatever shows real light, in both modes.
+- `--edge` outlines anything that can be used (3:1 or more), `--line` only parts things. `class="sun"` is the yellow bar at the top. `--night` is behind whatever shows real light, in both modes, and `--moon` is for words on it.
 - `button`, `button.main`, `button.plain`, fields and their disabled state come from `thrl-converter/src/ui/style.ts`. Don't fade things with `opacity`.
 - A button's spoken name starts with the words on it, and says which thing it acts on when there are several alike: `aria-label="Remove Two suns"`.
 - What changes by itself is said in a `role="status"` that is on the page before the words are. `class="heard"` is for a screen reader only. Leave out what changes all the time, such as seconds.

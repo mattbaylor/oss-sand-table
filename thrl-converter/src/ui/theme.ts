@@ -5,7 +5,7 @@ import { css } from 'lit';
 /** Every color of the pages around the sand, once for light and once for dark. The browser's own setting picks. They are the colors of thrl.ing (site/src/site.css). Text on any
  *  ground here has 4.5:1 or more, and --edge, the outline of anything that can be used, 3:1 or more. --line only parts one thing from the next. What shows real light (the sand, the ring, the keyframes) is always on --night. */
 const theme = css`
-  :root { color-scheme: light dark; scroll-padding-top: 72px; --night: #140b2e;
+  :root { color-scheme: light dark; scroll-padding-top: 72px; --night: #140b2e; --moon: #f3efff;
     --bg: #f3efff; --panel: #fff; --card: #f3efff; --field: #fff; --button: #ece8ff; --hover: #d9d2ff; --line: #cfc8ea; --edge: #6a5aa8;
     --text: #1b0a4a; --dim: #4b3f74; --sand: #2a14d6; --sand-hover: #1a0a96; --ink: #fff; --bad: #a3122e; --live: #b3154a; --pink: #b3154a; }
   @media (prefers-color-scheme: dark) { :root {

@@ -603,6 +603,7 @@ static bool segment(pt_t to)
 /* ---- The first setup. A person looks, setup.c decides, this moves. */
 
 static volatile ask_t asking;           /* the question on the page. Nothing moves until it is answered */
+static volatile ask_t coming;           /* what will be asked once the ball has stopped */
 static volatile int ask_no;             /* its number, so that a second tap doesn't answer the next one */
 static volatile answer_t given;
 static volatile int pick;               /* the light the person chose */
@@ -616,6 +617,32 @@ static void light_at(int led)
     lit_at[0] = pos[0];
     lit_at[1] = elbow();
     follow();
+}
+
+/* The light beside the ball says what to look at: white for one circle, yellow for the first of two, blue for the second, green for no circle at all.
+ * When the kind of question changes, the whole ring shows the new color for two seconds first. People who didn't notice the change answered the old question. */
+static void show(ask_t what, bool second)
+{
+    led_t l = { .mode = L_FOLLOW, .width = what == ASK_PAIR ? 5 * 360.0f / NUM_LEDS : 360.0f / NUM_LEDS, .bright = 1, .r = 255, .g = 255, .b = 255 };
+    if (what == ASK_PAIR) {
+        l.r = second ? 0 : 255;
+        l.g = second ? 90 : 170;
+        l.b = second ? 255 : 0;
+    } else if (what == ASK_STILL) {
+        l.r = l.b = 0;
+    }
+    if (what != coming) {
+        bool first = coming == ASK_NOTHING;
+        coming = what;
+        led_t all = l;
+        all.mode = L_SOLID;
+        all.bright = 0.3f;
+        led_set(&all);
+        for (int i = 0; i < 2 * HZ && !first && !want_stop; i++) {
+            tick();
+        }
+    }
+    led_set(&l);
 }
 
 static answer_t ask(ask_t what)
@@ -785,9 +812,11 @@ static const char *look_for_middle(bool *wrong)
         answer_t a;
         do {
             doing = next == F_PAIR ? "Drawing the first of two circles" : next == F_STILL ? "Turning once around the middle" : "Drawing the next circle";
+            show(next == F_PAIR ? ASK_PAIR : next == F_STILL ? ASK_STILL : ASK_SIZE, false);
             err = next == F_PAIR ? circle_at(origin, f.at + FIND_PAIR, f.proven) : NULL;
             if (!err && next == F_PAIR) {
                 doing = "Drawing the second of two circles";
+                show(ASK_PAIR, true);
             }
             err = err ? err : circle_at(origin, next == F_PAIR ? f.at - FIND_PAIR : f.at, f.proven);
             if (err) {
@@ -801,6 +830,8 @@ static const char *look_for_middle(bool *wrong)
         }
         next = find_next(&f, a);
     }
+    coming = ASK_NOTHING;
+    led_set(&(led_t){ .mode = L_FOLLOW, .width = 360.0f / NUM_LEDS, .bright = 1, .r = 255, .g = 255, .b = 255 });
     /* From the middle: where does the elbow switch the sensor? This is homing's dangerous move, with the middle seen by a person. */
     doing = "Looking for the sensor's place past the middle";
     if ((err = elbow_to(origin, f.at))) {
@@ -871,6 +902,7 @@ static void setup(void)
     limited = false;
     fault = NULL;
     circles = 0;
+    coming = ASK_NOTHING;
     strcpy(result, "");
     state = M_HOMING;
     xQueueReset(q);
@@ -905,6 +937,7 @@ static void setup(void)
     }
     dark ? led_power(false) : led_set(&old);
     want_stop = limited = false;
+    coming = ASK_NOTHING;
     doing = "";
     snprintf(result, sizeof result, "%s", err ? err : "done");
     ESP_LOGI(TAG, "first setup: %s; %d circles, folded %.0f steps from the sensor, mark %.0f steps wide", result, circles, fold, win.width);
@@ -1123,7 +1156,7 @@ void motion_init(void)
 bench_t motion_bench(void)
 {
     bench_t b = { .unlocked = unlocked, .ready = ready, .busy = job != 0, .sensor = gpio_get_level(PIN_HOME), .button = !gpio_get_level(PIN_BUTTON), .known = motion_known(),
-                  .let_go = lroundf(-edge), .fold = lroundf(fold), .ask = asking, .no = ask_no, .circles = circles, .doing = doing };
+                  .let_go = lroundf(-edge), .fold = lroundf(fold), .ask = asking, .next = coming, .no = ask_no, .circles = circles, .doing = doing };
     strlcpy(b.result, result, sizeof b.result);
     return b;
 }

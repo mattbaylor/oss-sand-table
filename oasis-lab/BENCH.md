@@ -106,7 +106,7 @@ Smooth the sand, open Settings, Arm, "Set up the arm", and answer what the page 
    From halfway out, none of these takes the elbow to the catch in an eighth of a turn. In a whole turn they could, so that comes after.
 3. **One whole circle, in two halves.** The same two questions after each half. The sensor must come on once and go off once.
 4. **Smaller circles,** 6 mm at a time, then 3. After each: smaller, bigger, or did the ball stand still? Now and then one is larger on purpose, to see that the answers are real.
-5. **Two small circles, one on either side of the supposed middle.** When they are equal, that is the middle. This is done twice, and then the ball must stand still for a whole turn.
+5. **Two small circles, one on either side of the supposed middle,** the first with a yellow light and the second with a blue one. The whole ring turns yellow for two seconds when this part begins. When they are equal, that is the middle. This is done twice, and then the ball must stand still for a whole turn, with a green light.
 6. **Past the middle.** The ball goes about 12 mm beyond, until the elbow switches the sensor, and comes back. It never goes more than 475 steps (14 mm) past. If the sensor hasn't let go by
    then, this firmware doesn't suit the table, and the arm stays locked.
 7. **Once more round, standing still,** then a short test of the outer arm. The table keeps what it learned (`fold`, `let_go`, where the ring begins) and unlocks. Later homings use that.

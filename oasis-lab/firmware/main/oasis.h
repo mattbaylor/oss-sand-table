@@ -89,7 +89,7 @@ typedef struct {
     bool unlocked, ready, busy, sensor, button;
     bool known;                 /* the way out is known, so a first setup may begin with the ball anywhere */
     int let_go, fold;           /* steps past folded where the elbow switches the sensor off, and on again */
-    ask_t ask;
+    ask_t ask, next;            /* the question on the page, and while the ball moves the one that comes after, so that a person knows what to look at */
     int no, circles;            /* the question's number; circles drawn */
     const char *doing;
     char result[160];

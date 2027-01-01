@@ -37,6 +37,12 @@ def lit(t):
     with open(OUT + t.name + "trace.jsonl", "rb") as f:
         f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x]
     b = bytes.fromhex(json.loads(l[-1])["bytes"]); p = [sum(b[i:i + 3]) for i in range(0, 129, 3)]; return led_angle(max(range(43), key=lambda i: p[i])), sum(x > 30 for x in p)
+def hue(t, n=1):
+    """The color of the brightest light, in what the ring was sent: the newest, or n pictures back."""
+    with open(OUT + t.name + "trace.jsonl", "rb") as f:
+        f.seek(0, 2); k = f.tell(); f.seek(max(0, k - 4000000)); l = [x for x in f.read().split(b"\n")[1:-1] if b'"rmt"' in x and b'"bits":1032' in x]
+    b = bytes.fromhex(json.loads(l[-n])["bytes"]); g, r, b = max((b[i:i + 3] for i in range(0, 129, 3)), key=sum); return "white" if r == g == b else "yellow" if r > g > b else "blue" if b > g > r else "green" if g > r == b else (r, g, b)
+HUES = {"size": "white", "pair": "blue", "still": "green"}
 class Watch:
     """The deepest the elbow has been, kept up while the run goes on."""
     def __init__(s, t): s.t, s.at, s.low = t, 0, out
@@ -56,6 +62,7 @@ def person(t, stop_at=None):
         if b is None: t.check("it goes on", False, t.call("GET", "/bench")); return None, asked, w.low
         if not b["busy"]: return b, asked, w.low
         q, no = b["ask"], b["no"]; asked.append(q); time.sleep(.3); r, a = ball(t)
+        if q in HUES and hue(t) != HUES[q]: t.check("the light has the color of its question", False, (q, hue(t)))
         if stop_at and len(asked) >= stop_at: t.call("POST", "/bench/stop"); stop_at = None; continue
         if q == "light":
             i = min(range(43), key=lambda i: off(led_angle(i), a)); t.call("POST", "/bench/light?led=43"); t.check("one light, where the person puts it", t.call("POST", f"/bench/light?led={i}")[0] == 200); end = time.time() + 8; d, n = lit(t)
