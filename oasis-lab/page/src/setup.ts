@@ -15,7 +15,7 @@ const QUESTIONS: Record<string, Question> = {
   together: { title: 'Did the light stay with the ball?', help: 'Both should have gone round in the same direction, by the same amount. The light may be one place off.', answers: yesNo('Yes, together', 'No') },
   distance: { title: 'Is the ball as far from the edge as before?', help: 'The line it drew should follow the ring. It should not come closer to the middle or go further out.', answers: yesNo('Yes, the same', 'No') },
   size: { title: 'How big was that circle?', help: 'Compare it with the one the ball drew before it.', answers: [['smaller', 'Smaller'], ['still', 'The ball only turned in place'], ['bigger', 'Bigger']], again: true },
-  pair: { title: 'Which of the last two circles was bigger?', help: 'Compare the two with each other, not with the ones before. The first had a yellow light, the second a blue one. They look alike when the middle is right, so look closely.', answers: [['first', 'The first, yellow'], ['same', 'They were the same'], ['second', 'The second, blue']], again: true },
+  pair: { title: 'Which of the last two circles was bigger?', help: 'Compare the two with each other, not with the ones before. The first had a yellow light, the second a blue one. When the middle is close they look alike, and then "the same" is the right answer.', answers: [['first', 'The first, yellow'], ['same', 'They look the same'], ['second', 'The second, blue']], again: true },
   still: { title: 'Did the ball stay in one place?', help: 'It may turn, but it should not draw a circle you can see.', answers: yesNo('Yes, it stayed', 'No, it drew a circle'), again: true },
   middle: { title: 'Is the ball in the middle, and did it stay there?', help: 'This is where every drawing will count from.', answers: yesNo('Yes', 'No') },
 };
@@ -85,7 +85,7 @@ export class ArmSetup extends LitElement {
   /** The steps: a check on what is done, and for the one that runs, what to look at. It says so already while the ball draws. */
   private steps(b: Bench) {
     if (b.step !== this.step) { this.moved = this.step > 0 && b.step > 0; this.step = b.step; }
-    const again: Step = { ...STEPS[4], look: `Once more, to be sure. ${STEPS[4].look}` };     /* in step 4, after an answer that didn't fit */
+    const again: Step = { ...STEPS[4], look: `Now two to compare. ${STEPS[4].look}` };     /* now and then in step 4 */
     return html`<p class="heard" role="status">${this.moved && b.step > 1 ? `Step ${b.step - 1} is done. ` : ''}Step ${b.step} of ${STEPS.length}: ${STEPS[b.step - 1]?.name}</p>
       <ol class="steps">${STEPS.map((s, i) => { const n = i + 1, state = n < b.step ? 'done' : n === b.step ? 'now' : 'later', { look, drawing } = n === 4 && b.two ? again : s;
         return keyed(`${n}${state}`, html`<li class="${state} ${this.moved && (n === b.step || n === b.step - 1) ? 'changed' : ''}" aria-current=${state === 'now' ? 'step' : 'false'}>

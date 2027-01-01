@@ -22,9 +22,9 @@ typedef struct {
     double least;               /* share of runs that must find the middle; below 0: none may */
 } kind_t;
 static const kind_t kinds[] = {
-    { "careful", LOOKS, .4, .7, 0, false, false, 0, .93 },
+    { "careful", LOOKS, .4, .7, 0, false, false, 0, .99 },
     { "careful, sensor blind to the elbow", LOOKS, .4, .7, 0, true, false, 0, -1 },
-    { "careful, links 1.4 mm apart", LOOKS, .4, 1.6, 0, false, false, 1.4, .9 },
+    { "careful, links 1.4 mm apart", LOOKS, .4, 1.6, 0, false, false, 1.4, .99 },
     { "poor eyes, 5% wrong", LOOKS, .8, 1.2, .05, false, false, 0, 0 },
     { "poor eyes, 5% wrong, blind", LOOKS, .8, 1.2, .05, true, false, 0, -1 },
     { "15% wrong, blind", LOOKS, .4, .7, .15, true, false, 0, -1 },
@@ -32,6 +32,9 @@ static const kind_t kinds[] = {
     { "taps the first button, blind", SMALLER, 0, 0, 0, true, false, 0, -1 },
     { "taps the middle button, blind", STILL, 0, 0, 0, true, false, 0, -1 },
     { "taps the last button, blind", BIGGER, 0, 0, 0, true, false, 0, -1 },
+    { "taps anything", RANDOM, 0, 0, 0, false, false, 0, 0 },
+    { "taps the first button", SMALLER, 0, 0, 0, false, false, 0, 0 },   /* 1 in 40 gets through, at most 3 mm off. Only the catch counts here */
+    { "taps the last button", BIGGER, 0, 0, 0, false, false, 0, 0 },
     { "careful, motor backwards", LOOKS, .4, .7, 0, false, true, 0, -1 },
 };
 static double u(double a, double b) { return a + (b - a) * drand48(); }

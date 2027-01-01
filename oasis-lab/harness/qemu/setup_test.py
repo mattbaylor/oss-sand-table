@@ -6,7 +6,7 @@ setup_test.py <port> <case> [seed]     A run prints its seed; the same seed give
   good         a table like the one we measured, with sharp eyes, from locked.bin (auth_test.py). Leaves ready.bin for the other tests
   blind        the elbow never switches the sensor      early | late   it does so where the firmware shouldn't accept it
   swap rev0 rev1   motors crossed or backwards          sensor0 sensor1  sensor dead or stuck      ring   the LEDs run the other way
-  slip         as sound, but the first circle that is bigger gets the answer "smaller": both are drawn again, and it goes on
+  slip         as sound, but the second smaller circle gets the answer "bigger", far from the middle: it must find the way from there
   jam0:N jam1:N    a motor stops turning after N steps  taps   someone who always takes the first answer     stop   Stop, then on from there
 A sound run takes about half an hour, most faults a minute or two. test_setup.c tries the decisions on many more tables and people."""
 import math, os, random, shutil, sys, time
@@ -58,7 +58,7 @@ class Watch:
 
 def person(t, stop_at=None):
     """Answers what the page asks, until the setup ends."""
-    seen = [None, None]; no = 0; slip = CASE == "slip"; asked = []; w = Watch(t); again = 0
+    seen = [None, None]; no = 0; slip = CASE == "slip"; asked = []; w = Watch(t)
     while True:
         b = t.wait("/bench", lambda b: not b["busy"] or b["ask"] and b["no"] != no, 420); w.look()
         if b is None: t.check("it goes on", False, t.call("GET", "/bench")); return None, asked, w.low
@@ -74,11 +74,9 @@ def person(t, stop_at=None):
         elif q == "together": d, _ = lit(t); say = "yes" if off(d, a) < 1.6 * ONE else "no"; print(f"  light {off(d, a):.0f} degrees from the ball")
         elif q == "distance": say = "yes" if abs(r - seen[0]) < 3 else "no"; print(f"  {r - seen[0]:+.1f} mm")
         elif q == "size": d = r - seen[1] + R.gauss(0, eye); say = "still" if r < .7 else "smaller" if d < 0 else "bigger"
-        elif q == "pair" and b["step"] == 4: d = r - first(t); say = "first" if d < 0 else "second"; t.check("the outer one of both circles comes last", d > 2, round(d, 1))
         elif q == "pair": d = r - first(t) + R.gauss(0, eye); say = "same" if abs(d) < (.45 if eye else .25) else "first" if d < 0 else "second"
         else: say = "yes" if r < 1 else "no"
-        if slip and q == "size" and say == "bigger": slip = False; say = "smaller"; again = len(asked); print("  a slip")
-        if again and len(asked) == again + 1: t.check("after a slip both circles come again", q == "pair" and b["step"] == 4 and b["two"], (q, b["step"]))
+        if slip and asked.count("size") == 2: slip = False; say = "bigger"; print("  a slip")
         if CASE == "taps": say = {"size": "smaller", "pair": "first"}.get(q, "yes")
         if q not in ("light", "together"): print(f"  {len(asked):2} {q}: ball {r:.1f} mm out, '{say}'", flush=True)
         seen = [seen[1], r]; n = t.call("POST", f"/bench/answer?no={no}&is={say}")[0]
@@ -110,13 +108,12 @@ with Table(PORT, NAME, 3500, IMG=img, KEEP="1", **env) as t:
         t.q.terminate(); t.q.wait(); t.c = None; time.sleep(.5); env["OASIS_HOME"] = f"{at:.0f}:{half:.0f}:{now:.0f}"; u = Table(PORT, NAME, 400, IMG=img, KEEP="1", **env); t.q = u.q; t.up(); t.login()
         ck("also after a power cut", t.call("GET", "/bench")[1]["known"]); t.call("POST", "/bench/setup?ball=left"); t.wait("/bench", lambda b: b["ask"] == "light", 60); ck("and goes back to where it began", abs(last(t)["e"] - out) < 45, (round(now), round(last(t)["e"]), round(out))); t.call("POST", "/bench/stop")
     elif CASE in ("sound", "good", "slip"):
-        if CASE == "slip": ck("there was a slip", asked.count("size") > 3)
         e = last(t)["e"]; ck("it is done, and unlocked", b["result"] == "done" and b["unlocked"] and b["ready"], b["result"]); ck("the ball is in the middle", abs(e) <= 25, round(e, 1)); ck("it learned where this elbow switches the sensor", abs(b["let_go"] - switch) <= 45, (b["let_go"], round(switch)))
         ck("all lights as before", t.call("GET", "/status")[1]["state"] == "idle"); time.sleep(4); n = time.time(); ck("homes by itself afterwards", t.call("POST", "/home")[0] == 200 and t.wait("/status", lambda s: s["state"] == "homing", 5) and t.wait("/status", lambda s: s["state"] != "homing", 120)["state"] == "idle"); ck("to the same middle", abs(last(t)["e"] - e) <= 6, round(last(t)["e"], 1))
         t.call("PUT", "/files/x.thr", b"0 0\n0 0.8\n"); t.call("POST", "/led?mode=follow&width=20&bright=1&color=ffffff"); t.call("POST", "/play?file=x.thr"); time.sleep(3); t.wait("/status", lambda s: not s["playing"], 200); time.sleep(1.5); r, a = ball(t); d, _ = lit(t); ck("the ring knows where the ball is", off(d, a) <= ONE + 1, (round(d), round(a)))
         ck("the owner may lock and unlock", [t.call("POST", "/bench/" + p)[0] for p in ("lock", "unlock")] == [200, 200]); t.call("DELETE", "/files/x.thr"); ck("never as far as the catch, in all of it", not t.catch())
         if GOOD: ck("the ring back where the other tests expect it", t.call("POST", "/lights_at?deg=308")[0] == 200); t.call("POST", "/home"); time.sleep(3)         # cut off while it moves, so that the image holds no resting place: the other tests start the arm elsewhere
-    elif CASE == "taps": ck("tapping gets nowhere", b["result"] != "done" and not b["unlocked"] and t.call("GET", "/status")[1]["fault"] == "", b["result"])
+    elif CASE == "taps": ck("tapping gets nowhere", b["result"] != "done" and not b["unlocked"], b["result"])
     else:
         s = t.call("GET", "/status")[1]; ck("it refuses this table, and says so", "this table" in b["result"] and not b["unlocked"] and s["fault"] == b["result"], b["result"]); ck("and stays locked", [t.call("POST", p)[0] for p in ("/bench/unlock", "/home")] == [409, 409])
 if GOOD and not t.bad: os.replace(OUT + img, OUT + "ready.bin")

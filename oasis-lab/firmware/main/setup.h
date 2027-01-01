@@ -16,21 +16,21 @@
 typedef enum { SAID_NONE, SAID_YES, SAID_NO, SAID_SMALLER, SAID_STILL, SAID_BIGGER, SAID_FIRST, SAID_SECOND, SAID_SAME, SAID_AGAIN } answer_t;
 typedef enum {
     F_CIRCLE,                   /* go to .at, draw a circle there, ask: smaller than the one before, bigger, or did the ball stand still? */
-    F_PAIR,                     /* draw a circle at .at + .half and one at .at - .half, ask which was bigger */
+    F_PAIR,                     /* draw a circle at .at + .half and one at .at - .half, ask which was bigger. .half changes its sign every time */
     F_STILL,                    /* go to .at, turn once, ask: did the ball stay where it was? */
     F_FOUND,                    /* .at is the middle */
     F_FAILED                    /* .why says why. Nothing may move any more */
 } find_do_t;
 typedef struct {
-    float at, half;             /* half: FIND_PAIR, or less and below 0 while .unsure */
+    float at, half;             /* half: FIND_PAIR, or less while .unsure; below 0 when the inner one comes first */
     const char *why;
     bool wrong;                 /* the table is at fault, not the answers: lock it */
     bool proven;                /* a circle came out smaller, so the elbow's motor turns the right way */
-    bool unsure;                /* an answer didn't fit, so these two circles ask the same once more */
+    bool unsure;                /* two circles on the way in, before the middle is near */
     /* the rest is its own business */
-    float room, step, from, same, far, first;
-    int said, pairs, turn, edge, again;
-    bool back, once;
+    float room, step, from, same, far, sum;
+    int said, pairs, turn, edge, again, rounds, times;
+    bool wide;
 } find_t;
 
 find_do_t find_begin(find_t *f);

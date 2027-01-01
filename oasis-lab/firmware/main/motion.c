@@ -603,7 +603,7 @@ static bool segment(pt_t to)
 /* ---- The first setup. A person looks, setup.c decides, this moves. */
 
 static volatile ask_t asking;           /* the question on the page. Nothing moves until it is answered */
-static volatile ask_t coming;                    /* the kind of question that the light stands for now */
+static volatile ask_t coming;           /* the kind of question that the light stands for now */
 static volatile int ask_no;             /* its number, so that a second tap doesn't answer the next one */
 static volatile answer_t given;
 static volatile int pick;               /* the light the person chose */
