@@ -8,6 +8,7 @@ import type { Tab } from '@thrl/ui/table-bar';
 import { base } from '@thrl/ui/style';
 import { ask, call, form, tell } from './table';
 import './drawings';
+import type { Firmware } from './install';
 import './install';
 import './now';
 import type { Bench } from './setup';
@@ -31,7 +32,7 @@ export class SandTable extends LitElement {
   /** the arm's setup is running */
   @state() private setup = false;
   /** new firmware that is going on the table */
-  @state() private file?: File;
+  @state() private file?: Firmware;
   /** a release that is newer than what the table runs, until its owner says "Not now" */
   @state() private news?: { version: string; runs: string };
   private timer = 0;
@@ -101,6 +102,6 @@ export class SandTable extends LitElement {
         <button class="main">Save password</button></form>${said}${this.first ? nothing : html`<button class="plain" @click=${() => { this.view = 'settings'; }}>Cancel</button>`}</main>` : nothing}
       ${inside && this.view === 'table' ? html`<main><table-now .locked=${this.locked} @drawings=${() => this.go('drawings')}></table-now></main>` : nothing}
       ${inside && this.view === 'drawings' ? html`<main><table-drawings @drawn=${() => this.go('table')}></table-drawings></main>` : nothing}
-      ${inside && this.view === 'settings' ? html`<main style=${this.setup ? '--top: 76px' : ''}><table-settings @setup-runs=${(e: CustomEvent<boolean>) => { this.runs(e.detail); void this.look(); }} @install=${(e: CustomEvent<File>) => { this.file = e.detail; }} @password=${() => { this.error = ''; this.view = 'password'; }}></table-settings></main>` : nothing}`;
+      ${inside && this.view === 'settings' ? html`<main style=${this.setup ? '--top: 76px' : ''}><table-settings @setup-runs=${(e: CustomEvent<boolean>) => { this.runs(e.detail); void this.look(); }} @install=${(e: CustomEvent<Firmware>) => { this.file = e.detail; }} @password=${() => { this.error = ''; this.view = 'password'; }}></table-settings></main>` : nothing}`;
   }
 }

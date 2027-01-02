@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { compare, validate } from 'compare-versions';
 
-/* Is there a newer release than what the table runs? The browser asks GitHub, once a day, and keeps the answer. The table itself asks nobody.
+/* Is there a newer release than what the table runs? The browser asks GitHub, once a day, and keeps the answer. The table itself asks nobody: it gets a release only when its owner presses Install (POST /update in api.c).
    The table's page may reach this one address and no other (Content-Security-Policy in api.c: change both together). */
 const ASK = 'https://api.github.com/repos/mattbaylor/oss-sand-table/releases/latest';
 const PAGE = 'https://github.com/mattbaylor/oss-sand-table/releases';

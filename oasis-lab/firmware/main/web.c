@@ -166,7 +166,7 @@ httpd_handle_t web_start(httpd_config_t *c)
     c->close_fn = tls_close;
     c->recv_wait_timeout = c->send_wait_timeout = 2;
     xTaskCreatePinnedToCore(guard, "guard", 3072, NULL, c->task_priority + 1, NULL, 0);
-    xTaskCreatePinnedToCore(worker, "files", 6144, NULL, c->task_priority - 1, NULL, 0);
+    xTaskCreatePinnedToCore(worker, "files", 9216, NULL, c->task_priority - 1, NULL, 0);
     ESP_ERROR_CHECK(httpd_start(&h, c));
     return h;
 }
