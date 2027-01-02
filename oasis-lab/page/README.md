@@ -23,7 +23,7 @@ Every color is in `thrl-converter/src/ui/theme.ts`, once for dark and once for l
 - When a button takes itself away, move the keyboard to what took its place.
 - Nothing may jump under a finger. What takes the place of a question is as high as it was, "Working…" comes only when something takes longer than a moment, and a button that waits for its answer stays as it is.
 - Stop, while the arm's setup runs, is a red bar at the very top of the screen on every page, the editor included (`thrl-converter/src/ui/stop-bar.ts`). Nothing else may look like it or come where it is. It takes one press and asks nothing, because it protects the arm.
-- In Settings a green check is for what is set up and works, a red mark with words for what needs somebody (the arm is locked, WiFi is lost, a message failed), and nothing for what was never set up. A mark never stands alone: the words beside it say the same.
+- In Settings a green check is for what is set up and works, a red mark with words for what needs somebody (the arm is locked, WiFi is lost, a message failed), and nothing for what was never set up, or while a newer version is out. A mark never stands alone: the words beside it say the same.
 - Ask before something is lost or stopped with `sure()` (`thrl-converter/src/ui/are-you-sure.ts`), never with the browser's own box.
 - While the arm is locked, a notice under the header says so on every tab, and the page offers nothing that the table would refuse.
 - While the arm moves for longer than a moment, something on the page moves too (`<sand-wait>`), and it stops when the table stops answering.
@@ -32,6 +32,18 @@ Every color is in `thrl-converter/src/ui/theme.ts`, once for dark and once for l
 
 `thrl-converter/src/ui/table-bar.ts` is on every page that the table serves: Table, Drawings, Editor, and a gear for Settings at the far right. They are links, and the address says which one is open: `/`, `/#drawings`, `/editor`, `/#settings`. `/editor#NAME` opens that drawing from the table in the editor.
 Editor and Live table, under the bar in the editor, are one toggle and not tabs: the same drawing, as the file says it and as the table draws it. With nothing open, the editor takes what the table draws. Something of one's own stays, and "Edit this drawing" beside the name on the live side opens the table's.
+
+## Looking for a new version
+
+Once a day the page asks GitHub for the newest release (`updates.ts`). If that is newer than what the table runs, it says so on top of Table and Drawings until the owner presses "Not now", and always under Settings, Version, with the release's page and the one update file that fits this table. Nothing is installed by it.
+
+- The browser asks, not the table, so a table without the internet misses nothing and needs nothing. Without an answer the page stays quiet. The answer, "Not now" and the switch in Settings are kept in that browser only.
+- GitHub sends the file itself without leave for other pages to read it, so the owner downloads it and chooses it under "Program file".
+- The page may reach that one address and no other. It is in the Content-Security-Policy of `get_root` in `firmware/main/api.c`: change both together.
+- Only a published release tagged `v1.1` or `v1.1.0` counts, no draft and no pre-release. A test build such as `1.1-daily.20270102` is older than 1.1, and `1.0.2-25-g66ba8e6` counts as 1.0.2. A version without a number gets no claim.
+- `GET /status` says in `build` what the firmware was built for: `table`, `matter` or `emulator`. The emulated table asks nobody.
+
+`thrl-converter/test/updates.test.ts` tests the rules, `harness/qemu/updates_page_test.py` the page.
 
 ## The pictures on the Drawings tab
 

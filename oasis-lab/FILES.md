@@ -8,7 +8,7 @@ Everything a build makes, or a release carries. Most people need one of the firs
 | **Put this firmware on a table for the first time** | `table.bin` | Over USB, after the backup. Read [BACKOUT.md](BACKOUT.md) and [BENCH.md](BENCH.md) first |
 | Have the light in your smart home too | `table-matter-update.bin` or `table-matter.bin` | The same two ways. [What Matter does](MATTER.md) |
 
-All of them are in the [newest release](https://github.com/mattbaylor/oss-sand-table/releases/latest). Read its notes and the top of the [main README](../README.md) before you load one. You can also [build the files yourself](../README.md#building), and they have the same names.
+All of them are in the [newest release](https://github.com/mattbaylor/oss-sand-table/releases/latest). From version 1.1 on, the table's page says when there is a newer one, and links to the file for your table. Read its notes and the top of the [main README](../README.md) before you load one. You can also [build the files yourself](../README.md#building), and they have the same names.
 
 ## The two kinds of firmware file
 
