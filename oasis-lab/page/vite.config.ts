@@ -6,7 +6,7 @@ import { defineConfig, type Plugin } from 'vite';
 import { icon } from '../../thrl-converter/icon';
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
-const notice = `<head>\n<!--\n${readFileSync(at('../../thrl-converter/web-notice.txt'), 'utf8')}-->`;
+const notice = `<head>\n<!--\n${readFileSync(at('../../thrl-converter/web-notice.txt'), 'utf8')}\n${readFileSync(at('web-notice.txt'), 'utf8')}-->`;
 /** The table keeps one file, so the script goes inside the page. The table itself says what the page may do (its CSP header). */
 const oneFile: Plugin = {
   name: 'one-file', enforce: 'post', apply: 'build',

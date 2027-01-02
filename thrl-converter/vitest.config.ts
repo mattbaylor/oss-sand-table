@@ -5,4 +5,4 @@ import { defineConfig } from 'vitest/config';
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 /** The table's own page borrows from here, so its tests are here too. */
-export default defineConfig({ resolve: { alias: { '@thrl': at('src'), lit: at('node_modules/lit') } } });
+export default defineConfig({ resolve: { alias: { '@thrl': at('src'), lit: at('node_modules/lit'), 'compare-versions': at('node_modules/compare-versions') } } });

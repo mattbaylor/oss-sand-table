@@ -16,7 +16,7 @@ set -euo pipefail
 WHAT="${1:-}"; HERE="$(cd "$(dirname "$0")" && pwd)"; FW="$HERE/firmware"; OUT="${OUT:-$HERE/out}"; IDF_WANTED=5.5.7
 case "$WHAT" in
   pages)
-    cd "$HERE/../thrl-converter"; [ -d node_modules ] || npm ci
+    cd "$HERE/../thrl-converter"; [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci      # also when a package was added since
     [ -e "$HERE/page/node_modules" ] || ln -s ../../thrl-converter/node_modules "$HERE/page/node_modules"
     cd "$HERE/page"; npm run build; npm run editor; exit ;;
   emulator)        DIR=build;                 NAME=fw;           DEFAULTS="sdkconfig.defaults" ;;

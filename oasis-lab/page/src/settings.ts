@@ -9,8 +9,9 @@ import { base } from '@thrl/ui/style';
 import type { Bench } from './setup';
 import './setup';
 import { ask, form, tell } from './table';
+import { type Build, file, look, newer, notes, state as known, turn } from './updates';
 
-interface Status { version?: string; state: string; fault: string; playing: string; reach?: number }
+interface Status { version?: string; build?: Build; state: string; fault: string; playing: string; reach?: number }
 interface Wifi { joined: boolean; ssid: string; ip: string; trying: boolean; failed: boolean; setup: boolean }
 interface Hook { name: string; url: string; last: string; seconds_ago: number }
 interface Matter { homes: number; code?: string; open_seconds: number }
@@ -33,7 +34,7 @@ export class TableSettings extends LitElement {
 
   static override styles = [base, form, css`
     :host { display: block; max-width: 720px; margin: 0 auto; padding: 18px; } details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; } summary { padding: 13px 16px; cursor: pointer; font-weight: 600; } summary small { color: var(--dim); font-weight: 400; margin-left: 8px; font-size: 14px; }
-    details > div { padding: 0 16px 16px; } details details { background: none; margin: 16px 0 0; } summary > * { display: inline; margin: 0; font-size: 16px; font-weight: 600; } h4 { font-size: 16px; margin: 20px 0 4px; }
+    details > div { padding: 0 16px 16px; } details details { background: none; margin: 16px 0 0; } summary > * { display: inline; margin: 0; font-size: 16px; font-weight: 600; } h4, #version h3 { font-size: 16px; margin: 20px 0 4px; } ol { margin: 6px 0; padding-left: 22px; } li { padding: 3px 0; }
     summary { position: relative; padding-right: 54px; } .mark { position: absolute; right: 16px; top: calc(50% - 12px); width: 24px; height: 24px; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; fill: none; } .good > summary .mark { stroke: #fff; } .good > summary circle { fill: var(--done); stroke: none; }
     details.bad { border: 2px solid var(--bad); color: inherit; } .bad > summary small { color: var(--bad); } .bad > summary circle { fill: var(--bad); stroke: none; } .bad > summary .mark { stroke: var(--panel); }
     .tell { position: sticky; top: var(--top, 0); z-index: 1; } .said { margin: 0 0 12px; padding: 11px 16px; border-radius: 10px; background: var(--button); border: 1px solid var(--edge); }`];
@@ -67,6 +68,11 @@ export class TableSettings extends LitElement {
   async setup() {
     while (!this.all) { if (!this.isConnected) return; await new Promise((r) => setTimeout(r, 100)); } await this.updateComplete;
     const at = this.renderRoot.querySelector<HTMLDetailsElement>('#setup')!; at.open = true; at.parentElement!.closest('details')!.open = true; at.scrollIntoView({ block: 'start' }); at.querySelector('summary')!.focus({ preventScroll: true });
+  }
+  /** Down to the version, from the notice about a new one. */
+  async version() {
+    while (!this.all) { if (!this.isConnected) return; await new Promise((r) => setTimeout(r, 100)); } await this.updateComplete;
+    const at = this.renderRoot.querySelector('#version')!.closest('details')!; at.open = true; at.scrollIntoView({ block: 'start' }); at.querySelector('summary')!.focus({ preventScroll: true });
   }
   /** `state`: a green check for what is set up and works, a red mark for what needs somebody. Nothing for what nobody has set up: that is no fault. */
   private group(title: string, note: string, state: '' | 'good' | 'bad', body: TemplateResult, open = false) {
@@ -111,11 +117,24 @@ export class TableSettings extends LitElement {
       <form @submit=${this.sent(async (d) => { this.newSecret = (await tell<{ secret: string }>('/hooks/add', { name: d.name, url: d.url })).secret; })}><label for="hook">Name</label><input id="hook" name="name" maxlength="16" pattern=${NAME} required autocapitalize="none"><label for="url">Address, starting with http:// or https://</label><input id="url" name="url" maxlength="159" pattern="https?://.+" required autocapitalize="none" autocorrect="off" inputmode="url"><button>Add</button></form>
       ${this.newSecret ? html`<p>Shown only once. The program can check that a message came from this table with the secret <code>${this.newSecret}</code></p>` : nothing}`);
   }
+  /** What the table runs, whether there is something newer, and how it gets there. */
+  private firmware(s?: Status) {
+    const { on, answered, newest } = known(), own = s?.build !== 'emulator', is = own && newest && s ? newer(newest.version, s.version) : undefined, get = is && file(newest!, s!.build), day = newest?.published ? `, since ${new Date(newest.published).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
+    const ago = (t: number) => { const h = Math.max(0, Date.now() - t) / 3600000; return h < 1 ? 'less than an hour ago' : h < 24 ? `${Math.round(h)} hour${Math.round(h) > 1 ? 's' : ''} ago` : `on ${new Date(t).toLocaleDateString()}`; };
+    return this.group('Version', `${s?.version ?? ''}${is ? `, ${newest!.version} is out` : ''}`, s?.version && !is ? 'good' : '', html`<div id="version">${s?.version ? html`<p>The table runs version ${s.version}.</p>` : nothing}
+      ${is ? html`<p><strong>Version ${newest!.version} is out${day}.</strong> <a href=${notes(newest!)} target="_blank" rel="noopener noreferrer">What is new in it</a> opens on GitHub. Read it first.</p>
+        ${get ? html`<ol><li><a href=${get.url} rel="noreferrer">Download ${get.name}</a></li><li>Choose that file below, and press "Update the table".</li></ol>` : html`<p>The update file is on that page.</p>`}` : nothing}
+      <form @submit=${this.install}><label for="bin">Program file</label><input id="bin" type="file" accept=".bin" required><button>Update the table</button></form><p>If a new version doesn't stay up for half a minute, the table goes back to the one before.</p>
+      ${own ? html`<h3>New versions</h3><p>${!answered ? 'This browser hasn\'t looked yet.' : html`Looked ${ago(answered)}. ${is ? nothing : is === false ? 'There is nothing newer.' : newest ? html`The newest release is <a href=${notes(newest)} target="_blank" rel="noopener noreferrer">${newest.version}</a>. This table's version has no number to compare it with.` : nothing}`}</p>
+        <label class="check"><input id="daily" type="checkbox" .checked=${live(on)} @change=${(e: Event) => { turn((e.target as HTMLInputElement).checked); this.say('Saved.'); this.requestUpdate(); }}> Look for a new version once a day</label><p class="dim">Your browser asks GitHub, and GitHub sees your internet address, as with any page you open. The table itself asks nobody, and nothing is installed without you. This setting is for this browser only.</p>
+        <button id="look" @click=${() => this.do(look, 'Looked.')}>Look now</button>` : html`<p class="dim">This is the emulated table. It gets a new version with its container, not here.</p>`}
+      <p><a href="/log" target="_blank" rel="noopener">The table's log</a> opens in a new tab. It helps to find out why something went wrong. It names your WiFi network, so look before you share it.</p></div>`);
+  }
   override render() {
     const a = this.all;
     return html`<h1 class="heard">Settings</h1><div class="tell" role="status">${this.said ? html`<p class="said wait ${this.bad ? 'bad' : ''}">${this.said === WORKING ? html`<sand-wait></sand-wait>` : nothing}${this.said}</p>` : nothing}</div>
       ${a ? html`${this.wifi(a.wifi)}${this.arm(a.bench, a.status)}${this.keys(a.keys, a.mayHook)}${a.matter ? this.home(a.matter) : nothing}${this.hooks(a.hooks)}` : html`<p class="dim wait"><sand-wait></sand-wait>Asking the table…</p>`}
-      ${this.group('Version', a?.status.version ?? '', a?.status.version ? 'good' : '', html`${a?.status.version ? html`<p>The table runs version ${a.status.version}.</p>` : nothing}<p>If a new version doesn't stay up for half a minute, the table goes back to the one before.</p><form @submit=${this.install}><label for="bin">Program file</label><input id="bin" type="file" accept=".bin" required><button>Update the table</button></form><p><a href="/log" target="_blank" rel="noopener">The table's log</a> opens in a new tab. It helps to find out why something went wrong. It names your WiFi network, so look before you share it.</p>`)}
+      ${this.firmware(a?.status)}
       ${this.group('Sign-in', a ? 'password set' : '', a ? 'good' : '', html`<div class="buttons"><button @click=${() => this.dispatchEvent(new Event('password'))}>Change password</button><button @click=${() => this.do(async () => { await tell('/logout'); window.dispatchEvent(new Event('signed-out')); })}>Sign out</button></div>`)}`;
   }
 }

@@ -61,6 +61,15 @@ const char *why_started(void)
     }
 }
 
+/* Which update file fits this program: the page names it when there is a newer release. */
+#if CONFIG_ETH_USE_OPENETH
+#define BUILT_FOR "emulator"
+#elif defined(OASIS_MATTER)
+#define BUILT_FOR "matter"
+#else
+#define BUILT_FOR "table"
+#endif
+
 void api_status(char *b, size_t size)
 {
     mstatus_t m = motion_status();
@@ -70,7 +79,7 @@ void api_status(char *b, size_t size)
     snprintf(b, size, "{\"state\":\"%s\",\"fault\":\"%s\",\"playing\":\"%s\",\"progress\":%.4f,\"point\":%.3f,\"resting\":%s,\"note\":\"%s\","
              "\"theta\":%.4f,\"rho\":%.4f,\"speed\":%.1f,\"reach\":%.1f,\"led\":{\"mode\":\"%s\",\"dir\":%.1f,\"width\":%.1f,"
              "\"falloff\":%.2f,\"bright\":%.2f,\"color\":\"#%02x%02x%02x\",\"dim\":%.2f,\"on\":%s},"
-             "\"locked\":%s,\"version\":\"%s\",\"started\":\"%s\",\"up\":%lld,\"list\":{\"name\":\"%s\",\"doing\":\"%s\",\"at\":%d,\"count\":%d,\"next\":\"%s\",\"wait_s\":%d},\"time\":%lld,\"heap_low\":%u,\"heap\":%u}", api_state(m.state), m.fault ? m.fault : "",
+             "\"locked\":%s,\"version\":\"%s\",\"build\":\"" BUILT_FOR "\",\"started\":\"%s\",\"up\":%lld,\"list\":{\"name\":\"%s\",\"doing\":\"%s\",\"at\":%d,\"count\":%d,\"next\":\"%s\",\"wait_s\":%d},\"time\":%lld,\"heap_low\":%u,\"heap\":%u}", api_state(m.state), m.fault ? m.fault : "",
              p.name, p.progress, p.place, m.resting ? "true" : "false", p.note, m.theta, m.rho, m.speed, kin_reach * 100, led_from_pattern() ? "pattern" : led_mode_name(l.mode),
              l.dir, l.width, l.falloff, l.bright, l.r, l.g, l.b, led_dimmer(), led_lit() ? "true" : "false",
              motion_bench().unlocked ? "false" : "true", esp_app_get_description()->version, why_started(), esp_timer_get_time() / 1000000, q.name, q.doing, q.at, q.count, q.next, q.wait_s,
@@ -247,7 +256,8 @@ static esp_err_t get_root(httpd_req_t *r)
     extern const char page[] asm("_binary_app_html_gz_start"), end[] asm("_binary_app_html_gz_end");      /* page/, built and packed */
     httpd_resp_set_hdr(r, "Content-Encoding", "gzip");
     httpd_resp_set_hdr(r, "Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
-                       "img-src data: blob:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
+                       "img-src data: blob:; connect-src 'self' https://api.github.com/repos/mattbaylor/oss-sand-table/releases/latest; "     /* only to look for a newer version: page/src/updates.ts */
+                       "form-action 'none'; base-uri 'none'; frame-ancestors 'none'");
     return httpd_resp_send(r, page, end - page);
 }
 

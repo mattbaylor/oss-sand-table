@@ -12,6 +12,7 @@ import './install';
 import './now';
 import type { Bench } from './setup';
 import './settings';
+import { type Build, daily, later, newer, state as known } from './updates';
 
 interface Session { access: 'none' | 'must_set' | 'full' | string; code?: boolean }
 type View = 'wait' | 'sign-in' | 'password' | 'table' | 'drawings' | 'settings';
@@ -31,10 +32,13 @@ export class SandTable extends LitElement {
   @state() private setup = false;
   /** new firmware that is going on the table */
   @state() private file?: File;
+  /** a release that is newer than what the table runs, until its owner says "Not now" */
+  @state() private news?: { version: string; runs: string };
   private timer = 0;
 
   static override styles = [base, form, css`
     #locked { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 18px; background: var(--panel); border-bottom: 4px solid var(--bad); } #locked svg { width: 34px; flex: none; color: var(--bad); } #locked div { flex: 1; min-width: 220px; } #locked strong { font-size: 20px; } #locked p { margin: 2px 0 0; }
+    #news { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 12px 18px; background: var(--panel); border-bottom: 4px solid var(--sand); } #news svg { width: 34px; flex: none; color: var(--sand); } #news div { flex: 1; min-width: 220px; } #news strong { font-size: 18px; } #news p { margin: 2px 0 0; } #news span { display: flex; gap: 8px; }
     main.card { max-width: 380px; margin: 8vh auto 0; padding: 0 18px; } h1 { font-size: 25px; margin: 0 0 8px; } .card button.main { width: 100%; }`];
 
   override connectedCallback() { super.connectedCallback(); window.addEventListener('signed-out', this.start); void this.start(); void this.look(); }
@@ -44,13 +48,21 @@ export class SandTable extends LitElement {
   private look = async () => {
     clearTimeout(this.timer);
     if (this.inside && !this.file && !document.hidden) try {
-      const s = await ask<{ locked: boolean; fault: string; state: string }>('/status', AbortSignal.timeout(6000)), b = s.locked || s.state === 'homing' ? await ask<Bench>('/bench', AbortSignal.timeout(6000)) : undefined;
+      const s = await ask<{ locked: boolean; fault: string; state: string; version?: string; build?: Build }>('/status', AbortSignal.timeout(6000)), b = s.locked || s.state === 'homing' ? await ask<Bench>('/bench', AbortSignal.timeout(6000)) : undefined;
       if (this.view !== 'settings') this.runs(!!b && b.busy && b.step > 0);      /* there the setup itself says so, and sooner */
       this.why = !b || !s.locked ? '' : s.fault ? `${s.fault[0]!.toUpperCase()}${s.fault.slice(1)}.` : b.ready ? 'If you locked it yourself, unlock it under Settings, Arm. Otherwise do its setup again.' : 'It unlocks when its setup is done. That shows the table where its middle is.';
-      this.locked = s.locked;
+      this.locked = s.locked; this.compare(s.version, s.build);
     } catch { /* the page itself says when the table is out of reach */ }
     if (this.isConnected) this.timer = window.setTimeout(this.look, this.locked === undefined ? 500 : 3000);
   };
+  /** Is there a newer release? An emulated table gets its versions another way. */
+  private compare(runs?: string, build?: Build) {
+    if (build === 'emulator') return;
+    void daily(); const { on, newest, later: no } = known();      // a fresh answer shows with the next look, three seconds on
+    this.news = on && newest && newest.version !== no && newer(newest.version, runs) ? { version: newest.version, runs: runs! } : undefined;
+  }
+  private async toVersion() { this.to('settings'); await this.updateComplete; await this.renderRoot.querySelector('table-settings')?.version(); }
+  private notNow() { later(this.news!.version); this.news = undefined; void this.updateComplete.then(() => this.renderRoot.querySelector('table-bar')?.focus()); }
   private runs(on: boolean) { this.setup = on; }
   private async toSetup() { this.to('settings'); await this.updateComplete; await this.renderRoot.querySelector('table-settings')?.setup(); }
 
@@ -74,10 +86,11 @@ export class SandTable extends LitElement {
   private go(v: View) { this.to(v); void this.updateComplete.then(() => this.renderRoot.querySelector('table-bar')?.updateComplete).then(() => this.renderRoot.querySelector('table-bar')?.focus()); }
 
   override render() {
-    const inside = this.inside && !this.file, said = this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing;
+    const inside = this.inside && !this.file, news = inside && this.view !== 'settings' && !this.locked && !this.setup ? this.news : undefined, said = this.error ? html`<p class="bad" role="alert">${this.error}</p>` : nothing;
     return html`<stop-bar .on=${inside && this.setup}></stop-bar><table-bar here=${inside ? this.view as Tab : ''} @go=${this.tab}></table-bar>
       ${this.file ? html`<new-version .file=${this.file} .locked=${this.view === 'sign-in'} @sign-in=${this.start} @closed=${() => { this.file = undefined; void this.look(); }}></new-version>` : nothing}
       ${inside && this.locked && !this.setup ? html`<section id="locked" aria-label="The arm is locked"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="4" y="11" width="16" height="11" rx="2" fill="currentColor"/></svg><div><strong>The arm is locked, so the table can't draw.</strong><p>${this.why}</p></div><button class="main" @click=${this.toSetup}>Set up the arm</button></section>` : nothing}<p class="heard" role="status">${inside && this.locked ? 'The arm is locked.' : ''}</p>
+      ${news ? html`<section id="news" aria-label="A new version is out"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M6.5 10l5.5 5.5L17.5 10M4 20.5h16"/></svg><div><strong>Version ${news.version} is out.</strong><p>Your table runs ${news.runs}.</p></div><span><button class="main" @click=${this.toVersion}>See what to do</button><button @click=${this.notNow}>Not now</button></span></section>` : nothing}<p class="heard" role="status">${news ? `Version ${news.version} is out. Your table runs ${news.runs}.` : ''}</p>
       ${this.view === 'wait' ? html`<main class="card">${said}</main>` : nothing}
       ${this.view === 'sign-in' ? html`<main class="card"><h1>Sign in</h1>${this.code ? html`<p>The ring is blinking a code. After the white dot runs round, count the blinks of each color. Four blue, three green, nine red is 4blue3green9red.</p>` : nothing}
         <form @submit=${this.signIn}><label for="pw">${this.code ? 'Code from the ring' : 'Password'}</label><input id="pw" name="password" type=${this.code ? 'text' : 'password'} autocomplete="current-password" required maxlength="64" autocapitalize="none" autocorrect="off" spellcheck="false"><button class="main">Sign in</button></form>${said}
