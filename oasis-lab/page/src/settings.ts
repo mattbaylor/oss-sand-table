@@ -6,6 +6,7 @@ import { live } from 'lit/directives/live.js';
 import '@thrl/ui/sand-wait';
 import { sure } from '@thrl/ui/are-you-sure';
 import { base } from '@thrl/ui/style';
+import type { Firmware } from './install';
 import type { Bench } from './setup';
 import './setup';
 import { ask, form, tell } from './table';
@@ -34,7 +35,7 @@ export class TableSettings extends LitElement {
 
   static override styles = [base, form, css`
     :host { display: block; max-width: 720px; margin: 0 auto; padding: 18px; } details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; } summary { padding: 13px 16px; cursor: pointer; font-weight: 600; } summary small { color: var(--dim); font-weight: 400; margin-left: 8px; font-size: 14px; }
-    details > div { padding: 0 16px 16px; } details details { background: none; margin: 16px 0 0; } summary > * { display: inline; margin: 0; font-size: 16px; font-weight: 600; } h4, #version h3 { font-size: 16px; margin: 20px 0 4px; } ol { margin: 6px 0; padding-left: 22px; } li { padding: 3px 0; }
+    details > div { padding: 0 16px 16px; } details details { background: none; margin: 16px 0 0; } summary > * { display: inline; margin: 0; font-size: 16px; font-weight: 600; } h4, #version h3 { font-size: 16px; margin: 20px 0 4px; } #install { margin-top: 8px; }
     summary { position: relative; padding-right: 54px; } .mark { position: absolute; right: 16px; top: calc(50% - 12px); width: 24px; height: 24px; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; fill: none; } .good > summary .mark { stroke: #fff; } .good > summary circle { fill: var(--done); stroke: none; }
     details.bad { border: 2px solid var(--bad); color: inherit; } .bad > summary small { color: var(--bad); } .bad > summary circle { fill: var(--bad); stroke: none; } .bad > summary .mark { stroke: var(--panel); }
     .tell { position: sticky; top: var(--top, 0); z-index: 1; } .said { margin: 0 0 12px; padding: 11px 16px; border-radius: 10px; background: var(--button); border: 1px solid var(--edge); }`];
@@ -56,13 +57,13 @@ export class TableSettings extends LitElement {
   }
   private sent = (f: (d: Record<string, string>) => Promise<unknown>, done = '') => (e: Event) => { e.preventDefault(); const el = e.target as HTMLFormElement, d = Object.fromEntries([...new FormData(el)].map(([k, v]) => [k, String(v)])); void this.do(async () => { await f(d); el.reset(); }, done); };
   private scan = () => { if (!this.nets.length) void ask<string[]>('/wifi/scan').then((l) => { this.nets = l; }, () => {}); };
-  private install = (e: Event) => {
-    e.preventDefault(); const file = (e.target as HTMLFormElement).querySelector('input')!.files![0];
+  private chosen = (e: Event) => { e.preventDefault(); this.install((e.target as HTMLFormElement).querySelector('input')!.files![0]!); };
+  private install(what: Firmware) {
     void this.do(async () => {
       if ((await ask<Status>('/status')).playing) { if (!await sure({ title: 'Stop the drawing?', text: 'The table is drawing. Installing new firmware stops it.', yes: 'Stop and install', no: 'Keep drawing' })) throw new Error('Nothing was changed.'); await tell('/stop'); }
-      this.dispatchEvent(new CustomEvent('install', { detail: file }));
+      this.dispatchEvent(new CustomEvent('install', { detail: what }));
     });
-  };
+  }
 
   /** Down to the arm's setup, for a button that is further up or on another page. */
   async setup() {
@@ -123,10 +124,11 @@ export class TableSettings extends LitElement {
     const ago = (t: number) => { const h = Math.max(0, Date.now() - t) / 3600000; return h < 1 ? 'less than an hour ago' : h < 24 ? `${Math.round(h)} hour${Math.round(h) > 1 ? 's' : ''} ago` : `on ${new Date(t).toLocaleDateString()}`; };
     return this.group('Version', `${s?.version ?? ''}${is ? `, ${newest!.version} is out` : ''}`, s?.version && !is ? 'good' : '', html`<div id="version">${s?.version ? html`<p>The table runs version ${s.version}.</p>` : nothing}
       ${is ? html`<p><strong>Version ${newest!.version} is out${day}.</strong> <a href=${notes(newest!)} target="_blank" rel="noopener noreferrer">What is new in it</a> opens on GitHub. Read it first.</p>
-        ${get ? html`<ol><li><a href=${get.url} rel="noreferrer">Download ${get.name}</a></li><li>Choose that file below, and press "Update the table".</li></ol>` : html`<p>The update file is on that page.</p>`}` : nothing}
-      <form @submit=${this.install}><label for="bin">Program file</label><input id="bin" type="file" accept=".bin" required><button>Update the table</button></form><p>If a new version doesn't stay up for half a minute, the table goes back to the one before.</p>
+        ${get ? html`<button id="install" class="main" @click=${() => this.install(newest!.version)}>Install version ${newest!.version}</button><p>The table gets it from GitHub by itself and restarts. That takes a minute or two, and nothing may move the arm meanwhile. Your drawings and settings stay.</p>
+          <p class="dim">Is the table not on the internet? <a href=${get.url} rel="noreferrer">Download ${get.name}</a>, and choose that file below.</p>` : html`<p>The update file is on that page.</p>`}` : nothing}
+      <form @submit=${this.chosen}><label for="bin">Program file</label><input id="bin" type="file" accept=".bin" required><button>Update the table</button></form><p>If a new version doesn't stay up for half a minute, the table goes back to the one before.</p>
       ${own ? html`<h3>New versions</h3><p>${!answered ? 'This browser hasn\'t looked yet.' : html`Looked ${ago(answered)}. ${is ? nothing : is === false ? 'There is nothing newer.' : newest ? html`The newest release is <a href=${notes(newest)} target="_blank" rel="noopener noreferrer">${newest.version}</a>. This table's version has no number to compare it with.` : nothing}`}</p>
-        <label class="check"><input id="daily" type="checkbox" .checked=${live(on)} @change=${(e: Event) => { turn((e.target as HTMLInputElement).checked); this.say('Saved.'); this.requestUpdate(); }}> Look for a new version once a day</label><p class="dim">Your browser asks GitHub, and GitHub sees your internet address, as with any page you open. The table itself asks nobody, and nothing is installed without you. This setting is for this browser only.</p>
+        <label class="check"><input id="daily" type="checkbox" .checked=${live(on)} @change=${(e: Event) => { turn((e.target as HTMLInputElement).checked); this.say('Saved.'); this.requestUpdate(); }}> Look for a new version once a day</label><p class="dim">Your browser asks GitHub, and GitHub sees your internet address, as with any page you open. The table itself asks nobody, and installs only when you press Install. This setting is for this browser only.</p>
         <button id="look" @click=${() => this.do(look, 'Looked.')}>Look now</button>` : html`<p class="dim">This is the emulated table. It gets a new version with its container, not here.</p>`}
       <p><a href="/log" target="_blank" rel="noopener">The table's log</a> opens in a new tab. It helps to find out why something went wrong. It names your WiFi network, so look before you share it.</p></div>`);
   }

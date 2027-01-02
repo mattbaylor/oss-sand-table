@@ -35,15 +35,18 @@ Editor and Live table, under the bar in the editor, are one toggle and not tabs:
 
 ## Looking for a new version
 
-Once a day the page asks GitHub for the newest release (`updates.ts`). If that is newer than what the table runs, it says so on top of Table and Drawings until the owner presses "Not now", and always under Settings, Version, with the release's page and the one update file that fits this table. Nothing is installed by it.
+Once a day the page asks GitHub for the newest release (`updates.ts`). If that is newer than what the table runs, it says so on top of Table and Drawings until the owner presses "Not now", and always under Settings, Version, with the release's page, "Install", and the one update file that fits this table.
 
 - The browser asks, not the table, so a table without the internet misses nothing and needs nothing. Without an answer the page stays quiet. The answer, "Not now" and the switch in Settings are kept in that browser only.
-- GitHub sends the file itself without leave for other pages to read it, so the owner downloads it and chooses it under "Program file".
+- "Install" sends `POST /update?version=1.1`, and the table gets that release's file from GitHub over HTTPS with ESP-IDF's `esp_https_ota`. Only its owner can send that, no key can, and nothing else ever starts it. The browser can't fetch the file for the table, because GitHub doesn't let other pages read it.
+- The table refuses while something is drawn or the arm moves, and from then until the restart it refuses whatever would move the arm. That holds for a file chosen by hand too. It answers with a line of JSON now and then, `{"got":..,"of":..}`, and at last `{"ok":true}` or `{"error":".."}`. If nobody reads that any more, it gives up and changes nothing.
+- The file has to be a whole program for this table, of the version that was asked for. If the new version doesn't stay up for half a minute, the table goes back, as ever.
+- A table that isn't on the internet gets its file by hand, under "Program file".
 - The page may reach that one address and no other. It is in the Content-Security-Policy of `get_root` in `firmware/main/api.c`: change both together.
 - Only a published release tagged `v1.1` or `v1.1.0` counts, no draft and no pre-release. A test build such as `1.1-daily.20270102` is older than 1.1, and `1.0.2-25-g66ba8e6` counts as 1.0.2. A version without a number gets no claim.
 - `GET /status` says in `build` what the firmware was built for: `table`, `matter` or `emulator`. The emulated table asks nobody.
 
-`thrl-converter/test/updates.test.ts` tests the rules, `harness/qemu/updates_page_test.py` the page.
+`thrl-converter/test/updates.test.ts` tests the rules, `harness/qemu/updates_page_test.py` the page, `harness/qemu/install_test.py` the table's part.
 
 ## The pictures on the Drawings tab
 

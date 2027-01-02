@@ -21,6 +21,8 @@
 #include "esp_app_desc.h"
 #include "esp_app_format.h"
 #include "esp_ota_ops.h"
+#include "esp_https_ota.h"
+#include "esp_crt_bundle.h"
 #include "esp_log.h"
 #include "esp_netif_ip_addr.h"
 #include "esp_littlefs.h"
@@ -61,14 +63,25 @@ const char *why_started(void)
     }
 }
 
-/* Which update file fits this program: the page names it when there is a newer release. */
+/* Which update file fits this program, and where the table gets it when its owner presses Install. */
+#define RELEASES "https://github.com/mattbaylor/oss-sand-table/releases/download"
+#define UPDATE_FILE "table-update.bin"
 #if CONFIG_ETH_USE_OPENETH
 #define BUILT_FOR "emulator"
+#ifndef OASIS_RELEASES
+#undef RELEASES
+#define RELEASES "http://10.0.2.100"            /* harness/qemu/install_test.py */
+#endif
 #elif defined(OASIS_MATTER)
 #define BUILT_FOR "matter"
+#undef UPDATE_FILE
+#define UPDATE_FILE "table-matter-update.bin"
 #else
 #define BUILT_FOR "table"
 #endif
+
+static volatile bool updating;          /* new firmware is going on: nothing may move the arm until that is over */
+static const char UPDATING[] = "the table is being updated";
 
 void api_status(char *b, size_t size)
 {
@@ -423,6 +436,32 @@ static esp_err_t webhooks(httpd_req_t *r)
 /* A new version goes into the slot that isn't running. If it doesn't stay up for half a minute, the table goes back to this one. */
 static void restart(void *arg) { esp_restart(); }
 
+static void restart_soon(void)
+{
+    esp_timer_handle_t t;
+    const esp_timer_create_args_t a = { .callback = restart, .name = "restart" };
+    if (esp_timer_create(&a, &t) == ESP_OK) {
+        esp_timer_start_once(t, 1500000);
+    }
+}
+
+static bool still(void)
+{
+    mstate_t s = motion_status().state;
+    return !player_status().on && !lists_on() && !motion_bench().busy && motion_drained() && s != M_HOMING && s != M_MOVING && s != M_PAUSED;
+}
+
+/* From here on nothing starts that moves the arm. False when something does already. After a drawing the arm counts as moving for a moment more. */
+static bool keep_still(void)
+{
+    updating = true;
+    vTaskDelay(pdMS_TO_TICKS(200));     /* a command that was let in just before shows by now */
+    for (int i = 0; i < 20 && !still() && !player_status().on && !lists_on() && !motion_bench().busy; i++) {
+        vTaskDelay(pdMS_TO_TICKS(100));
+    }
+    return updating = still();
+}
+
 static esp_err_t update(httpd_req_t *r)
 {
     const esp_partition_t *to = esp_ota_get_next_update_partition(NULL);
@@ -434,11 +473,12 @@ static esp_err_t update(httpd_req_t *r)
         fail(r, "413 Payload Too Large", "empty or too big");
         return ESP_FAIL;
     }
-    if (player_status().on || lists_on() || motion_bench().busy) {
+    if (!keep_still()) {
         fail(r, "409 Conflict", "stop the drawing first");
         return ESP_FAIL;
     }
     if (esp_ota_begin(to, OTA_WITH_SEQUENTIAL_WRITES, &h) != ESP_OK) {
+        updating = false;
         fail(r, "409 Conflict", "wait half a minute after a restart, then try again");
         return ESP_FAIL;
     }
@@ -470,18 +510,116 @@ static esp_err_t update(httpd_req_t *r)
     }
     if (left) {
         esp_ota_abort(h);
+        updating = false;
         fail(r, "400 Bad Request", why);
         return ESP_FAIL;
     }
     if (esp_ota_end(h) != ESP_OK || esp_ota_set_boot_partition(to) != ESP_OK) {
+        updating = false;
         return fail(r, "400 Bad Request", "it is damaged");
     }
-    esp_timer_handle_t t;
-    const esp_timer_create_args_t a = { .callback = restart, .name = "restart" };
-    if (esp_timer_create(&a, &t) == ESP_OK) {
-        esp_timer_start_once(t, 1500000);
-    }
+    restart_soon();
     return ok(r);
+}
+
+static bool query(httpd_req_t *r, const char *key, char *out, size_t n);
+
+/* A release's number, such as 1.1 or 1.0.2, and nothing else: it becomes part of an address. */
+static bool release_ok(const char *v)
+{
+    int dots = 0;
+    for (const char *p = v; *p; p++) {
+        if (*p == '.' ? p == v || p[-1] == '.' || !p[1] || ++dots > 2 : *p < '0' || *p > '9') {
+            return false;
+        }
+    }
+    return dots > 0;
+}
+
+/* Why it can't be had. NULL when it is in its slot and the next start runs it. Says how far it is, a line of JSON now and then. */
+static const char *fetch(httpd_req_t *r, const char *version)
+{
+    char url[160], line[48];
+    snprintf(url, sizeof url, RELEASES "/v%s/" UPDATE_FILE, version);
+    const esp_http_client_config_t web = { .url = url, .timeout_ms = 10000, .buffer_size = 4096, .buffer_size_tx = 2048, .user_agent = "sandtable",      /* GitHub sends us on to a very long address */
+                                           .crt_bundle_attach = esp_crt_bundle_attach, .keep_alive_enable = true };
+    const esp_https_ota_config_t c = { .http_config = &web };
+    esp_https_ota_handle_t h = NULL;
+    esp_app_desc_t d;
+    int64_t began = esp_timer_get_time(), told = 0, moved = began;
+    if (esp_https_ota_begin(&c, &h) != ESP_OK) {
+        return "it couldn't get the file from GitHub";
+    }
+    const char *why = NULL;
+    int size = esp_https_ota_get_image_size(h);
+    if (esp_https_ota_get_img_desc(h, &d) != ESP_OK || strncmp(d.project_name, "oasis", sizeof d.project_name)) {
+        why = "that isn't a program for this table";
+    } else if (strncmp(d.version, version, sizeof d.version)) {
+        why = "the file is of another version";
+    }
+    int had = 0;
+    for (esp_err_t e = ESP_ERR_HTTPS_OTA_IN_PROGRESS; !why && e == ESP_ERR_HTTPS_OTA_IN_PROGRESS;) {
+        e = esp_https_ota_perform(h);
+        int got = esp_https_ota_get_image_len_read(h);
+        if (got > had) {
+            had = got;
+            moved = esp_timer_get_time();
+        }
+        if ((e != ESP_OK && e != ESP_ERR_HTTPS_OTA_IN_PROGRESS) || esp_timer_get_time() - moved > 15000000) {      /* a silent line counts as going on, over there */
+            why = "it didn't arrive whole";
+        } else if (web_too_slow(began, got)) {
+            why = "it came too slowly";
+        } else if (esp_timer_get_time() - told > 400000 || e == ESP_OK) {
+            told = esp_timer_get_time();
+            snprintf(line, sizeof line, "{\"got\":%d,\"of\":%d}\n", got, size);
+            if (httpd_resp_send_chunk(r, line, HTTPD_RESP_USE_STRLEN) != ESP_OK) {
+                why = "nobody is waiting for it any more";
+            }
+        }
+    }
+    if (!why && !esp_https_ota_is_complete_data_received(h)) {
+        why = "it didn't arrive whole";
+    }
+    if (!why && !still()) {
+        why = "the arm is moving";
+    }
+    if (why) {
+        esp_https_ota_abort(h);
+        return why;
+    }
+    return esp_https_ota_finish(h) == ESP_OK ? NULL : "it is damaged";       /* checks the program's own checksum */
+}
+
+/* POST /update?version=1.1: the table gets that release from GitHub by itself, because its owner asked for it. Nothing else ever starts this. */
+static esp_err_t install(httpd_req_t *r)
+{
+    char v[16], line[120];
+    esp_ota_img_states_t age;
+    if (!query(r, "version", v, sizeof v) || !release_ok(v)) {
+        return fail(r, "400 Bad Request", "version is required, such as 1.1");
+    }
+    if (esp_ota_get_state_partition(esp_ota_get_running_partition(), &age) == ESP_OK && age == ESP_OTA_IMG_PENDING_VERIFY) {
+        return fail(r, "409 Conflict", "wait half a minute after a restart, then try again");
+    }
+    if (!keep_still()) {
+        return fail(r, "409 Conflict", "stop the drawing first");
+    }
+    ESP_LOGI("api", "getting version %s", v);
+    httpd_resp_set_type(r, "application/x-ndjson");
+    const char *why = fetch(r, v);
+    if (why) {
+        ESP_LOGW("api", "version %s: %s", v, why);
+        updating = false;
+        snprintf(line, sizeof line, "{\"error\":\"%s\"}\n", why);
+    } else {
+        restart_soon();
+    }
+    return httpd_resp_send_chunk(r, why ? line : "{\"ok\":true}\n", HTTPD_RESP_USE_STRLEN) == ESP_OK && httpd_resp_send_chunk(r, NULL, 0) == ESP_OK ? ESP_OK : ESP_FAIL;
+}
+
+static esp_err_t post_update(httpd_req_t *r)
+{
+    return web_aside(r, install) ? ESP_OK : fail(r, "503 Service Unavailable", "a file is on its way: try again in a moment");
 }
 
 static esp_err_t put_update(httpd_req_t *r)
@@ -499,8 +637,6 @@ static void settled(void *arg)
     esp_ota_mark_app_valid_cancel_rollback();
     ESP_LOGI("api", "running from %s", esp_ota_get_running_partition()->label);
 }
-
-static bool query(httpd_req_t *r, const char *key, char *out, size_t n);
 
 static const char *const ASKS[] = { "", "light", "together", "distance", "closer", "roll", "pair", "still", "middle" };      /* as ask_t */
 static const char *const ANSWERS[] = { "", "yes", "no", "yellow2", "yellow", "same", "blue", "blue2", "there", "again" };     /* as answer_t */
@@ -569,6 +705,9 @@ static esp_err_t post_bench(httpd_req_t *r)
 {
     char m[8], s[8];
     const char *c = r->uri + strlen("/bench/");
+    if (updating && strcmp(c, "stop") && strcmp(c, "lock")) {
+        return fail(r, "409 Conflict", UPDATING);
+    }
     if (!strncmp(c, "setup?", 6)) {
         if (!query(r, "ball", s, sizeof s) || (strcmp(s, "left") && strcmp(s, "out") && strcmp(s, "near"))) {
             return fail(r, "400 Bad Request", "ball=out (at least halfway out), near (closer in) or left (as the table left it) is required");
@@ -682,6 +821,9 @@ const char *api_command(const char *c, const char *qs, const char **status)
 #define ARG(key) (httpd_query_key_value(qs, key, v, sizeof v) == ESP_OK)
 #define NO(st, why) return *status = st, why
     static const char *const bad = "400 Bad Request", *const conflict = "409 Conflict", *const missing = "404 Not Found";
+    if ((IS("home") || IS("play") || IS("reach")) && updating) {
+        NO(conflict, UPDATING);
+    }
     if ((IS("home") || IS("play")) && !motion_bench().unlocked) {
         NO(conflict, "the arm is locked until it is set up");
     }
@@ -1107,6 +1249,7 @@ void api_start(void)
         { "/matter/*", HTTP_POST, { matter, OWNER } },
 #endif
         { "/update", HTTP_PUT, { put_update, OWNER } },
+        { "/update", HTTP_POST, { post_update, OWNER } },
         { "/log", HTTP_GET, { get_log, OWNER } },
         { "/bench", HTTP_GET, { get_bench, OWNER_OR_KEY } },
         { "/bench/*", HTTP_POST, { post_bench, OWNER } },

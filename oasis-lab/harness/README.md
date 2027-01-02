@@ -31,6 +31,7 @@ On a Mac, or when the harness runs on another computer: put its address in `tool
 | Rehearse going back to stock | `sudo bash restore.sh` (20 min) |
 | Ours: THRL 1 light (bad, old and missing light, 48,072 rows, 1,024 LEDs, dim values) | `python3 light_test.py` |
 | Ours: webhooks, updates, falling back | `python3 hook_test.py` |
+| Ours: the table gets a release by itself, and what goes wrong on the way | `python3 install_test.py` |
 | Ours: the live feed, against the pins | `python3 live_test.py <port> [image] [sample.jsonl]` |
 | Ours: Stop always stops | `python3 stop_test.py <port> <secs> [image]`; the first frozen build lost 3 of 2,906 |
 | Ours: every THRL 1 test file, drawn | `python3 spec_test.py <port> <part> <parts> [names]`; compares the ring with the reference reader |
